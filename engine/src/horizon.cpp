@@ -8,7 +8,7 @@ namespace ebb::horizon {
 namespace {
 
 constexpr int kMostRounds = 60;
-constexpr double kSmallEnough = 1e-6;
+constexpr double kSmallEnough = 1e-7;
 
 using Matrix = std::array<Input, kInputs>;
 
