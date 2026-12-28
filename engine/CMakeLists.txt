@@ -8,6 +8,7 @@ add_library(ebb_engine STATIC
   src/hardware.cpp
   src/histogram.cpp
   src/horizon.cpp
+  src/market.cpp
   src/math.cpp
   src/network.cpp
   src/planner.cpp
@@ -40,6 +41,7 @@ if(EBB_BUILD_TESTS)
     tests/group_test.cpp
     tests/horizon_test.cpp
     tests/main.cpp
+    tests/market_test.cpp
     tests/math_test.cpp
     tests/network_test.cpp
     tests/planner_test.cpp

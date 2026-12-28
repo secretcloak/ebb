@@ -37,6 +37,20 @@ std::vector<Bid> hull(std::vector<Bid> bids) {
 
 }  // namespace
 
+double lost_at(double watts, const std::vector<Bid>& bids) {
+  const std::vector<Bid> all = hull(bids);
+  if (all.empty()) return 0;
+  // The first bid costs nothing extra: a site without a limit is there anyway.
+  const double free = all.front().lost;
+  for (std::size_t b = 1; b < all.size(); ++b) {
+    if (watts > all[b].watts) {
+      const double less = std::max(0.0, all[b - 1].watts - watts);
+      return all[b - 1].lost - free + less * price(all[b - 1], all[b]);
+    }
+  }
+  return all.back().lost - free;
+}
+
 Division divide(double watts, const std::vector<std::vector<Bid>>& sites) {
   Division out;
   std::vector<Piece> pieces;

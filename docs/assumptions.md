@@ -193,6 +193,19 @@ they do.
 - Several sites answer the same recorded traffic, each by its own clock. So their busy hours are as far apart as
   their time zones, and real ones may be less alike or more.
 
+## A market
+
+[This page](market.md) explains how sites bid.
+
+**Assumed.**
+
+- An hour of a GPU is worth $2.50 to $6 to a site, depending on what it does. For comparison, an H100 cost $3.29 an
+  hour in December 2026 if the owner may take it back, and
+  [$5.77 on demand](https://www.spheron.network/gpu-price-index/monthly/2026-12/).
+- Lost GPU time is the only cost of a cut. Work that is done later costs as much as if it were never done, which
+  makes a cut look more expensive than it is.
+- A kilowatt-hour that no site offers for less costs the grid $10.
+
 ## Lines that fail
 
 [This page](hosting.md) explains the rules that a data center has to fit into, and where they come from.

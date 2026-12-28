@@ -25,4 +25,8 @@ struct Division {
 // be used in part, and the watts between them count as if they were.
 Division divide(double watts, const std::vector<std::vector<Bid>>& sites);
 
+// What a site loses at this power according to its bids. Above its highest bid that is nothing, and
+// below the lowest one as much as there.
+double lost_at(double watts, const std::vector<Bid>& bids);
+
 }  // namespace ebb

@@ -73,3 +73,8 @@ events with a [controller that learned by itself](../docs/learning.md).
 `results/pool-promises.csv` holds what four sites [promise together](../docs/pooling.md) and separately, and
 `results/pool-events.csv` how some of these promises were carried out
 ([`experiments/pool_events.py`](../experiments/pool_events.py)).
+
+`results/market-offers.csv` holds what six sites [offer](../docs/market.md) for a cut, `results/market-events.csv` how
+these cuts were carried out, and `results/market-lies.csv` what sites earn if they ask for more or less
+([`experiments/market_events.py`](../experiments/market_events.py)). `results/penalties.csv` holds what a site
+promises at different penalties ([`experiments/penalties.py`](../experiments/penalties.py)).
