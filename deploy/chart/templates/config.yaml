@@ -7,6 +7,7 @@ metadata:
 data:
   gateway.toml: |
     default_priority = {{ .Values.gateway.defaultPriority | quote }}
+    plan_ahead = {{ .Values.gateway.planAhead }}
     operator_key_env = "EBB_OPERATOR_KEY"
     agent_key_env = "EBB_AGENT_KEY"
     copies_key_env = "EBB_COPIES_KEY"

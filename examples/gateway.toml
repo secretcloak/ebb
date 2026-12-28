@@ -2,6 +2,7 @@
 # Keys never go in this file. It names the environment variables that hold them.
 
 default_priority = "standard"         # For requests that do not say.
+plan_ahead = true                     # Plan the whole event. docs/planning.md explains it.
 operator_key_env = "EBB_OPERATOR_KEY" # Who has it may start and end grid events.
 training_key_env = "EBB_TRAINING_KEY" # For the training jobs.
 building_key_env = "EBB_BUILDING_KEY" # For the building management system.
