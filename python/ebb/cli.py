@@ -8,15 +8,19 @@ import logging
 import os
 import re
 import sys
-from collections.abc import Sequence
+import time
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ebb import __version__
 from ebb._engine import Priority, Replay
 from ebb.events import run_event
 from ebb.replay import PriorityMix, encode, load_azure, with_mix
 from ebb.sources import SOURCES, ChecksumError, data_dir, fetch
+
+if TYPE_CHECKING:
+    from ebb.gateway.grid_desk import Desk
 
 
 def _show_progress(done: int, total: int) -> None:
@@ -117,7 +121,8 @@ def _serve(app: Any, host: str, port: int, patience: int = 5) -> int:
 
 def _gateway(args: argparse.Namespace) -> int:
     from ebb.gateway.app import create_app
-    from ebb.gateway.config import Config, ServerConfig, load
+    from ebb.gateway.config import Config, GridConfig, ServerConfig, load
+    from ebb.gateway.grid_operator import SITE
 
     if args.config is not None:
         config = load(args.config)
@@ -126,6 +131,7 @@ def _gateway(args: argparse.Namespace) -> int:
         config = Config(
             servers=tuple(ServerConfig(url, f"{url}/agent") for url in urls),
             operator_key=os.environ.get("EBB_OPERATOR_KEY"),
+            grid=args.grid and GridConfig(args.grid, SITE, _secret("SITE"), "practice-site"),
         )
     print(f"gateway: http://{args.host}:{args.port}/v1", file=sys.stderr)
     # A client loses the request that it sends just when an idle connection is closed. Clients and
@@ -159,6 +165,74 @@ def _traffic(args: argparse.Namespace) -> int:
                 f"99% within {times[len(times) * 99 // 100]:6.2f} s"
             )
     return 0
+
+
+def _secret(who: str) -> str:
+    name = f"EBB_GRID_{who}_SECRET"
+    if not (value := os.environ.get(name)):
+        raise ValueError(f"set {name} first, see docs/openadr.md")
+    return value
+
+
+def _grid_serve(args: argparse.Namespace) -> int:
+    from ebb.gateway.grid_operator import create_app
+
+    app = create_app(_secret("STAFF"), _secret("SITE"))
+    print(f"practice grid operator: http://{args.host}:{args.port}", file=sys.stderr)
+    return _serve(app, args.host, args.port)
+
+
+def _at_the_desk(url: str, work: Callable[[Desk], Awaitable[None]]) -> int:
+    import aiohttp
+
+    from ebb.gateway.grid_desk import Desk
+    from ebb.gateway.grid_operator import STAFF
+
+    async def main() -> None:
+        async with aiohttp.ClientSession() as session:
+            desk = Desk(session, url)
+            await desk.sign_in(STAFF, _secret("STAFF"))
+            await work(desk)
+
+    try:
+        asyncio.run(main())
+    except aiohttp.ClientError as error:
+        raise ValueError(f"the grid operator at {url} did not help: {error}") from error
+    return 0
+
+
+def _grid_call(args: argparse.Namespace) -> int:
+    async def work(desk: Desk) -> None:
+        start = time.time() + args.notice * 60
+        print(await desk.ask(args.kilowatts, args.minutes * 60, start))
+
+    return _at_the_desk(args.url, work)
+
+
+def _grid_cancel(args: argparse.Namespace) -> int:
+    async def work(desk: Desk) -> None:
+        await desk.call("DELETE", f"/events/{args.event}")
+
+    return _at_the_desk(args.url, work)
+
+
+def _grid_reports(args: argparse.Namespace) -> int:
+    async def work(desk: Desk) -> None:
+        for report in await desk.call("GET", "/reports"):
+            print(report["reportName"])
+            described = report["payloadDescriptors"]
+            for interval in report["resources"][0]["intervals"]:
+                print(f"  from {interval['intervalPeriod']['start']}")
+                quality = interval["payloads"][-1]["values"][0]
+                if quality != "OK":
+                    print(f"    the readings are {quality.lower()}")
+                for payload, about in zip(interval["payloads"][:-1], described, strict=False):
+                    print(
+                        f"    {about['payloadType'].lower():8} {about.get('readingType', ''):7}"
+                        f"{payload['values'][0]:>9} {about.get('units', '')}"
+                    )
+
+    return _at_the_desk(args.url, work)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -209,6 +283,7 @@ def _parser() -> argparse.ArgumentParser:
     behind.add_argument("--config", type=Path, help="a TOML file, see docs/gateway.md")
     behind.add_argument("--stand-ins", metavar="URL", help="address of `ebb stand-ins`")
     gateway.add_argument("--servers", type=int, default=8, help="how many stand-ins (default: 8)")
+    gateway.add_argument("--grid", metavar="URL", help="address of `ebb grid serve`")
     address(gateway, 8080)
     gateway.set_defaults(run=_gateway)
 
@@ -226,6 +301,26 @@ def _parser() -> argparse.ArgumentParser:
     )
     traffic.add_argument("--replay", type=Path, default=Path("data/replays/azure-2024.ebbr"))
     traffic.set_defaults(run=_traffic)
+
+    grid = commands.add_parser("grid", help="play the grid operator, over OpenADR 3")
+    actions = grid.add_subparsers(required=True, metavar="action")
+    serve = actions.add_parser("serve", help="run a practice server")
+    address(serve, 8090)
+    serve.set_defaults(run=_grid_serve)
+    call = actions.add_parser("call", help="ask the sites to stay below a limit")
+    call.add_argument(
+        "kilowatts", type=float, nargs="+", help="the limit, or one for each interval"
+    )
+    call.add_argument("--minutes", type=float, default=30, help="length of each interval")
+    call.add_argument("--notice", type=float, default=0, help="minutes until it starts")
+    call.set_defaults(run=_grid_call)
+    cancel = actions.add_parser("cancel", help="end or withdraw an event")
+    cancel.add_argument("event", help="its id, as printed by `ebb grid call`")
+    cancel.set_defaults(run=_grid_cancel)
+    reports = actions.add_parser("reports", help="show what the sites reported")
+    reports.set_defaults(run=_grid_reports)
+    for command in (call, cancel, reports):
+        command.add_argument("--url", default="http://127.0.0.1:8090")
     return parser
 
 

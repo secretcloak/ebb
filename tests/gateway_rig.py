@@ -7,7 +7,7 @@ import contextlib
 import socket
 import time
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import aiohttp
@@ -28,9 +28,10 @@ def free_port() -> int:
 
 
 @contextlib.asynccontextmanager
-async def serving(app: Any) -> AsyncIterator[str]:
+async def serving(app: Any, port: int = 0) -> AsyncIterator[str]:
     with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", port))
         config = uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=1)
         server = uvicorn.Server(config)
         task = asyncio.create_task(server.serve(sockets=[listener]))
@@ -60,7 +61,13 @@ class Rig:
 
 
 @contextlib.asynccontextmanager
-async def rig(servers: int = 4, speed: float = 1.0, **options: Any) -> AsyncIterator[Rig]:
+async def rig(
+    servers: int = 4, speed: float = 1.0, push: bool = False, **options: Any
+) -> AsyncIterator[Rig]:
+    port = free_port()
+    if push:
+        url = f"http://127.0.0.1:{port}/openadr/notify"
+        options["grid"] = replace(options["grid"], callback_url=url)
     async with serving(stand_in.create_app(servers, speed)) as backend:
         config = Config(
             servers=tuple(
@@ -71,7 +78,7 @@ async def rig(servers: int = 4, speed: float = 1.0, **options: Any) -> AsyncIter
             **options,
         )
         app = create_app(config)
-        async with serving(app) as url, aiohttp.ClientSession() as http:
+        async with serving(app, port) as url, aiohttp.ClientSession() as http:
             found = Rig(app.state.gateway, url, backend, http)
             await until(lambda: len(found.gateway.fleet.working) == servers)
             yield found

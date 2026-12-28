@@ -58,6 +58,9 @@ far it has been tested with stand-ins, in which only the GPU is simulated. In a
 [test in real time](docs/gateway.md#a-test-in-real-time) it cut the power of 16 servers by 20% within 9
 seconds and held it for half an hour, and urgent requests took no longer than without it.
 
+Grid operators can call an event [over OpenADR 3](docs/openadr.md), the open standard for this, and get a
+report when it is over.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |
