@@ -7,6 +7,7 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
+#include <limits>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -501,24 +502,70 @@ NB_MODULE(_engine, m) {
       .def_prop_ro("allowed_warmer", &ebb::Building::allowed_warmer)
       .def_prop_ro("water_kelvin", &ebb::Building::water_kelvin);
 
+  nb::class_<ebb::BatteryConfig>(m, "BatteryConfig")
+      .def(
+          "__init__",
+          [](ebb::BatteryConfig* self, double most_watts, double capacity_joules) {
+            new (self) ebb::BatteryConfig{most_watts, capacity_joules};
+          },
+          "most_watts"_a, "capacity_joules"_a)
+      .def_rw("most_watts", &ebb::BatteryConfig::most_watts)
+      .def_rw("capacity_joules", &ebb::BatteryConfig::capacity_joules)
+      .def_rw("lowest_share", &ebb::BatteryConfig::lowest_share)
+      .def_rw("highest_share", &ebb::BatteryConfig::highest_share)
+      .def_rw("one_way_share", &ebb::BatteryConfig::one_way_share)
+      .def_rw("own_share", &ebb::BatteryConfig::own_share)
+      .def_rw("charging_share", &ebb::BatteryConfig::charging_share);
+
+  nb::class_<ebb::BatteryOrder>(m, "BatteryOrder",
+                                "The levels of site power at which a battery helps and charges.")
+      .def(
+          "__init__",
+          [](ebb::BatteryOrder* self, double cover_above, double charge_below) {
+            new (self) ebb::BatteryOrder{cover_above, charge_below};
+          },
+          "cover_above"_a = std::numeric_limits<double>::infinity(), "charge_below"_a = 0.0)
+      .def_ro("cover_above", &ebb::BatteryOrder::cover_above)
+      .def_ro("charge_below", &ebb::BatteryOrder::charge_below);
+
+  nb::class_<ebb::BatterySeen>(m, "BatterySeen", "What the controller sees of a battery.")
+      .def(
+          "__init__",
+          [](ebb::BatterySeen* self, double watts, double left_joules, bool full) {
+            new (self) ebb::BatterySeen{watts, left_joules, full};
+          },
+          "watts"_a = 0.0, "left_joules"_a = 0.0, "full"_a = true);
+
+  nb::class_<ebb::Battery>(m, "Battery", "A battery next to the machines of a site.")
+      .def(nb::init<const ebb::BatteryConfig&>(), "config"_a)
+      .def("advance", &ebb::Battery::advance, "seconds"_a, "others"_a,
+           "Run for `seconds` while the rest of the site draws `others` watts. Return what the "
+           "battery adds.")
+      .def("obey", &ebb::Battery::obey, "order"_a)
+      .def_prop_ro("left_joules", &ebb::Battery::left_joules)
+      .def_prop_ro("full", &ebb::Battery::full);
+
   nb::class_<ebb::SiteConfig>(m, "SiteConfig")
       .def(
           "__init__",
           [](ebb::SiteConfig* self, const ebb::FleetConfig& fleet,
              std::vector<ebb::TrainingJobConfig> training,
-             const std::optional<ebb::BuildingConfig>& building) {
-            new (self) ebb::SiteConfig{fleet, std::move(training), building};
+             const std::optional<ebb::BuildingConfig>& building,
+             const std::optional<ebb::BatteryConfig>& battery) {
+            new (self) ebb::SiteConfig{fleet, std::move(training), building, battery};
           },
           "fleet"_a = ebb::FleetConfig{}, "training"_a = std::vector<ebb::TrainingJobConfig>{},
-          "building"_a = nb::none())
+          "building"_a = nb::none(), "battery"_a = nb::none())
       .def_rw("fleet", &ebb::SiteConfig::fleet)
       .def_rw("training", &ebb::SiteConfig::training)
-      .def_rw("building", &ebb::SiteConfig::building, nb::arg().none());
+      .def_rw("building", &ebb::SiteConfig::building, nb::arg().none())
+      .def_rw("battery", &ebb::SiteConfig::battery, nb::arg().none());
 
   nb::class_<ebb::SitePower>(m, "SitePower", "Average power, in watts.")
       .def_ro("serving", &ebb::SitePower::serving)
       .def_ro("training", &ebb::SitePower::training)
       .def_ro("building", &ebb::SitePower::building)
+      .def_ro("battery", &ebb::SitePower::battery)
       .def_prop_ro("machines", &ebb::SitePower::machines)
       .def_prop_ro("total", &ebb::SitePower::total);
 
@@ -533,7 +580,8 @@ NB_MODULE(_engine, m) {
   nb::class_<ebb::SiteOrders>(m, "SiteOrders", "What the controller of a site wants to change.")
       .def_ro("serving", &ebb::SiteOrders::serving)
       .def_ro("training", &ebb::SiteOrders::training)
-      .def_ro("warmer_kelvin", &ebb::SiteOrders::warmer_kelvin);
+      .def_ro("warmer_kelvin", &ebb::SiteOrders::warmer_kelvin)
+      .def_ro("battery", &ebb::SiteOrders::battery);
 
   nb::class_<ebb::Site>(m, "Site",
                         "A fleet that answers requests, and the training jobs beside it.")
@@ -563,6 +611,9 @@ NB_MODULE(_engine, m) {
           nb::sig("def training(self) -> list[TrainingJob]"))
       .def_prop_ro(
           "building", [](ebb::Site& site) { return site.building() ? &*site.building() : nullptr; },
+          nb::rv_policy::reference_internal)
+      .def_prop_ro(
+          "battery", [](ebb::Site& site) { return site.battery() ? &*site.battery() : nullptr; },
           nb::rv_policy::reference_internal);
 
   nb::class_<ebb::SiteControllerConfig>(m, "SiteControllerConfig")
@@ -582,10 +633,12 @@ NB_MODULE(_engine, m) {
       .def(
           "step",
           [](ebb::SiteController& self, const ebb::Observation& serving,
-             std::vector<ebb::TrainingSeen> training, const ebb::BuildingPower& building) {
-            return self.step(ebb::SiteObservation{serving, std::move(training), building});
+             std::vector<ebb::TrainingSeen> training, const ebb::BuildingPower& building,
+             const ebb::BatterySeen& battery) {
+            return self.step(ebb::SiteObservation{serving, std::move(training), building, battery});
           },
           "serving"_a, "training"_a, "building"_a = ebb::BuildingPower{},
+          "battery"_a = ebb::BatterySeen{},
           "Say how the servers and training jobs should run from now on.")
       .def("save", &ebb::SiteController::save,
            "Everything the controller remembers, so that another one can carry on.")

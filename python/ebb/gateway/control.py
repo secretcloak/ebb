@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ebb._engine import (
+    BatterySeen,
     BuildingPower,
     ControllerConfig,
     FleetConfig,
@@ -98,7 +99,8 @@ class Operator:
         simulated.servers = max(2, len(fleet.servers))  # It adapts when there are more or fewer.
         training = [job.simulated() for job in fleet.training.all]
         building = fleet.building.simulated() if fleet.building else None
-        site = SiteConfig(simulated, training, building)
+        battery = fleet.battery.simulated() if fleet.battery else None
+        site = SiteConfig(simulated, training, building, battery)
         self._controller = SiteController(SiteControllerConfig(), site)
         self._passing_on: asyncio.Future[None] | None = None
         self._recent: deque[float] = deque(maxlen=round(_BASELINE_SECONDS / self._period))
@@ -155,6 +157,7 @@ class Operator:
             "watts": self._serving_watts,
             "training": self._fleet.training.memory(),
             "building": self._fleet.building.memory() if self._fleet.building else None,
+            "battery": self._fleet.battery.memory() if self._fleet.battery else None,
             "recent": list(self._recent),
             "controller": self._controller.save(),
         }
@@ -169,6 +172,8 @@ class Operator:
         self._fleet.training.recall(memory["training"])
         if self._fleet.building is not None:
             self._fleet.building.recall(memory["building"])
+        if self._fleet.battery is not None:
+            self._fleet.battery.recall(memory["battery"])
         self._recent.clear()
         self._recent.extend(memory["recent"])
 
@@ -184,6 +189,8 @@ class Operator:
         if fleet.building is not None:
             fleet.building.measure(seconds, self.watts)
             self.watts += fleet.building.power.total
+        if fleet.battery is not None:
+            self.watts += fleet.battery.watts
         self.log.add(self.unix_time, seconds, self.watts)
 
     async def watch(self, seconds: float) -> None:
@@ -215,9 +222,12 @@ class Operator:
             ),
             fleet.training.seen(),
             fleet.building.power if fleet.building else BuildingPower(),
+            fleet.battery.seen if fleet.battery else BatterySeen(),
         )
         if fleet.building is not None:
             fleet.building.allow_warmer(orders.warmer_kelvin)
+        if fleet.battery is not None:
+            fleet.battery.order = orders.battery
         if orders.serving is not None:
             fleet.apply(orders.serving)
         if fleet.training.all and (self._passing_on is None or self._passing_on.done()):
@@ -264,6 +274,7 @@ class Operator:
             "effort": round(serving.plan.effort, 2),
             "training": self._fleet.training.status(),
             "building": self._fleet.building.status() if self._fleet.building else None,
+            "battery": self._fleet.battery.status() if self._fleet.battery else None,
             "held_requests": self._fleet.others.held(self._fleet.held),
             "servers": [
                 {

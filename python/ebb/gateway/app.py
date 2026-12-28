@@ -103,6 +103,16 @@ class BuildingReport(BaseModel):
     losses_watts: float | None = Field(None, ge=0)
 
 
+class BatteryReport(BaseModel):
+    """What the controls of the battery measured, about every second."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    watts: float  # That it adds to the power of the site, so less than zero while it helps.
+    left_watt_hours: float = Field(ge=0)  # That it can still give.
+    full: bool
+
+
 class Metrics:
     def __init__(
         self, fleet: LiveFleet, operator: Operator, grid: GridLink | None, copies: Copies | None
@@ -134,6 +144,8 @@ class Metrics:
         self._cooling = gauge("ebb_cooling_watts", "Power of the cooling")
         self._losses = gauge("ebb_losses_watts", "Power lost on the way to the machines")
         self._warmer = gauge("ebb_cooling_warmer_kelvin", "How much warmer the water may be")
+        self._battery = gauge("ebb_battery_watts", "Power of the battery, negative while it helps")
+        self._left = gauge("ebb_battery_left_watt_hours", "Energy that the battery can still give")
         self._started = time.monotonic()
         self.requests = Counter(
             "ebb_requests", "Requests answered", ("priority", "status"), registry=self.registry
@@ -180,6 +192,9 @@ class Metrics:
             self._cooling.set(building["cooling_watts"])
             self._losses.set(building["losses_watts"])
             self._warmer.set(building["warmer_kelvin"])
+        if (battery := status["battery"]) is not None:
+            self._battery.set(battery["watts"])
+            self._left.set(battery["left_watt_hours"])
         return generate_latest(self.registry)
 
 
@@ -249,6 +264,11 @@ class Gateway:
         key = self.config.building_key
         if key is not None and not _same(key, _bearer(request)):
             raise ApiError(401, "Incorrect building key", "invalid_api_key")
+
+    def check_battery(self, request: Request) -> None:
+        key = self.config.battery_key
+        if key is not None and not _same(key, _bearer(request)):
+            raise ApiError(401, "Incorrect battery key", "invalid_api_key")
 
     async def ask_leader(self, request: Request) -> Response | None:
         """Pass a question about steering on to the copy that steers, unless this one does."""
@@ -720,6 +740,17 @@ def create_app(config: Config) -> FastAPI:
             raise ApiError(404, "There is no building in the settings", "not_found")
         live.hear(report.cooling_watts, report.losses_watts)
         return {"warmer_kelvin": live.warmer_kelvin}
+
+    @app.post("/ebb/battery")
+    async def battery(request: Request, report: BatteryReport) -> Any:
+        found = gateway(request)
+        found.check_battery(request)
+        if (answer := await found.ask_leader(request)) is not None:
+            return answer
+        if (live := found.fleet.battery) is None:
+            raise ApiError(404, "There is no battery in the settings", "not_found")
+        live.hear(report.watts, report.left_watt_hours, report.full)
+        return live.orders()
 
     # The grid operator's server may tell the gateway that something has changed. The message itself
     # is not trusted. It only makes the gateway look at once.

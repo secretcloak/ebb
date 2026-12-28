@@ -113,6 +113,19 @@ class BuildingSettings:
 
 
 @dataclass(frozen=True)
+class BatterySettings:
+    """A battery whose own controls can be told when to help."""
+
+    most_watts: float  # That it can give or take.
+    capacity_watt_hours: float
+    own_watts: float | None = None  # That it needs for itself. None: the default of the engine.
+
+    def __post_init__(self) -> None:
+        if self.most_watts <= 0 or self.capacity_watt_hours <= 0:
+            raise ValueError("battery: it needs some power and some energy")
+
+
+@dataclass(frozen=True)
 class Config:
     servers: tuple[ServerConfig, ...] = ()
     clients: tuple[Client, ...] = ()  # If there are none, anyone may send requests.
@@ -124,6 +137,8 @@ class Config:
     training_key: str | None = None  # Training jobs identify themselves with it.
     building: BuildingSettings | None = None  # Without it, only the machines count.
     building_key: str | None = None  # The building management system identifies itself with it.
+    battery: BatterySettings | None = None
+    battery_key: str | None = None  # The controls of the battery identify themselves with it.
     default_priority: Priority = Priority.URGENT
     grid: GridConfig | None = None
     cluster: ClusterConfig | None = None  # Look for servers in Kubernetes.
@@ -181,6 +196,8 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
             "training_key_env",
             "building",
             "building_key_env",
+            "battery",
+            "battery_key_env",
             "default_priority",
             "openadr",
             "kubernetes",
@@ -229,6 +246,10 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
     if (entry := table.get("building")) is not None:
         _known(entry, {field.name for field in fields(BuildingSettings)}, "building")
         building = BuildingSettings(**entry)
+    battery = None
+    if (entry := table.get("battery")) is not None:
+        _known(entry, {field.name for field in fields(BatterySettings)}, "battery")
+        battery = BatterySettings(**entry)
     cluster = None
     if (entry := table.get("kubernetes")) is not None:
         names = {"servers", "namespace", "server_port", "agents", "agent_port", "agent_namespace"}
@@ -245,6 +266,8 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
         training_key=secret(table["training_key_env"]) if "training_key_env" in table else None,
         building=building,
         building_key=secret(table["building_key_env"]) if "building_key_env" in table else None,
+        battery=battery,
+        battery_key=secret(table["battery_key_env"]) if "battery_key_env" in table else None,
         default_priority=parse_priority(table.get("default_priority", "urgent")),
         grid=grid,
         cluster=cluster,
