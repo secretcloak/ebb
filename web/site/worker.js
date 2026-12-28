@@ -3,6 +3,7 @@ import createEngine from "./ebb.js";
 
 const WARM_UP = 600; // Seconds simulated before the page shows anything.
 const EVENT = 1800;
+const READING = 10; // The meter signs the energy of this many seconds at a time.
 const RESPONSE = 60; // The target must be reached within this time.
 const METERING = 300; // Power is judged on averages over this long.
 const RACK = 25;
@@ -62,6 +63,8 @@ function watch(watts) {
     }
     return;
   }
+  const reading = Math.floor((elapsed - 1) / READING);
+  event.joules[reading] = (event.joules[reading] ?? 0) + watts;
   if (event.reached === null && watts <= event.target) {
     event.reached = elapsed;
     log(`Power is at the target after ${elapsed} seconds.`);
@@ -96,6 +99,10 @@ function finish(elapsed) {
   else text = `Promise not kept. The target was ${kilowatts(event.target)}, and the highest five minutes averaged ${kilowatts(event.highest)}. ${event.short ? "Ebb said so during the event, instead of slowing urgent requests further. " : ""}${people}`;
   log("The grid is fine again. Ebb starts to catch up on waiting requests.");
   postMessage({ type: "verdict", generation, text, kept: judged ? kept : null });
+  if (elapsed === EVENT) {
+    const { start, target, usual, joules } = event;
+    postMessage({ type: "evidence", generation, start, target, usual, joules });
+  }
 }
 
 const actions = {
@@ -104,7 +111,7 @@ const actions = {
     const before = mean(recent);
     const target = before * (1 - cut);
     engine._ebb_start_event(target, EVENT);
-    event = { start: time, end: time + EVENT, target, reached: null, held: [], sum: 0, highest: 0, short: false, over: false, caughtUp: false };
+    event = { start: time, end: time + EVENT, target, usual: before, joules: [], reached: null, held: [], sum: 0, highest: 0, short: false, over: false, caughtUp: false };
     log(`The grid asks for ${Math.round(cut * 100)}% less: ${kilowatts(before)} down to ${kilowatts(target)}.`);
     postMessage({ type: "event", generation, start: event.start, end: event.end, target });
   },

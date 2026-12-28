@@ -99,10 +99,31 @@
     </section>
   </div>
 
+  <section class="receipt" id="receipt" aria-labelledby="receipt-title" hidden>
+    <h2 id="receipt-title">Now try to cheat</h2>
+    <p>The meter signed its reading every ten seconds. That makes a receipt that anyone can check without trusting the data center. You are the data center: change your records, and they are rebuilt and signed again with your key.</p>
+    <label class="slide">Reading number <span data-part="number"></span><input type="range" min="0" value="0" data-part="reading"></label>
+    <div class="cheats">
+      <button data-cheat="lower">Lower it by a fifth</button>
+      <button data-cheat="delete">Delete it</button>
+      <button data-cheat="promise">Swap in an easier promise</button>
+      <button data-cheat="none" data-part="undo" disabled>Undo</button>
+    </div>
+    <p class="answer" data-part="answer" role="status"></p>
+    <pre data-part="statement" tabindex="0" aria-label="The statement and its signature"></pre>
+    <p><button data-part="save">Save the receipt</button></p>
+    <div data-part="saved" hidden>
+      <p>Check it on your own computer with the program in the <a href="https://github.com/secretcloak/ebb/tree/main/checker">repository</a>:</p>
+      <pre data-part="command" tabindex="0" aria-label="Command"></pre>
+    </div>
+  </section>
+
   <section class="explain">
     <h2>How it lets go</h2>
     <p>A GPU server draws about 2,000 watts as soon as it answers one request, and only a little more for a hundred. So Ebb does not slow every server. It makes flexible requests wait, packs the rest onto fewer servers, and puts the empty ones to sleep. Urgent requests are touched last, and never slowed by more than about 20%.</p>
     <p>The grey line is the same data center with the same requests, but without Ebb. Both are simulated side by side in this page.</p>
+    <h2>How it proves it</h2>
+    <p>The grid operator signs its call, the call names the promise, and the promise names the meter. So the operator's public key is all you need to trust. The <a href="https://github.com/secretcloak/ebb/blob/main/docs/evidence.md">checker</a> is a separate program that shares no code with Ebb. In this page the keys are made fresh for every emergency, and one page plays all three parts.</p>
     <h2>What is real here</h2>
     <p>The requests follow 44 million that Microsoft Azure recorded in May 2024, with the volume multiplied by ten. The power model comes within 9% of published measurements of a real server with four H100 GPUs. The controller is the same C++ code that runs in Ebb.</p>
     <p>The data center itself is simulated, and no public record says which requests could have waited, so those shares are assumed. <a href="https://github.com/secretcloak/ebb/blob/main/docs/assumptions.md">Everything measured and everything assumed</a> is listed in the repository.</p>

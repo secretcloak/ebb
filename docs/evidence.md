@@ -19,8 +19,8 @@ Reached:  within 20 seconds
 KEPT
 ```
 
-It needs Node 20 or later and no other packages. It uses only what browsers offer too, so that the
-demo can run it later.
+It needs Node 20 or later and no other packages. The [demo](https://secretcloak.github.io/ebb/) runs the
+same file in the browser, and lets you try to forge a receipt.
 
 ## Who signs what
 

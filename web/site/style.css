@@ -92,6 +92,17 @@ thead th { font-size: 0.85rem; color: var(--soft); }
 .log li { display: grid; grid-template-columns: 5.2rem 1fr; padding: 0.3rem 0; font-variant-numeric: tabular-nums; }
 .log time { color: var(--soft); }
 
+.receipt { margin-top: 2.2rem; display: grid; gap: 0.8rem; justify-items: start; }
+.receipt[hidden] { display: none; }
+.receipt > * { max-width: 100%; }
+.receipt p { max-width: 44em; }
+.slide { display: grid; grid-template-columns: auto 2.2em minmax(8rem, 24rem); gap: 0.4rem; align-items: center; font-variant-numeric: tabular-nums; }
+.slide input { width: 100%; min-height: 2.75rem; accent-color: var(--pen); }
+.cheats { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.answer { font-weight: 700; padding: 0.6rem 0.9rem; background: var(--paper); border-left: 6px solid #2f9e74; }
+.answer[data-genuine="false"] { border-color: var(--pen); }
+pre { margin: 0; padding: 0.8rem 1rem; background: var(--floor); color: #dfe9e0; border-radius: 6px; font: 0.85rem/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 .explain { max-width: 44em; display: grid; gap: 0.7rem; padding-block: 2.6rem 4rem; }
 .explain h2 { margin-top: 0.9rem; }
 
