@@ -21,8 +21,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install ruff mypy numpy pytest
-      - run: ruff format --check python tests
-      - run: ruff check python tests
+      - run: ruff format --check python tests experiments
+      - run: ruff check python tests experiments
       - run: mypy
       - name: Check C++ formatting
         run: git ls-files 'engine/include/*.hpp' 'engine/src/*' 'engine/tests/*.cpp' 'python/src/*' | xargs clang-format-18 --dry-run -Werror

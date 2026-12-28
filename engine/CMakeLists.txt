@@ -1,6 +1,7 @@
 add_library(ebb_engine STATIC
   src/math.cpp
   src/random.cpp
+  src/replay.cpp
 )
 target_include_directories(ebb_engine PUBLIC include)
 target_link_libraries(ebb_engine PRIVATE ebb_options)
@@ -12,6 +13,7 @@ if(EBB_BUILD_TESTS)
     tests/main.cpp
   tests/math_test.cpp
     tests/random_test.cpp
+    tests/replay_test.cpp
   )
   target_include_directories(ebb_tests SYSTEM PRIVATE third_party)
   target_link_libraries(ebb_tests PRIVATE ebb_engine ebb_options)
