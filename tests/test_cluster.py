@@ -85,6 +85,28 @@ def test_a_server_works_without_an_agent(tmp_path: Path) -> None:
     asyncio.run(main())
 
 
+def test_a_meter_that_is_stuck_is_not_believed(tmp_path: Path) -> None:
+    async def main() -> None:
+        async with world(tmp_path, 2) as w:
+            await until(lambda: w.gateway.operator.watts == pytest.approx(1280, rel=0.01))
+            w.agents["vllm-1"].state.meter = "stuck"
+            await until(lambda: w.metered == 1)
+            await asyncio.sleep(1.5)
+            # Its machine has not stopped using power, only its counter has stopped moving.
+            assert w.gateway.operator.watts == pytest.approx(1280, rel=0.01)
+            w.agents["vllm-1"].state.meter = "works"
+            seen = []
+
+            def back() -> bool:
+                seen.append(w.gateway.operator.watts)
+                return w.metered == 2
+
+            await until(back)
+            assert max(seen) < 1300
+
+    asyncio.run(main())
+
+
 def test_two_servers_on_one_machine_are_counted_once(tmp_path: Path) -> None:
     async def main() -> None:
         async with world(tmp_path, 2) as w:

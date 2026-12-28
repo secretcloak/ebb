@@ -70,6 +70,10 @@ during a grid event in the test cluster, another took over in 3.3 seconds, power
 and no request at the other copy failed. The rules for this are also [checked as a model](models) in every
 possible order of events, for two copies. That found four rare faults that the tests had missed.
 
+What if something else breaks in the middle of an event? In nine [failure drills](docs/drills.md), from dead
+servers to a silent grid operator, Ebb kept its promise every time. One drill first failed, on power meters
+that got stuck, and led to a fix.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |

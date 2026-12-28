@@ -20,6 +20,7 @@ type tally struct {
 	counter Counter
 	last    float64
 	seen    bool
+	moved   time.Time
 	total   float64
 }
 
@@ -29,6 +30,7 @@ type Meter struct {
 	tallies    []*tally
 	otherWatts float64
 	started    time.Time
+	patience   time.Duration // A counter that has not moved for so long is stuck.
 }
 
 // A Reading says how many joules the machine used in the first so many seconds.
@@ -38,7 +40,7 @@ type Reading struct {
 }
 
 func NewMeter(counters []Counter, otherWatts float64) *Meter {
-	m := &Meter{otherWatts: otherWatts, started: time.Now()}
+	m := &Meter{otherWatts: otherWatts, started: time.Now(), patience: 3 * time.Second}
 	for _, counter := range counters {
 		m.tallies = append(m.tallies, &tally{counter: counter})
 	}
@@ -47,7 +49,8 @@ func NewMeter(counters []Counter, otherWatts float64) *Meter {
 }
 
 // Read brings the sum up to date. It fails if any counter fails, because a sum with a part missing
-// looks just like a real cut in power.
+// looks just like a real cut in power. A counter that has stopped moving has failed too: even an idle
+// GPU uses some power. Only one that has always been 0 is left alone, as some processors have those.
 func (m *Meter) Read() (Reading, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -58,6 +61,12 @@ func (m *Meter) Read() (Reading, error) {
 		if err != nil {
 			failure = fmt.Errorf("%s: %w", t.counter.Name(), err)
 			continue
+		}
+		switch {
+		case !t.seen || now != t.last:
+			t.moved = time.Now()
+		case now != 0 && time.Since(t.moved) > m.patience:
+			failure = fmt.Errorf("%s: stuck at %.0f J", t.counter.Name(), now)
 		}
 		switch {
 		case !t.seen:

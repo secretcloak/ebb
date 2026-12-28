@@ -18,6 +18,9 @@ from ebb._engine import Playback, Priority, Replay
 _TIERS = {Priority.URGENT: "priority", Priority.STANDARD: "default", Priority.FLEXIBLE: "flex"}
 
 
+WAITING = -1  # The status of a request that nobody waited for any longer.
+
+
 @dataclass(frozen=True)
 class Answer:
     arrival: float  # Seconds from the start.
@@ -53,10 +56,14 @@ async def _send(
         async with session.post(f"{url}/v1/completions", json=body) as reply:
             status = reply.status
             async for part in reply.content.iter_any():
-                if b"data:" in part:  # And not only a sign of life.
+                if b'"error":' in part:
+                    status = 0  # It failed after the answer had begun.
+                elif b"data:" in part:  # And not only a sign of life.
                     first = min(first, time.monotonic() - start)
     except aiohttp.ClientError:
         status = 0
+    except asyncio.CancelledError:
+        status = WAITING
     total = time.monotonic() - start
     return Answer(arrival, priority, tokens, status, first * speed, total * speed)
 
@@ -71,8 +78,12 @@ async def play(
     speed: float = 1.0,
     model: str = "any",
     until: Callable[[], bool] = lambda: False,
+    patience: float | None = None,
 ) -> list[Answer]:
-    """Replay ``seconds`` of traffic from Unix time ``start``, and wait for every answer."""
+    """Replay ``seconds`` of traffic from Unix time ``start``, and wait for every answer.
+
+    With ``patience``, wait only so many real seconds. The rest get the status ``WAITING``.
+    """
     playback = Playback(replay, start, scale, 1)
     tasks: list[asyncio.Task[Answer]] = []
     began = time.monotonic()
@@ -100,4 +111,8 @@ async def play(
                 )
                 tasks.append(asyncio.create_task(request))
             await asyncio.sleep(0.01)
+        if tasks and patience is not None:
+            _, late = await asyncio.wait(tasks, timeout=patience)
+            for task in late:
+                task.cancel()
         return list(await asyncio.gather(*tasks))

@@ -1,0 +1,18 @@
+{
+  "drill": "leader-dies",
+  "what": "The gateway that steers is killed",
+  "usual_kw": 35.04,
+  "limit_kw": 28.03,
+  "average_kw": 27.51,
+  "after_the_fault_kw": 27.53,
+  "highest_half_minute_after_the_fault_kw": 27.85,
+  "seconds_until_back_below_the_limit": 0,
+  "seconds_to_target": 10.0,
+  "kept": true,
+  "requests": 16766,
+  "failed": 406,
+  "still_held_at_the_end": 438,
+  "urgent_median": 0.63,
+  "urgent_slowest_1%": 14.27,
+  "reports": 1
+}

@@ -1,0 +1,18 @@
+{
+  "drill": "traffic-doubles",
+  "what": "Twice as many requests arrive",
+  "usual_kw": 35.04,
+  "limit_kw": 28.03,
+  "average_kw": 27.02,
+  "after_the_fault_kw": 26.94,
+  "highest_half_minute_after_the_fault_kw": 28.11,
+  "seconds_until_back_below_the_limit": 0,
+  "seconds_to_target": 9.0,
+  "kept": true,
+  "requests": 25765,
+  "failed": 0,
+  "still_held_at_the_end": 3851,
+  "urgent_median": 0.83,
+  "urgent_slowest_1%": 18.58,
+  "reports": 1
+}

@@ -1,0 +1,18 @@
+{
+  "drill": "nothing",
+  "what": "Nothing breaks",
+  "usual_kw": 35.06,
+  "limit_kw": 28.05,
+  "average_kw": 27.55,
+  "after_the_fault_kw": 27.58,
+  "highest_half_minute_after_the_fault_kw": 28.0,
+  "seconds_until_back_below_the_limit": 0,
+  "seconds_to_target": 15.0,
+  "kept": true,
+  "requests": 16766,
+  "failed": 0,
+  "still_held_at_the_end": 743,
+  "urgent_median": 0.64,
+  "urgent_slowest_1%": 14.31,
+  "reports": 1
+}
