@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { check } from "../../checker/check.js";
@@ -18,6 +19,7 @@ const phone = { viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isM
 let server;
 let browser;
 let address;
+let slowly = false; // Holds back the second half of the traffic recording.
 
 before(async () => {
   server = createServer(async (request, response) => {
@@ -25,7 +27,13 @@ before(async () => {
     try {
       const body = await readFile(join(site, path === "/" ? "index.html" : path));
       response.writeHead(200, { "content-type": types[extname(path)] ?? (path === "/" ? "text/html" : "application/octet-stream") });
-      response.end(body);
+      if (slowly && path.endsWith(".ebbr")) {
+        response.write(body.subarray(0, body.length / 2));
+        while (slowly) await sleep(20);
+        response.end(body.subarray(body.length / 2));
+      } else {
+        response.end(body);
+      }
     } catch {
       response.writeHead(404).end();
     }
@@ -100,6 +108,21 @@ describe("the demo", { concurrency: true }, () => {
     const result = await check(receipt, command.split(" ").at(-1));
     assert.deepEqual([result.genuine, result.kept, result.readings], [true, true, 180]);
     await done();
+  });
+
+  test("a slow connection shows how much has arrived", async () => {
+    const context = await browser.newContext(laptop);
+    const page = await context.newPage();
+    slowly = true;
+    try {
+      await page.goto(address);
+      await page.waitForFunction(() => /Loading recorded traffic, 0\.\d MB/.test(document.getElementById("state").textContent));
+      assert.equal(await page.locator("#emergency").isDisabled(), true);
+    } finally {
+      slowly = false;
+    }
+    await page.waitForFunction(() => document.getElementById("state").textContent === "Running normally");
+    await context.close();
   });
 
   test("a cut that is too deep is reported, not hidden", async () => {

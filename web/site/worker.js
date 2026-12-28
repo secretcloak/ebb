@@ -1,5 +1,4 @@
 // Runs both data centers, away from the page so that it stays smooth.
-import createEngine from "./ebb.js";
 
 const WARM_UP = 600; // Seconds simulated before the page shows anything.
 const EVENT = 1800;
@@ -192,11 +191,25 @@ function loop() {
   setTimeout(loop, Math.max(0, 33 - (performance.now() - now)));
 }
 
-async function boot() {
-  const [module, file] = await Promise.all([createEngine(), fetch("azure-2024.ebbr")]);
+async function recording() {
+  const file = await fetch("azure-2024.ebbr");
   if (!file.ok) throw new Error(`The traffic recording did not load (${file.status}).`);
+  const parts = [];
+  let size = 0;
+  for (const reader = file.body.getReader(); ; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    size += value.length;
+    postMessage({ type: "loading", size });
+  }
+  return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
+
+async function boot() {
+  const program = import("./ebb.js").then((module) => module.default());
+  const [module, bytes] = await Promise.all([program, recording()]);
   engine = module;
-  const bytes = new Uint8Array(await file.arrayBuffer());
   const at = engine._malloc(bytes.length);
   engine.HEAPU8.set(bytes, at);
   engine._ebb_load(at, bytes.length);
