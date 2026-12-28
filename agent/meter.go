@@ -42,6 +42,7 @@ func NewMeter(counters []Counter, otherWatts float64) *Meter {
 	for _, counter := range counters {
 		m.tallies = append(m.tallies, &tally{counter: counter})
 	}
+	_, _ = m.Read() // Counting starts now. If a counter fails, the next reading says so.
 	return m
 }
 
