@@ -147,9 +147,15 @@ class Solver {
   }
 
  private:
-  // How far the present answer is from respecting all equations.
+  // How far the present answer is from respecting all equations. The equations of the prices count
+  // in units of the highest price, because no number can be more exact than its rounding.
   double measure() {
     double off = 0;
+    double unbalanced = 0;
+    double highest = 1;
+    for (const State& worth : found_.worth) {
+      for (const double number : worth) highest = std::max(highest, std::abs(number));
+    }
     for (std::size_t k = 0; k < n_; ++k) {
       const Step& step = steps_[k];
       for (int i = 0; i < kStates; ++i) {
@@ -171,9 +177,9 @@ class Solver {
           slope[terms.input[t]] += step.rows[r].input[terms.input[t]] * found_.prices[k][r];
         }
       }
-      for (const double number : slope) off = std::max(off, std::abs(number));
+      for (const double number : slope) unbalanced = std::max(unbalanced, std::abs(number));
     }
-    return off;
+    return std::max(off, unbalanced / highest);
   }
 
   double miss(std::size_t k, std::size_t r) const {

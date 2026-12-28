@@ -65,6 +65,10 @@ class Planner {
   // Changes how many servers there are, for example after a failure.
   void set_servers(int servers) { servers_ = servers; }
 
+  // Work that arrives here, but that another site does now. How fast answers usually are follows
+  // from all work that arrives, so without this the rest would have to be faster than usual.
+  void set_elsewhere(const Demand& demand) { elsewhere_ = demand; }
+
   // The fleet on a normal day: every server awake and sharing all work.
   Plan normal(const std::array<Demand, kPriorities>& demand) const;
 
@@ -103,6 +107,7 @@ class Planner {
   Hardware hardware_;
   PlanLimits limits_;
   int servers_;
+  Demand elsewhere_;
 };
 
 }  // namespace ebb

@@ -43,10 +43,11 @@ Then came the [test that matters](docs/events.md): 198 simulated grid events, ea
 ahead and carried out by the controller. Ebb kept 191 of them, or 96.5%. The slowest 1% of urgent
 requests never took more than 1.2 times as long as usual.
 
-Every event can end in a [receipt](docs/evidence.md) that anyone can check with a separate, 250-line
+Every event can end in a [receipt](docs/evidence.md) that anyone can check with a separate, 300-line
 program. It has to trust one thing: the grid operator's public key. In a test, a
 dishonest site tried 7,200 times to change, drop or swap readings and rebuild its records. The program
-noticed every time.
+noticed every time. A data center can also [keep its readings secret](docs/evidence.md#keeping-the-readings-secret):
+a zero-knowledge proof of about 1,200 bytes then shows that they kept the promise.
 
 Ebb also [scores each event](docs/settlement.md) the way PJM, the largest US grid, would. In these
 simulations PJM's rule was wrong by 21% for the average event. The method that its market monitor
@@ -93,8 +94,19 @@ the same limit and always lost less work than a simple controller: 67% less for 
 A [neural network that taught itself](docs/learning.md) to do the same did not beat the planner, so Ebb does not use
 it. But it found a trick that the planner did not know, and with that the planner became better.
 
-Next, Ebb looks at the power lines outside. Its own [solver for power networks](docs/network.md) agrees with the
-published solution of a 200-bus test network of Illinois within 0.02 MW on every line.
+When several data centers work together, one of them can [answer requests for another](docs/sharing.md) that has to
+use less power. In 100 simulated events with cuts of 10% to 50%, two sites kept every cut and lost 70% to 20% less
+work than without each other, while the slowest 1% of urgent requests took 10% longer at most.
+
+**What is all this worth to the grid?** Power lines have to keep room for the moment when another one fails. In a
+[test network of Illinois](docs/hosting.md), a data center that can give up a fifth of its power needs less of that
+room. At 47 of 111 places it could be at least 10% larger, and 25% at the best. Then every line was made to fail
+once: 30,102 failures in simulation, of which 906 left another line overloaded without Ebb, and none with it. The
+longest overload lasted 15 seconds. You can [break the lines yourself](https://secretcloak.github.io/ebb/#outside).
+The [solver behind this](docs/network.md) agrees with the published solution of the network within 0.02 MW on every
+line.
+
+[![The live map: a failed line, an overloaded one next to it, and the data center](docs/grid-map.png)](https://secretcloak.github.io/ebb/#outside)
 
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
@@ -103,7 +115,7 @@ published solution of a 200-bus test network of Illinois within 0.02 MW on every
 | 1. Show it | Traffic replay, GPU fleet simulator, first controller, browser demo | Done |
 | 2. Trust it | Forecasts, calibrated promises, signed evidence, a check against a real GPU | Done, except for the real GPU |
 | 3. Run it | A gateway for live AI requests, Kubernetes, failover | Done |
-| 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | In progress |
+| 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | Done |
 | 5. Connect it | A power network, several sites, a market | In progress |
 | 6. Open it | Private proofs, a public benchmark, comparison with other systems | Planned |
 

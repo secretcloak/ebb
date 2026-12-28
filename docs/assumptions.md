@@ -178,3 +178,31 @@ at half its power or more, without what its own cooling and controls used. Here 
 - It is used between 10% and 90% of its capacity and charged at half its power at most, so that it lasts
   longer.
 - It is full when an event begins.
+
+## Several sites
+
+The numbers are in [`sharing.hpp`](../engine/include/ebb/sharing.hpp), and [this page](sharing.md) explains what
+they do.
+
+**Assumed.**
+
+- Sending a request to another site and its answer back takes 0.1 seconds in total.
+- Every site has every model loaded, and any flexible or standard request may be answered anywhere. Urgent ones
+  never leave.
+- The sites hear from each other every second and never lose touch.
+- Several sites answer the same recorded traffic, each by its own clock. So their busy hours are as far apart as
+  their time zones, and real ones may be less alike or more.
+
+## Lines that fail
+
+[This page](hosting.md) explains the rules that a data center has to fit into, and where they come from.
+
+**Assumed.**
+
+- A line may carry a quarter more than its limit for the minute until the cut is there. The test network has only
+  one limit for each line.
+- A failure takes one line, transformer or cable at a time, and the power plants do not move afterwards.
+- The grid operator calls 10 seconds after a line has failed.
+- A data center of hundreds of megawatts behaves like many copies of the simulated site of about 2 MW.
+- The data center takes 0.2 megavars of reactive power for each megawatt, and its own equipment can give or take up
+  to 100 more to hold the voltage.

@@ -83,6 +83,59 @@ python experiments/receipts.py data/replays/azure-2024.ebbr data/results/grid-ev
 node experiments/tamper.js build/receipts/*.json
 ```
 
+## Keeping the readings secret
+
+The readings show how busy a data center is, every ten seconds. Few companies want to hand that to a grid
+operator. So there is a second kind of receipt that shows no reading at all, and still proves that the
+promise was kept.
+
+```text
+Genuine: every signature, seal and ledger entry adds up.
+Meter:    8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394
+Promised: at most 439.7 kW for 30 minutes from 2024-05-13T22:00:00.000Z
+Measured: 180 readings that only the site can see, 432.8 kW on average
+Reached:  within 20 seconds
+KEPT, and proved without showing a reading
+```
+
+1. **The meter signs seals.** It draws a secret number for each reading, mixes the two into a seal and signs
+   that. The seal fixes the reading without showing it. Only the site learns the secret number. This is a
+   [Pedersen commitment](https://doi.org/10.1007/3-540-46766-1_9).
+2. **Seals can be added.** The sum of 30 seals is a seal of the energy of those five minutes. Anyone can add
+   them up.
+3. **The site proves what is left.** For each five minutes, the promised energy minus the real one must not be
+   negative. A [Bulletproof](https://eprint.iacr.org/2017/1066) shows this for all of them at once, together
+   with one reading of the first minute. If the site used 1 joule too much, there is no proof.
+
+For a cut of 30 minutes the proof has 1,184 bytes. For an hour it has 1,248. A browser needs a few seconds to
+make one. The [demo](https://secretcloak.github.io/ebb/) lets you try it: end an emergency, then tick "Keep the
+readings secret".
+
+**What the receipt still shows:** the promise, when the site first reached it, and the times of the readings.
+The site can also show the energy of the whole event, which the grid operator may need to pay for it. Without
+a proof, the receipt shows that the site did not prove its promise, and not by how much it missed.
+
+[`experiments/tamper_private.js`](../experiments/tamper_private.js) tries to cheat here too, with the readings
+of the same eight events. The site kept seven of these promises. In the eighth it stayed up to 5% above the level
+for the first two and a half minutes, so it has no proof.
+
+TABLE
+The last row is about promises that the site broke. It tells the prover that each reading was low enough, and
+gets a proof, but not one that fits the seals of the meter.
+
+```sh
+seal/build.sh  # needs Rust
+python experiments/receipts.py data/replays/azure-2024.ebbr data/results/grid-events.csv build/receipts --private
+node experiments/tamper_private.js build/receipts
+```
+
+**What it rests on.** The arithmetic comes from the Rust libraries
+[`bulletproofs`](https://github.com/dalek-cryptography/bulletproofs) and
+[`curve25519-dalek`](https://github.com/dalek-cryptography/curve25519-dalek), used by [`seal/`](../seal). The site
+makes its proof with the same library that the checker uses, so here the two do *not* have independent code. An
+error in the library could fool both. The rest of the checker is still separate. Nobody has audited `seal/`
+itself. A large quantum computer could make false proofs, but it could not open old seals.
+
 ## What it cannot show
 
 - **That the meter is honest.** A signature proves which meter spoke, not that it measured well. A

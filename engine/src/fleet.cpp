@@ -20,7 +20,8 @@ std::int64_t pressure(const Server& server) {
 
 Fleet::Fleet(const FleetConfig& config, std::shared_ptr<const Replay> replay, std::int64_t start)
     : playback_(std::move(replay), start, config.traffic_scale, config.seed),
-      random_(mix64(config.seed)) {
+      random_(mix64(config.seed)),
+      choice_(mix64(config.seed + 1)) {
   if (config.servers < 1) throw std::invalid_argument("fleet: it needs at least one server");
   const auto hardware = std::make_shared<const Hardware>(config.hardware);
   servers_.assign(static_cast<std::size_t>(config.servers), Server(hardware, config.limits));
@@ -108,13 +109,27 @@ int Fleet::asleep() const {
 }
 
 Observation Fleet::observe(double seconds, double watts) const {
-  return {now(), seconds, watts, working(), asleep(), held(), settings_, totals_};
+  return {now(), seconds, watts, working(), asleep(), held(), settings_, totals_, sent_};
 }
 
 void Fleet::tick() {
   ++ticks_;
   arrivals_.clear();
   playback_.take_until(now(), arrivals_);
+  std::erase_if(arrivals_, [&](const Request& request) {
+    const auto p = static_cast<std::size_t>(request.priority);
+    ++offered_[p].requests;
+    offered_[p].prompt_tokens += request.context_tokens;
+    if (away_[p] <= 0 || choice_.uniform() >= away_[p]) return false;
+    ++sent_[p].requests;
+    sent_[p].prompt_tokens += request.context_tokens;
+    leaving_.push_back(request);
+    return true;
+  });
+  while (!coming_.empty() && coming_.front().arrival + way_ <= now()) {
+    arrivals_.push_back(coming_.front());
+    coming_.pop_front();
+  }
   const bool holding = settings_.flexible_per_second >= 0.0;
   for (const Request& request : arrivals_) {
     const auto p = static_cast<std::size_t>(request.priority);
@@ -149,6 +164,13 @@ void Fleet::tick() {
     quality_[p].total.add(c.finish - c.request.arrival);
   }
   unfinished_ -= static_cast<std::int64_t>(done_.size());
+}
+
+void Fleet::receive(std::span<const Request> requests, double delay) {
+  way_ = delay;
+  coming_.insert(coming_.end(), requests.begin(), requests.end());
+  std::stable_sort(coming_.begin(), coming_.end(),
+                   [](const Request& a, const Request& b) { return a.arrival < b.arrival; });
 }
 
 double Fleet::advance(double seconds) {

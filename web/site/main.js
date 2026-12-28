@@ -1,5 +1,6 @@
 import { Chart } from "./chart.js";
 import { Floor, LAMPS } from "./floor.js";
+import { Outside } from "./outside.js";
 import { Receipt } from "./receipt.js";
 
 const $ = (id) => document.getElementById(id);
@@ -8,6 +9,7 @@ const send = (type, more = {}) => worker.postMessage({ type, ...more });
 
 const chart = new Chart($("chart"));
 const floor = new Floor($("floor"), (rack) => running && send("break", { rack }));
+const outside = new Outside(send);
 const receipt = new Receipt($("receipt"));
 const cells = [...$("people").querySelectorAll("tbody tr")].map((row) => row.querySelectorAll("td"));
 const legend = LAMPS.map(({ name, color }) => {
@@ -102,6 +104,12 @@ const handlers = {
     $("verdict").textContent = m.text;
     $("verdict").dataset.kept = { true: "yes", false: "no" }[m.kept] ?? "";
     $("verdict").hidden = false;
+  },
+  grid(m) {
+    outside.start(m);
+  },
+  flow(m) {
+    outside.show(m);
   },
   evidence(m) {
     receipt.show(m);

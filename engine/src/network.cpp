@@ -14,7 +14,8 @@ namespace {
 using Complex = std::complex<double>;
 
 constexpr double kTolerance = 1e-8;  // Per unit, so about a watt.
-constexpr int kMostRounds = 60;
+// Usually 20 are enough. The closer to a collapse, the more it takes.
+constexpr int kMostRounds = 1000;
 constexpr std::size_t kNone = std::numeric_limits<std::size_t>::max();
 
 struct Admittance {
