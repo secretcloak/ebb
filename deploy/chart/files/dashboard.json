@@ -110,7 +110,7 @@
       "type": "prometheus",
       "uid": "${source}"
      },
-     "expr": "sum(ebb_power_watts)",
+     "expr": "max(ebb_power_watts)",
      "legendFormat": "",
      "refId": "A",
      "instant": false
@@ -163,7 +163,7 @@
       "type": "prometheus",
       "uid": "${source}"
      },
-     "expr": "(sum(ebb_target_watts) - sum(avg_over_time(ebb_power_watts[1m]))) and max(ebb_event_active) == 1",
+     "expr": "(max(ebb_target_watts) - max(avg_over_time(ebb_power_watts[1m]))) and max(ebb_event_active) == 1",
      "legendFormat": "",
      "refId": "A",
      "instant": false
@@ -221,7 +221,7 @@
       "type": "prometheus",
       "uid": "${source}"
      },
-     "expr": "sum(ebb_held_requests)",
+     "expr": "max(ebb_held_requests)",
      "legendFormat": "",
      "refId": "A",
      "instant": false
@@ -390,7 +390,7 @@
       "type": "prometheus",
       "uid": "${source}"
      },
-     "expr": "sum(ebb_power_watts)",
+     "expr": "max(ebb_power_watts)",
      "legendFormat": "Power",
      "refId": "A",
      "instant": false
@@ -400,7 +400,7 @@
       "type": "prometheus",
       "uid": "${source}"
      },
-     "expr": "sum(ebb_target_watts) and max(ebb_event_active) == 1",
+     "expr": "max(ebb_target_watts) and max(ebb_event_active) == 1",
      "legendFormat": "Limit from the grid",
      "refId": "B",
      "instant": false
@@ -500,7 +500,7 @@
       "type": "prometheus",
       "uid": "${source}"
      },
-     "expr": "sum by (state) (ebb_servers) > 0",
+     "expr": "max by (state) (ebb_servers) > 0",
      "legendFormat": "{{state}}",
      "refId": "A",
      "instant": false
@@ -647,7 +647,7 @@
       "type": "prometheus",
       "uid": "${source}"
      },
-     "expr": "sum(ebb_held_requests)",
+     "expr": "max(ebb_held_requests)",
      "legendFormat": "On hold",
      "refId": "A",
      "instant": false

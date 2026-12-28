@@ -64,23 +64,33 @@ class Agent:
         if last is not None and seconds > last[0] and joules >= last[1]:
             self.watts = (joules - last[1]) / (seconds - last[0])
 
-    async def obey(self) -> None:
-        """Set the clock that the servers on this machine should have, if it has another."""
+    async def obey(self, term: int = 0) -> bool:
+        """Set the clock that the servers on this machine should have, if it has another.
+
+        An agent refuses a lower ``term`` than it has seen, so a copy of the gateway that has been
+        replaced cannot set any clocks. It learns so from the answer, which is False.
+        """
         if not self.servers:
-            return
+            return True
         # A server that needs its speed is not slowed down for another one on the same machine.
         clock = max(server.duty.clock for server in self.servers)
         again = clock < 1 and time.monotonic() - self._said > _REPEAT
         if abs(clock - self.clock) < 1e-6 and not again:
-            return
+            return True
         try:
             async with self._session.post(
-                f"{self.url}/clock", json={"share": clock}, headers=self._headers, timeout=_SET
+                f"{self.url}/clock",
+                json={"share": clock, "term": term},
+                headers=self._headers,
+                timeout=_SET,
             ) as reply:
+                if reply.status == 409:
+                    return False
                 reply.raise_for_status()
         except _FAILURES as error:
             # The server itself may well work. Without the agent it just stays as fast as it is.
             self._note(error)
-            return
+            return True
         self.clock = clock
         self._said = time.monotonic()
+        return True

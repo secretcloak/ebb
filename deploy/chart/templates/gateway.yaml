@@ -11,8 +11,8 @@ metadata:
   name: {{ $name }}
   labels: {{- include "ebb.labels" . | nindent 4 }}
 spec:
-  replicas: 1
-  strategy: { type: Recreate }   # Two gateways would steer the same servers.
+  replicas: {{ .Values.gateway.copies }}
+  strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
   selector:
     matchLabels:
       {{- include "ebb.select" . | nindent 6 }}
@@ -41,6 +41,8 @@ spec:
               valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: operator-key } }
             - name: EBB_AGENT_KEY
               valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: agent-key } }
+            - name: EBB_COPIES_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: copies-key } }
             {{- if or .Values.practice.enabled .Values.openadr.url }}
             - name: EBB_GRID_SECRET
               valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: openadr-secret } }
@@ -55,20 +57,17 @@ spec:
           readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 2 }
           securityContext: {{- include "ebb.locked" . | nindent 12 }}
           resources: {{- toYaml .Values.gateway.resources | nindent 12 }}
-          volumeMounts: [{ name: config, mountPath: /etc/ebb, readOnly: true }]
+          volumeMounts:
+            - { name: config, mountPath: /etc/ebb, readOnly: true }
+            {{- if .Values.practice.enabled }}
+            - { name: practice, mountPath: /etc/ebb/practice, readOnly: true }
+            {{- end }}
+      volumes:
+        - { name: config, configMap: { name: {{ $name }} } }
         {{- if .Values.practice.enabled }}
-        - name: practice-grid
-          image: "{{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag | default .Chart.AppVersion }}"
-          imagePullPolicy: {{ .Values.gateway.image.pullPolicy }}
-          args: [grid, serve]
-          env:
-            - name: EBB_GRID_SITE_SECRET
-              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: openadr-secret } }
-            - name: EBB_GRID_STAFF_SECRET
-              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: staff-secret } }
-          securityContext: {{- include "ebb.locked" . | nindent 12 }}
+        - name: practice
+          secret: { secretName: {{ $name }}-practice-grid, items: [{ key: ca.crt, path: ca.crt }] }
         {{- end }}
-      volumes: [{ name: config, configMap: { name: {{ $name }} } }]
       {{- with .Values.gateway.nodeSelector }}
       nodeSelector: {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -77,6 +76,17 @@ spec:
       {{- end }}
       {{- with .Values.gateway.affinity }}
       affinity: {{- toYaml . | nindent 8 }}
+      {{- else }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    {{- include "ebb.select" . | nindent 20 }}
+                    app.kubernetes.io/component: gateway
       {{- end }}
 ---
 apiVersion: v1
@@ -93,7 +103,31 @@ spec:
     {{- include "ebb.select" . | nindent 4 }}
     app.kubernetes.io/component: gateway
   ports: [{ name: http, port: {{ .Values.gateway.service.port }}, targetPort: http }]
-{{- /* The gateway may look at pods where the servers and the agents run, and at nothing else. */}}
+---
+# Says which copy of the gateway steers. The copies fill it in.
+apiVersion: coordination.k8s.io/v1
+kind: Lease
+metadata:
+  name: {{ $name }}
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+{{- if gt (int .Values.gateway.copies) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "ebb.select" . | nindent 6 }}
+      app.kubernetes.io/component: gateway
+{{- end }}
+{{- /*
+The gateway may look at pods where the servers, the agents and its other copies run, change the
+record above, and do nothing else.
+*/}}
 {{- range list (include "ebb.serverNamespace" .) .Release.Namespace | uniq }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -104,6 +138,9 @@ metadata:
   labels: {{- include "ebb.labels" $ | nindent 4 }}
 rules:
   - { apiGroups: [""], resources: [pods], verbs: [get, list, watch] }
+  {{- if eq . $.Release.Namespace }}
+  - { apiGroups: [coordination.k8s.io], resources: [leases], resourceNames: [{{ $name }}], verbs: [get, update] }
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

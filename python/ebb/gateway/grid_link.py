@@ -11,9 +11,10 @@ import asyncio
 import logging
 import random
 import secrets
+import ssl
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from typing import Any
 
 import aiohttp
@@ -21,6 +22,7 @@ import aiohttp
 from ebb._engine import Phase
 from ebb.gateway.config import GridConfig, require_encryption
 from ebb.gateway.control import NotReady, Operator, PowerSummary
+from ebb.gateway.servers import LiveFleet
 from ebb.openadr import Limits, Order, format_time, parse_duration
 
 log = logging.getLogger("ebb.gateway")
@@ -36,6 +38,7 @@ _CLOSE = 0.97  # A limit starts to matter when power comes this close to it.
 class _Event:
     version: str
     limits: Limits
+    source: tuple[dict[str, Any], float, float]  # What the limits were made from.
     reports: Sequence[Mapping[str, Any]] = ()
     usual: float | None = None  # Power before the event, for limits relative to it.
     followed: bool = False
@@ -43,11 +46,20 @@ class _Event:
 
 class GridLink:
     def __init__(
-        self, config: GridConfig, operator: Operator, session: aiohttp.ClientSession
+        self,
+        config: GridConfig,
+        operator: Operator,
+        session: aiohttp.ClientSession,
+        fleet: LiveFleet | None = None,
+        callback_token: str | None = None,
     ) -> None:
+        self._fleet = fleet
         self._config = config
         self._operator = operator
         self._session = session
+        self._ssl: ssl.SSLContext | bool = True
+        if config.ca_file is not None:
+            self._ssl = ssl.create_default_context(cafile=str(config.ca_file))
         self._events: dict[str, _Event] = {}
         self._refused: dict[str, str] = {}  # The version of events that made no sense.
         self._token: str | None = None
@@ -57,10 +69,50 @@ class GridLink:
         self._last_contact: float | None = None
         self._applied: tuple[str, Order] | None = None
         self._look = asyncio.Event()
-        self.callback_token = secrets.token_urlsafe(32)
+        self.callback_token = callback_token or secrets.token_urlsafe(32)
+
+    @property
+    def _leading(self) -> bool:
+        return self._fleet is None or self._fleet.others.leading
 
     def look_now(self) -> None:
         self._look.set()
+
+    # The copies of the gateway that do not lead know all of this too, so that they can take over.
+
+    def memory(self) -> dict[str, Any]:
+        return {
+            "enrolled": self._enrolled,
+            "program": self._program,
+            "refused": self._refused,
+            "last_contact": self._last_contact,
+            "events": {
+                name: [event.version, event.source, event.usual, event.followed]
+                for name, event in self._events.items()
+            },
+            "applied": self._applied and [self._applied[0], *astuple(self._applied[1])],
+        }
+
+    def recall(self, memory: dict[str, Any]) -> None:
+        self._enrolled = memory["enrolled"]
+        self._program = memory["program"]
+        self._refused = dict(memory["refused"])
+        self._last_contact = memory["last_contact"]
+        events = {}
+        for name, (version, source, usual, followed) in memory["events"].items():
+            known = self._events.get(name)
+            same = known is not None and known.version == version
+            limits = known.limits if known is not None and same else Limits(*source)
+            reports = source[0].get("reportDescriptors") or ()
+            events[name] = _Event(version, limits, tuple(source), reports, usual, followed)
+        self._events = events
+        applied = memory["applied"]
+        self._applied = applied and (applied[0], Order(*applied[1:]))
+
+    @property
+    def oldest(self) -> float | None:
+        """When the first event began that still has to be reported on."""
+        return min((event.limits.start for event in self._events.values()), default=None)
 
     # Talking.
 
@@ -68,7 +120,7 @@ class GridLink:
         url = self._config.token_url
         if url is None:
             async with self._session.get(
-                f"{self._config.url}/auth/server", timeout=_TIMEOUT
+                f"{self._config.url}/auth/server", timeout=_TIMEOUT, ssl=self._ssl
             ) as reply:
                 reply.raise_for_status()
                 url = str((await reply.json())["tokenURL"])
@@ -79,7 +131,7 @@ class GridLink:
             "client_secret": self._config.client_secret,
         }
         async with self._session.post(
-            url, data=form, timeout=_TIMEOUT, allow_redirects=False
+            url, data=form, timeout=_TIMEOUT, allow_redirects=False, ssl=self._ssl
         ) as reply:
             reply.raise_for_status()
             found = await reply.json()
@@ -99,6 +151,7 @@ class GridLink:
                 json=body,
                 headers={"Authorization": f"Bearer {self._token}"},
                 timeout=_TIMEOUT,
+                ssl=self._ssl,
             ) as reply:
                 if reply.status == 401 and attempt == 1:
                     self._token = None  # It may have been withdrawn.
@@ -164,7 +217,8 @@ class GridLink:
             try:
                 spread = (event.get("intervalPeriod") or {}).get("randomizeStart") or "PT0S"
                 most = abs(parse_duration(spread))
-                limits = Limits(event, now, random.uniform(-most, most) if most else 0.0)
+                source = (event, now, random.uniform(-most, most) if most else 0.0)
+                limits = Limits(*source)
             except (ValueError, KeyError, TypeError, AttributeError) as error:
                 # Better to miss one event, loudly, than to guess what it meant.
                 log.error("grid event %s was refused: %s", name, error)
@@ -175,6 +229,7 @@ class GridLink:
             self._events[name] = _Event(
                 version,
                 limits,
+                source,
                 event.get("reportDescriptors") or (),
                 known.usual if known else None,
                 known.followed if known else False,
@@ -327,6 +382,9 @@ class GridLink:
     async def _talk(self) -> None:
         while True:
             self._look.clear()
+            if not self._leading:
+                await asyncio.sleep(0.2)
+                continue
             for step in (self._poll, self._send_reports):
                 try:
                     await step()
@@ -341,7 +399,8 @@ class GridLink:
     async def _act(self) -> None:
         while True:
             try:
-                self.follow()
+                if self._leading:
+                    self.follow()
             except Exception:
                 log.exception("a grid event could not be followed")
             await asyncio.sleep(0.5 / self._operator.speed)

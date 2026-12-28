@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
+#include <type_traits>
 
 #include "ebb/math.hpp"
 
@@ -20,6 +22,9 @@ constexpr double kAnswersRemembered = 5000.0;
 
 // How far measured power is assumed to be above the prediction until there is something to measure.
 constexpr double kFirstGuess = 0.03;
+
+// Changes whenever the saved numbers get another meaning or order.
+constexpr double kSaveVersion = 1;
 
 double weight(double step, double over) { return 1.0 - ebb::exp(-step / over); }
 
@@ -124,6 +129,66 @@ Settings Controller::run_recovery(const Observation& seen) {
   }
   const double limit = ceiling_ * (1.0 - config_.safety_margin) - correction_;
   return use(seen, planner_.catch_up(demand_, limit, seen.asleep));
+}
+
+template <typename Self, typename Visit>
+void Controller::each_number(Self& self, Visit visit) {
+  visit(self.servers_);
+  visit(self.phase_);
+  visit(self.plan_.pooled);
+  visit(self.plan_.urgent_servers);
+  visit(self.plan_.standard_servers);
+  visit(self.plan_.flexible_servers);
+  visit(self.plan_.standard_clock);
+  visit(self.plan_.flexible_clock);
+  visit(self.plan_.flexible_per_second);
+  visit(self.plan_.effort);
+  visit(self.plan_.watts);
+  visit(self.plan_.urgent_slowdown);
+  visit(self.plan_.standard_slowdown);
+  for (std::size_t p = 0; p < self.demand_.size(); ++p) {
+    visit(self.demand_[p].requests);
+    visit(self.demand_[p].prompt_tokens);
+    visit(self.demand_[p].answer_tokens);
+    visit(self.last_totals_[p].requests);
+    visit(self.last_totals_[p].prompt_tokens);
+    visit(self.last_totals_[p].finished);
+    visit(self.last_totals_[p].finished_answer_tokens);
+    visit(self.answer_length_[p]);
+  }
+  visit(self.seen_seconds_);
+  visit(self.minute_watts_);
+  visit(self.ceiling_);
+  visit(self.target_);
+  visit(self.shortfall_);
+  visit(self.correction_);
+  visit(self.event_end_);
+  visit(self.settled_at_);
+}
+
+std::vector<double> Controller::save() const {
+  std::vector<double> saved{kSaveVersion};
+  each_number(*this, [&](const auto& number) { saved.push_back(static_cast<double>(number)); });
+  return saved;
+}
+
+void Controller::restore(const std::vector<double>& saved, double shift) {
+  std::size_t numbers = 1;
+  each_number(*this, [&](const auto&) { ++numbers; });
+  if (saved.size() != numbers || saved[0] != kSaveVersion) {
+    throw std::invalid_argument("another version of the controller saved this");
+  }
+  if (!std::ranges::all_of(saved, [](double number) { return std::isfinite(number); }) ||
+      saved[1] < 0 || saved[2] < 0 || saved[2] > static_cast<double>(Phase::kRecovery)) {
+    throw std::invalid_argument("the saved controller makes no sense");
+  }
+  std::size_t next = 1;
+  each_number(*this, [&](auto& number) {
+    number = static_cast<std::remove_reference_t<decltype(number)>>(saved[next++]);
+  });
+  event_end_ += shift;
+  settled_at_ += shift;
+  planner_.set_servers(servers_);
 }
 
 std::optional<Settings> Controller::step(const Observation& seen) {

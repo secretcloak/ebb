@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import socket
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -40,6 +41,7 @@ class GridConfig:
     client_secret: str
     site: str  # The name of this site at the grid operator.
     program: str | None = None  # Follow only the events of this program.
+    ca_file: Path | None = None  # If the certificate of the server is not from a public authority.
     token_url: str | None = None  # If the server does not say where to get a token.
     poll_seconds: float = 10.0
     callback_url: str | None = None  # The public address of this gateway, for push messages.
@@ -56,6 +58,13 @@ class ClusterConfig:
     agents: str = "app.kubernetes.io/name=ebb,app.kubernetes.io/component=agent"
     server_port: int = 8000
     agent_port: int = 9101
+    # With several copies of the gateway: the Lease object that says which of them steers, and how
+    # to find the others.
+    lease: str | None = None
+    lease_seconds: float = 3.0  # One that is silent for this long is replaced.
+    copies: str = "app.kubernetes.io/name=ebb,app.kubernetes.io/component=gateway"
+    copy_port: int = 8080
+    name: str = ""  # Of the pod in which this copy runs.
     credentials: Path = Path("/var/run/secrets/kubernetes.io/serviceaccount")
 
 
@@ -66,6 +75,7 @@ class Config:
     operator_key: str | None = None  # Without it, nobody can start a grid event over HTTP.
     server_key: str | None = None  # Sent to the AI servers.
     agent_key: str | None = None  # Sent to the agents.
+    copies_key: str | None = None  # Copies of the gateway know each other by it.
     default_priority: Priority = Priority.URGENT
     grid: GridConfig | None = None
     cluster: ClusterConfig | None = None  # Look for servers in Kubernetes.
@@ -78,6 +88,8 @@ class Config:
             raise ValueError("two servers have the same url")
         if len({client.key for client in self.clients}) < len(self.clients):
             raise ValueError("two clients have the same key")
+        if self.cluster is not None and self.cluster.lease is not None and not self.copies_key:
+            raise ValueError("several copies of the gateway need a copies_key")
 
 
 def parse_priority(name: str) -> Priority:
@@ -112,6 +124,7 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
             "operator_key_env",
             "server_key_env",
             "agent_key_env",
+            "copies_key_env",
             "default_priority",
             "openadr",
             "kubernetes",
@@ -137,7 +150,7 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
     grid = None
     if (entry := table.get("openadr")) is not None:
         names = {"url", "client_id", "client_secret_env", "site", "program", "token_url"}
-        _known(entry, names | {"poll_seconds", "callback_url"}, "openadr")
+        _known(entry, names | {"poll_seconds", "callback_url", "ca_file"}, "openadr")
         for name in ("url", "token_url", "callback_url"):
             require_encryption(entry.get(name))
         grid = GridConfig(
@@ -149,11 +162,12 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
             token_url=entry.get("token_url"),
             poll_seconds=float(entry.get("poll_seconds", 10)),
             callback_url=entry.get("callback_url"),
+            ca_file=Path(entry["ca_file"]) if "ca_file" in entry else None,
         )
     cluster = None
     if (entry := table.get("kubernetes")) is not None:
         names = {"servers", "namespace", "server_port", "agents", "agent_port", "agent_namespace"}
-        _known(entry, names, "kubernetes")
+        _known(entry, names | {"lease", "lease_seconds", "copies", "copy_port"}, "kubernetes")
         cluster = _cluster(entry, environment)
     return Config(
         servers=tuple(servers),
@@ -161,6 +175,7 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
         operator_key=secret(table["operator_key_env"]) if "operator_key_env" in table else None,
         server_key=secret(table["server_key_env"]) if "server_key_env" in table else None,
         agent_key=secret(table["agent_key_env"]) if "agent_key_env" in table else None,
+        copies_key=secret(table["copies_key_env"]) if "copies_key_env" in table else None,
         default_priority=parse_priority(table.get("default_priority", "urgent")),
         grid=grid,
         cluster=cluster,
@@ -175,6 +190,7 @@ def _cluster(entry: dict[str, Any], environment: Mapping[str, str]) -> ClusterCo
     port = environment.get("KUBERNETES_SERVICE_PORT", "443")
     return ClusterConfig(
         api=f"https://{f'[{host}]' if ':' in host else host}:{port}",
+        name=socket.gethostname(),
         **{"namespace": own, "agent_namespace": own, **entry},
     )
 

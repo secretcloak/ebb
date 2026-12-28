@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
+import math
 import time
 from collections import deque
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -38,6 +41,23 @@ class PowerLog:
         self._entries.append((end - seconds, end, watts))
         while self._entries[0][1] < end - self._keep:
             self._entries.popleft()
+
+    @property
+    def begins(self) -> float:
+        return self._entries[0][0] if self._entries else math.inf
+
+    def since(self, start: float) -> list[tuple[float, float, float]]:
+        """All readings after this moment."""
+        found = itertools.takewhile(lambda entry: entry[1] > start, reversed(self._entries))
+        return [*found][::-1]
+
+    def prepend(self, older: Iterable[Sequence[float]]) -> None:
+        """Add what another copy measured before this one started."""
+        begins = self.begins
+        found = [(e[0], e[1], e[2]) for e in older if e[0] < begins]
+        if found and found[-1][1] > begins:
+            found[-1] = (found[-1][0], begins, found[-1][2])
+        self._entries.extendleft(reversed(found))
 
     def between(self, start: float, end: float) -> PowerSummary | None:
         """Power between two moments, or None if there is no reading."""
@@ -76,6 +96,8 @@ class Operator:
         self._recent: deque[float] = deque(maxlen=round(_BASELINE_SECONDS / self._period))
         self._ends = 0.0
         self._offset = time.time() - self.now
+        self._stepped = self.now  # When the controller last looked, here or at another copy.
+        self._told_watts: float | None = None
         self.log = PowerLog()
         self.watts = 0.0
         self.working = 0
@@ -113,27 +135,65 @@ class Operator:
     def end_event(self) -> None:
         self._controller.end_event()
 
+    # The copies of the gateway that do not lead know all of this too, so that they can take over.
+
+    def memory(self) -> dict[str, Any]:
+        """All that another copy needs to carry on."""
+        return {
+            "now": self.now,
+            "stepped": self._stepped,
+            "ends": self._ends,
+            "watts": self.watts,
+            "recent": list(self._recent),
+            "controller": self._controller.save(),
+        }
+
+    def recall(self, memory: dict[str, Any]) -> None:
+        """Take over the memory of another copy, which has just been sent."""
+        shift = self.now - memory["now"]  # Every copy measures time from a moment of its own.
+        self._controller.restore(memory["controller"], shift)
+        self._stepped = memory["stepped"] + shift
+        self._ends = memory["ends"] + shift
+        self._told_watts = memory["watts"]
+        self._recent.clear()
+        self._recent.extend(memory["recent"])
+
+    async def _measure(self, seconds: float) -> None:
+        fleet = self._fleet
+        watts, estimated = await fleet.read_watts()
+        self.metered = len(fleet.servers) - estimated
+        self.working = len(fleet.working)
+        if estimated and not fleet.others.leading and self._told_watts is not None:
+            watts = self._told_watts
+        self.watts = watts
+        self.log.add(self.unix_time, seconds, watts)
+
+    async def watch(self, seconds: float) -> None:
+        """What a copy does once a second while another one leads."""
+        await self._measure(seconds)
+        self._fleet.release(seconds)
+
     async def step(self, seconds: float) -> None:
         fleet = self._fleet
-        self.watts, estimated = await fleet.read_watts()
-        self.metered = len(fleet.servers) - estimated
-        self.log.add(self.unix_time, seconds, self.watts)
-        self.working = working = len(fleet.working)
+        await self._measure(seconds)
+        working = self.working
         if working == 0:
             return
         if self.phase is Phase.NORMAL:
             self._recent.append(self.watts)
         before = self.phase
+        now = self.now
+        since, self._stepped = max(seconds, now - self._stepped), now
         settings = self._controller.step(
             Observation(
-                now=self.now,
-                seconds=seconds,
+                now=now,
+                seconds=since,
                 watts=self.watts,
                 working=working,
                 asleep=fleet.asleep,
-                held=fleet.held,
+                held=fleet.others.held(fleet.held),
                 settings=fleet.settings,
-                totals=fleet.totals,
+                totals=fleet.others.totals(fleet.totals),
             )
         )
         if settings is not None:
@@ -141,6 +201,7 @@ class Operator:
         fleet.release(seconds)
         if self.phase is not before:
             log.info("%s is over, now %s", before.name.lower(), self.phase.name.lower())
+        fleet.others.tell()
 
     async def run(self) -> None:
         last = self.now
@@ -148,7 +209,8 @@ class Operator:
             await asyncio.sleep(max(0.0, last + self._period - self.now) / self.speed)
             now = self.now
             try:
-                await self.step(now - last)
+                leading = self._fleet.others.leading
+                await (self.step if leading else self.watch)(now - last)
             except Exception:
                 # Steering has to go on, whatever happened to one observation.
                 log.exception("a control step failed")
@@ -166,7 +228,7 @@ class Operator:
             "shortfall_watts": round(controller.shortfall_watts),
             "ceiling_watts": round(controller.ceiling_watts),
             "effort": round(controller.plan.effort, 2),
-            "held_requests": self._fleet.held,
+            "held_requests": self._fleet.others.held(self._fleet.held),
             "servers": [
                 {
                     "url": server.url,
@@ -179,7 +241,7 @@ class Operator:
                         if takes
                     ],
                     "clock": round(server.duty.clock, 2),
-                    "requests": len(server.jobs),
+                    "requests": len(server.jobs) + server.elsewhere.requests,
                 }
                 for server in self._fleet.servers
             ],

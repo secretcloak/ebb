@@ -1,7 +1,7 @@
 # Ebb in Kubernetes
 
-One Helm chart installs two things: the [gateway](gateway.md), and a small agent on every machine with
-GPUs. Your AI servers stay as they are. The gateway finds their pods by label, and notices within a
+One Helm chart installs two things: the [gateway](gateway.md), in [two copies](copies.md), and a small
+agent on every machine with GPUs. Your AI servers stay as they are. The gateway finds their pods by label, and notices within a
 second when one starts, stops or fails.
 
 ```
@@ -31,7 +31,7 @@ Send it recorded traffic, and after a minute ask it to stay below 7.5 kW for fiv
 ```sh
 kubectl -n ebb port-forward svc/ebb 8080:80 &
 ebb traffic http://127.0.0.1:8080 --scale 0.16 &
-kubectl -n ebb exec deploy/ebb -c practice-grid -- ebb grid call 7.5 --minutes 5
+kubectl -n ebb exec deploy/ebb-practice-grid -- ebb grid call 7.5 --minutes 5
 ```
 
 ![The dashboard during a grid event](dashboard.png)
@@ -83,7 +83,7 @@ processors, and limits the GPU clocks when the gateway asks.
 - **It never leaves GPUs slow.** If the gateway falls silent for a minute, if the agent stops, or if it
   starts after a crash, the GPUs go back to full speed.
 - **It needs root and `SYS_ADMIN`**, because NVIDIA's driver lets nobody else set clocks. The gateway
-  has neither. It may list pods and nothing else.
+  has neither. It may list pods and change one record, the one that says which copy steers.
 - **It cannot see everything.** Fans, network cards and power supplies have no counter. Compare it with
   the machine's own power meter once, and put the difference in `agent.otherWatts`.
 
@@ -93,7 +93,7 @@ against a real GPU.
 ## Watching it
 
 `monitoring.podMonitor`, `monitoring.alerts` and `monitoring.dashboard` connect Ebb to the Prometheus
-Operator and Grafana. There are six [alerts](../deploy/chart/files/alerts.yaml):
+Operator and Grafana. There are seven [alerts](../deploy/chart/files/alerts.yaml):
 
 | Alert | Means |
 | --- | --- |
@@ -103,8 +103,4 @@ Operator and Grafana. There are six [alerts](../deploy/chart/files/alerts.yaml):
 | `EbbServerBroken` | A server has not answered for five minutes |
 | `EbbPowerIsEstimated` | A machine is not measured |
 | `EbbGridOperatorSilent` | A new grid event would go unnoticed |
-
-## What is missing
-
-There is one gateway. If its pod fails, requests fail until Kubernetes has started another one, and that
-one does not remember a grid event that was started by hand. Several copies are the next step.
+| `EbbNobodySteers` | Requests are answered, but a grid event would not be followed |

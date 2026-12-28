@@ -26,6 +26,7 @@ from ebb._engine import Phase, Priority
 from ebb.gateway.cluster import Cluster
 from ebb.gateway.config import Config, parse_priority
 from ebb.gateway.control import NotReady, Operator
+from ebb.gateway.copies import Copies, callback_token
 from ebb.gateway.grid_link import GridLink
 from ebb.gateway.servers import Job, LiveFleet, LiveServer, NoServer, State
 
@@ -84,11 +85,14 @@ class EventRequest(BaseModel):
 
 
 class Metrics:
-    def __init__(self, fleet: LiveFleet, operator: Operator, grid: GridLink | None) -> None:
+    def __init__(
+        self, fleet: LiveFleet, operator: Operator, grid: GridLink | None, copies: Copies | None
+    ) -> None:
         self.registry = CollectorRegistry()
         self._fleet = fleet
         self._operator = operator
         self._grid = grid
+        self._copies = copies
 
         def gauge(name: str, about: str, labels: tuple[str, ...] = ()) -> Gauge:
             return Gauge(name, about, labels, registry=self.registry)
@@ -103,6 +107,8 @@ class Metrics:
         self._silence = gauge(
             "ebb_grid_silence_seconds", "Since the grid operator's server last answered"
         )
+        self._leading = gauge("ebb_leading", "1 if this copy of the gateway steers")
+        self._takeovers = gauge("ebb_takeovers", "How often this copy has begun to steer")
         self._started = time.monotonic()
         self.requests = Counter(
             "ebb_requests", "Requests answered", ("priority", "status"), registry=self.registry
@@ -133,6 +139,8 @@ class Metrics:
         self._event.set(status["phase"] == "event")
         self._held.set(status["held_requests"])
         self._metered.set(status["metered_servers"])
+        self._leading.set(self._fleet.others.leading)
+        self._takeovers.set(0 if self._copies is None else self._copies.takeovers)
         if self._grid is not None:
             silence = self._grid.status()["seconds_since_contact"]
             self._silence.set(time.monotonic() - self._started if silence is None else silence)
@@ -153,9 +161,23 @@ class Gateway:
             if config.cluster
             else None
         )
-        self.grid = GridLink(config.grid, self.operator, session) if config.grid else None
-        self.metrics = Metrics(self.fleet, self.operator, self.grid)
+        token = callback_token(config.copies_key) if config.copies_key else None
+        self.grid = (
+            GridLink(config.grid, self.operator, session, self.fleet, token)
+            if config.grid
+            else None
+        )
+        self.copies = None
+        if config.cluster and config.cluster.lease is not None:
+            self.copies = Copies(config, self.fleet, self.operator, self.grid, session)
+            self.fleet.others = self.copies
+        self.metrics = Metrics(self.fleet, self.operator, self.grid, self.copies)
         self._characters_per_token = 4.0
+
+    def retire(self) -> None:
+        """The gateway is about to stop, once the answers that have begun are finished."""
+        if self.copies is not None:
+            self.copies.retire()
 
     # Who is asking, and how soon do they need it?
 
@@ -184,6 +206,41 @@ class Gateway:
             raise ApiError(403, "No operator key is configured", "permission_error")
         if not _same(self.config.operator_key, _bearer(request)):
             raise ApiError(401, "Incorrect operator key", "invalid_api_key")
+
+    async def ask_leader(self, request: Request) -> Response | None:
+        """Pass a question about steering on to the copy that steers, unless this one does."""
+        if self.fleet.others.leading:
+            return None
+        url = self.copies.leader_url if self.copies is not None else None
+        if url is None or "x-ebb-relayed" in request.headers:
+            raise ApiError(503, "No copy of the gateway steers", "server_error", retry_after=1)
+        headers = {
+            name: value
+            for name in ("authorization", "content-type")
+            if (value := request.headers.get(name)) is not None
+        }
+        try:
+            async with self.session.request(
+                request.method,
+                url + request.url.path,
+                data=await request.body(),
+                headers={**headers, "X-Ebb-Relayed": "1"},
+                timeout=aiohttp.ClientTimeout(total=5),
+            ) as reply:
+                return Response(
+                    await reply.read(), reply.status, media_type=reply.headers.get("Content-Type")
+                )
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            raise ApiError(
+                503, "The copy that steers does not answer", "server_error", retry_after=1
+            ) from None
+
+    def check_copy(self, request: Request) -> Copies:
+        if self.copies is None:
+            raise ApiError(404, "This gateway has no copies", "not_found")
+        if not _same(self.config.copies_key or "", _bearer(request)):
+            raise ApiError(401, "Incorrect key", "invalid_api_key")
+        return self.copies
 
     # Prompt lengths are guessed from the text and corrected by what the servers report.
 
@@ -494,9 +551,13 @@ def create_app(config: Config) -> FastAPI:
                 tasks.append(asyncio.ensure_future(gateway.cluster.run()))
             if gateway.grid is not None:
                 tasks.append(asyncio.ensure_future(gateway.grid.run()))
+            if gateway.copies is not None:
+                tasks.append(asyncio.ensure_future(gateway.copies.run()))
             try:
                 yield
             finally:
+                if gateway.copies is not None:
+                    await gateway.copies.retired()
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
@@ -536,7 +597,9 @@ def create_app(config: Config) -> FastAPI:
 
     @app.get("/healthz")
     async def health(request: Request) -> Response:
-        ready = any(server.state is State.AWAKE for server in gateway(request).fleet.servers)
+        # A new copy waits until it knows which servers it has to leave alone.
+        fleet = gateway(request).fleet
+        ready = fleet.others.informed and any(s.state is State.AWAKE for s in fleet.servers)
         return Response(status_code=200 if ready else 503)
 
     @app.get("/metrics")
@@ -547,15 +610,24 @@ def create_app(config: Config) -> FastAPI:
     async def status(
         request: Request,
         operator: Operator = Depends(operator),  # noqa: B008
-    ) -> dict[str, Any]:
-        grid = gateway(request).grid
-        return {**operator.status(), "grid": None if grid is None else grid.status()}
+    ) -> Any:
+        found = gateway(request)
+        if (answer := await found.ask_leader(request)) is not None:
+            return answer
+        return {
+            **operator.status(),
+            "grid": None if found.grid is None else found.grid.status(),
+            "copies": None if found.copies is None else found.copies.status(),
+        }
 
     @app.post("/ebb/event", status_code=201)
     async def start(
+        request: Request,
         event: EventRequest,
         operator: Operator = Depends(operator),  # noqa: B008
-    ) -> dict[str, Any]:
+    ) -> Any:
+        if (answer := await gateway(request).ask_leader(request)) is not None:
+            return answer
         watts = event.watts
         if event.cut is not None:
             try:
@@ -569,7 +641,12 @@ def create_app(config: Config) -> FastAPI:
         return operator.status()
 
     @app.delete("/ebb/event")
-    async def end(operator: Operator = Depends(operator)) -> dict[str, Any]:  # noqa: B008
+    async def end(
+        request: Request,
+        operator: Operator = Depends(operator),  # noqa: B008
+    ) -> Any:
+        if (answer := await gateway(request).ask_leader(request)) is not None:
+            return answer
         if operator.phase is not Phase.EVENT:
             raise ApiError(404, "There is no grid event", "not_found")
         operator.end_event()
@@ -591,7 +668,20 @@ def create_app(config: Config) -> FastAPI:
             raise ApiError(404, "There is no link to a grid operator", "not_found")
         if not _same(grid.callback_token, _bearer(request)):
             raise ApiError(401, "Incorrect token", "invalid_api_key")
+        if (answer := await gateway(request).ask_leader(request)) is not None:
+            return answer
         grid.look_now()
         return Response(status_code=200)
+
+    # Copies of the gateway among themselves.
+
+    @app.post("/ebb/copies/orders")
+    async def orders(request: Request) -> dict[str, Any]:
+        copies = gateway(request).check_copy(request)
+        return copies.receive(await _read_json(request))
+
+    @app.get("/ebb/copies/bound")
+    async def bound(request: Request) -> dict[str, bool]:
+        return {"bound": gateway(request).check_copy(request).bound()}
 
     return app

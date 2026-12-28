@@ -71,8 +71,8 @@ fails after its wait, the error is in the body.
   awake.
 - **The target is out of reach.** The gateway cuts as deep as it may and reports the shortfall in
   `/ebb/status` and `/metrics`.
-- **The gateway itself dies.** Everything behind it is out of reach until it is back. Running several
-  copies is a later step in the plan.
+- **The gateway itself dies.** In Kubernetes, [another copy](copies.md) carries on within seconds. A
+  single gateway takes everything behind it out of reach until it is back.
 
 ## What it offers
 

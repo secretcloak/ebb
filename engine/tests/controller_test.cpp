@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <vector>
 
 #include "test_replay.hpp"
@@ -204,4 +205,35 @@ TEST_CASE("with one server left, an event holds flexible work and reports the sh
   CHECK_FALSE(orders->pooled);
   CHECK(orders->flexible_per_second == 0);
   CHECK(controller.shortfall_watts() == doctest::Approx(1'100));
+}
+
+TEST_CASE("another controller carries on in the middle of an event") {
+  Trial trial;
+  trial.run(600);
+  trial.controller.start_event(trial.fleet, 0.8 * trial.controller.ceiling_watts(), 1200);
+  trial.run(300);
+
+  // The clock of the second one started later, so it shows less.
+  constexpr double kShift = -1.5e9;
+  Controller second{{}, FleetConfig{}};
+  second.restore(trial.controller.save(), kShift);
+  CHECK(second.phase() == Phase::kEvent);
+  CHECK(second.target_watts() == trial.controller.target_watts());
+  bool settled = true;
+  for (int i = 0; i < 2400; ++i) {
+    ebb::Observation seen = trial.fleet.observe(1, trial.fleet.advance(1));
+    const std::optional<ebb::Settings> expected = trial.controller.step(seen);
+    if (expected) trial.fleet.apply(*expected);
+    seen.now += kShift;
+    if (second.step(seen) != expected) settled = false;
+  }
+  CHECK(settled);
+  CHECK(second.phase() == Phase::kNormal);
+
+  std::vector<double> saved = second.save();
+  saved[0] += 1;
+  CHECK_THROWS_AS(second.restore(saved, 0), std::invalid_argument);
+  saved = second.save();
+  saved.pop_back();
+  CHECK_THROWS_AS(second.restore(saved, 0), std::invalid_argument);
 }

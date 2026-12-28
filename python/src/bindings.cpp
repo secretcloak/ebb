@@ -258,6 +258,12 @@ NB_MODULE(_engine, m) {
         "The same settings for a fleet that now has this many working servers.");
 
   nb::class_<ebb::Duty>(m, "Duty", "What the settings mean for one server.")
+      .def(
+          "__init__",
+          [](ebb::Duty* self, std::array<bool, ebb::kPriorities> takes, double clock, bool sleeps) {
+            new (self) ebb::Duty{takes, clock, sleeps};
+          },
+          "takes"_a, "clock"_a, "sleeps"_a)
       .def_ro("takes", &ebb::Duty::takes)
       .def_ro("clock", &ebb::Duty::clock)
       .def_ro("sleeps", &ebb::Duty::sleeps);
@@ -397,6 +403,11 @@ NB_MODULE(_engine, m) {
            "watts"_a)
       .def("step", nb::overload_cast<const ebb::Observation&>(&ebb::Controller::step), "seen"_a,
            "Say how the servers should run from now on, or None if they may stay as they are.")
+      .def("save", &ebb::Controller::save,
+           "Everything the controller remembers, so that another one can carry on.")
+      .def("restore", &ebb::Controller::restore, "saved"_a, "shift"_a,
+           "Carry on where a saved controller was. This clock is `shift` seconds ahead of its "
+           "clock.")
       .def_prop_ro("phase", &ebb::Controller::phase)
       .def_prop_ro("plan", &ebb::Controller::plan)
       .def_prop_ro("target_watts", &ebb::Controller::target_watts)

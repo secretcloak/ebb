@@ -9,12 +9,16 @@ data:
     default_priority = {{ .Values.gateway.defaultPriority | quote }}
     operator_key_env = "EBB_OPERATOR_KEY"
     agent_key_env = "EBB_AGENT_KEY"
+    copies_key_env = "EBB_COPIES_KEY"
 
     [kubernetes]
     servers = {{ include "ebb.serverLabels" . | quote }}
     namespace = {{ include "ebb.serverNamespace" . | quote }}
     server_port = {{ .Values.servers.port }}
     agents = "app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=agent"
+    copies = "app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=gateway"
+    lease = {{ include "ebb.name" . | quote }}
+    lease_seconds = {{ .Values.gateway.leaseSeconds }}
     {{- range $i, $client := .Values.gateway.clients }}
 
     [[clients]]
@@ -25,7 +29,8 @@ data:
     {{- if .Values.practice.enabled }}
 
     [openadr]
-    url = "http://localhost:8090"
+    url = "https://{{ include "ebb.name" . }}-practice-grid:8090"
+    ca_file = "/etc/ebb/practice/ca.crt"
     client_id = "site"
     client_secret_env = "EBB_GRID_SECRET"
     site = "practice-site"

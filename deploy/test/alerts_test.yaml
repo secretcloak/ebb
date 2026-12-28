@@ -13,6 +13,8 @@ tests:
       - { series: 'ebb_servers{state="broken"}', values: "0x40" }
       - { series: ebb_metered_servers, values: "4x40" }
       - { series: ebb_grid_silence_seconds, values: "3x40" }
+      - { series: 'ebb_leading{pod="a"}', values: "1x20 0x20" }
+      - { series: 'ebb_leading{pod="b"}', values: "0x20 1x20" }
     alert_rule_test:
       - { eval_time: 9m, alertname: EbbPromiseAtRisk }
       - { eval_time: 9m, alertname: EbbTargetOutOfReach }
@@ -20,6 +22,7 @@ tests:
       - { eval_time: 9m, alertname: EbbNoServers }
       - { eval_time: 9m, alertname: EbbPowerIsEstimated }
       - { eval_time: 9m, alertname: EbbGridOperatorSilent }
+      - { eval_time: 9m, alertname: EbbNobodySteers }
 
   - name: Power stays above the limit
     interval: 15s

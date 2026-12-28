@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -42,13 +43,19 @@ func Handler(meter *Meter, clocks *Clocks, key string) http.Handler {
 	mux.HandleFunc("POST /clock", guarded(func(w http.ResponseWriter, r *http.Request) {
 		var wanted struct {
 			Share *float64 `json:"share"`
+			Term  uint64   `json:"term"`
 		}
 		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&wanted)
 		if err != nil || wanted.Share == nil || *wanted.Share < 0.1 || *wanted.Share > 1 {
 			http.Error(w, "share has to be between 0.1 and 1", http.StatusBadRequest)
 			return
 		}
-		if err := clocks.Set(*wanted.Share); err != nil {
+		err = clocks.Set(*wanted.Share, wanted.Term)
+		if errors.Is(err, ErrOldTerm) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		if err != nil {
 			slog.Error("could not set the GPU clocks", "error", err)
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

@@ -88,7 +88,7 @@ func TestClocksReturnToFullSpeedWhenTheGatewayFallsSilent(t *testing.T) {
 	defer stop()
 	go c.Run(ctx, 5*time.Millisecond)
 	for range 10 { // As long as it repeats itself, the limit stays.
-		if err := c.Set(0.6); err != nil {
+		if err := c.Set(0.6, 0); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -105,11 +105,38 @@ func TestClocksReturnToFullSpeedWhenTheGatewayFallsSilent(t *testing.T) {
 func TestOneBrokenGPUDoesNotKeepTheOthersFast(t *testing.T) {
 	bad, good := &fake{failure: errors.New("gone")}, &fake{share: 1}
 	c := NewClocks([]GPU{bad, good}, time.Minute)
-	if err := c.Set(0.5); err == nil {
+	if err := c.Set(0.5, 0); err == nil {
 		t.Error("the failure was hidden")
 	}
 	if good.share != 0.5 {
 		t.Error("the working GPU was not set")
+	}
+}
+
+func TestAReplacedGatewayIsRefused(t *testing.T) {
+	gpu := &fake{}
+	h := Handler(NewMeter(nil, 0), NewClocks([]GPU{gpu}, 50*time.Millisecond), "")
+	for _, step := range []struct {
+		body  string
+		code  int
+		share float64
+	}{
+		{`{"share": 0.8, "term": 4}`, 200, 0.8},
+		{`{"share": 0.6, "term": 5}`, 200, 0.6},
+		{`{"share": 0.9, "term": 4}`, 409, 0.6},
+		{`{"share": 0.9}`, 409, 0.6},
+		{`{"share": 0.7, "term": 5}`, 200, 0.7},
+	} {
+		if got := ask(h, "POST", "/clock", "", step.body).Code; got != step.code {
+			t.Errorf("%s was answered with %d, want %d", step.body, got, step.code)
+		}
+		if gpu.share != step.share {
+			t.Errorf("after %s the clock is %v, want %v", step.body, gpu.share, step.share)
+		}
+	}
+	time.Sleep(60 * time.Millisecond)
+	if got := ask(h, "POST", "/clock", "", `{"share": 0.9, "term": 1}`).Code; got != 200 {
+		t.Errorf("after a silence a gateway that counts from 1 was answered with %d", got)
 	}
 }
 

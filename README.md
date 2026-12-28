@@ -65,6 +65,11 @@ In [Kubernetes](docs/kubernetes.md), one Helm chart adds Ebb to the AI servers t
 agent on every machine reads its energy meters and sets its GPU clocks. Every change to Ebb is tested in
 a real cluster, in which a server is killed in the middle of a grid event.
 
+The gateway runs in [several copies](docs/copies.md), and one of them steers. When that one was killed
+during a grid event in the test cluster, another took over in 3.3 seconds, power stayed below the limit,
+and no request at the other copy failed. The rules for this are also [checked as a model](models) in every
+possible order of events, for two copies. That found four rare faults that the tests had missed.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |

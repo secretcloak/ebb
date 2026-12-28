@@ -25,19 +25,35 @@ type Clocks struct {
 	lease time.Duration
 	share float64
 	ends  time.Time
+
+	// The newest gateway that has spoken, and until when older ones are ignored.
+	term     uint64
+	termEnds time.Time
 }
+
+// ErrOldTerm means that another copy of the gateway has taken over from the one that asked.
+var ErrOldTerm = errors.New("a newer gateway is in charge")
 
 func NewClocks(gpus []GPU, lease time.Duration) *Clocks {
 	return &Clocks{gpus: gpus, lease: lease, share: 1}
 }
 
 // Set limits all GPUs. If one of them refuses, the others are still set.
-func (c *Clocks) Set(share float64) error {
+//
+// Of several copies of the gateway only one is in charge, and each new one has a higher term. A copy
+// that has been replaced without noticing is refused. The term is forgotten along with the limit
+// when the gateway falls silent, so that a gateway that starts counting again is not shut out.
+func (c *Clocks) Set(share float64, term uint64) error {
 	if math.IsNaN(share) || share < 0.1 || share > 1 {
 		return fmt.Errorf("a clock share of %v is not between 0.1 and 1", share)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	now := time.Now()
+	if term < c.term && now.Before(c.termEnds) {
+		return ErrOldTerm
+	}
+	c.term, c.termEnds = term, now.Add(c.lease)
 	return c.set(share)
 }
 
@@ -56,7 +72,12 @@ func (c *Clocks) set(share float64) error {
 	return errors.Join(failures...)
 }
 
-func (c *Clocks) Release() error { return c.Set(1) }
+// Release lets the GPUs run at full speed, whoever is in charge.
+func (c *Clocks) Release() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.set(1)
+}
 
 func (c *Clocks) Share() float64 {
 	c.mu.Lock()
