@@ -1,0 +1,10 @@
+apiVersion: v2
+name: ebb
+description: Lets the AI servers in a cluster promise the power grid a cut, and keep the promise.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.28.0-0"
+home: https://github.com/secretcloak/ebb
+sources: [https://github.com/secretcloak/ebb]
+keywords: [ai, inference, vllm, energy, openadr]

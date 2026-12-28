@@ -1,0 +1,64 @@
+# The AI servers. Ebb finds their pods by label and has to be the only way to reach them.
+servers:
+  labels: app=vllm
+  namespace: ""   # Where they run. Empty: the same namespace as Ebb.
+  port: 8000
+  # Lets nobody but the gateway talk to them. vLLM's sleep and wake-up addresses have no password,
+  # so turn this on unless something else already protects them. It needs a network plugin that
+  # enforces NetworkPolicy.
+  protect: false
+
+gateway:
+  image: { repository: ghcr.io/secretcloak/ebb, tag: "", pullPolicy: IfNotPresent }
+  defaultPriority: urgent   # For requests that do not say: urgent, standard or flexible.
+  # Who may send requests. Empty: everyone who can reach the gateway. The keys are in the secret
+  # `keysSecret`, each under the name of its client.
+  #   - { name: support-chat, priority: urgent }
+  clients: []
+  keysSecret: ""
+  # The secret that holds the key for `/ebb/event` under `operator-key`, the key for the agents
+  # under `agent-key` and, with OpenADR, the client secret under `openadr-secret`. Empty: Ebb makes
+  # the first two up and keeps them.
+  existingSecret: ""
+  service: { type: ClusterIP, port: 80, annotations: {} }
+  resources:
+    requests: { cpu: 500m, memory: 256Mi }
+    limits: { memory: 1Gi }
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# The agent runs on every machine with GPUs. It reads the energy meters and sets the GPU clocks.
+agent:
+  enabled: true
+  image: { repository: ghcr.io/secretcloak/ebb-agent, tag: "", pullPolicy: IfNotPresent }
+  runtimeClassName: nvidia   # Empty if NVIDIA's runtime is the default one.
+  nodeSelector: { nvidia.com/gpu.present: "true" }
+  tolerations: [{ key: nvidia.com/gpu, operator: Exists, effect: NoSchedule }]
+  # Constant power of the parts that have no meter, such as fans and network cards, in watts.
+  otherWatts: 0
+  lease: 60s   # GPUs return to full speed if the gateway is silent for this long.
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+# The grid operator's OpenADR 3 server. Empty url: grid events are started through /ebb/event.
+openadr:
+  url: ""
+  clientId: ""
+  site: ""
+  program: ""
+  pollSeconds: 10
+
+monitoring:
+  # These two need the Prometheus Operator.
+  podMonitor: { enabled: false, labels: {}, interval: 5s }
+  alerts: { enabled: false, labels: {} }
+  # A dashboard that Grafana's sidecar picks up by its label.
+  dashboard: { enabled: false, labels: { grafana_dashboard: "1" } }
+
+# Simulated AI servers with simulated GPUs, one on each machine, and a practice grid operator. For
+# trying Ebb on a cluster without a GPU. Ebb's agent and gateway are the real ones.
+practice:
+  enabled: false
+  servers: 3

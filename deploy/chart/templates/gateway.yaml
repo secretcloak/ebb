@@ -1,0 +1,116 @@
+{{- $name := include "ebb.name" . }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }   # Two gateways would steer the same servers.
+  selector:
+    matchLabels:
+      {{- include "ebb.select" . | nindent 6 }}
+      app.kubernetes.io/component: gateway
+  template:
+    metadata:
+      labels:
+        {{- include "ebb.labels" . | nindent 8 }}
+        app.kubernetes.io/component: gateway
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ $name }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: gateway
+          image: "{{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.gateway.image.pullPolicy }}
+          args: [gateway, --config, /etc/ebb/gateway.toml, --host, 0.0.0.0]
+          env:
+            - name: EBB_OPERATOR_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: operator-key } }
+            - name: EBB_AGENT_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: agent-key } }
+            {{- if or .Values.practice.enabled .Values.openadr.url }}
+            - name: EBB_GRID_SECRET
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: openadr-secret } }
+            {{- end }}
+            {{- range $i, $client := .Values.gateway.clients }}
+            - name: EBB_CLIENT_{{ $i }}
+              valueFrom: { secretKeyRef: { name: {{ required "gateway.keysSecret is missing" $.Values.gateway.keysSecret }}, key: {{ $client.name }} } }
+            {{- end }}
+          ports: [{ name: http, containerPort: 8080 }]
+          startupProbe: { httpGet: { path: /metrics, port: http }, periodSeconds: 1, failureThreshold: 60 }
+          livenessProbe: { httpGet: { path: /metrics, port: http }, periodSeconds: 10, timeoutSeconds: 5 }
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 2 }
+          securityContext: {{- include "ebb.locked" . | nindent 12 }}
+          resources: {{- toYaml .Values.gateway.resources | nindent 12 }}
+          volumeMounts: [{ name: config, mountPath: /etc/ebb, readOnly: true }]
+        {{- if .Values.practice.enabled }}
+        - name: practice-grid
+          image: "{{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.gateway.image.pullPolicy }}
+          args: [grid, serve]
+          env:
+            - name: EBB_GRID_SITE_SECRET
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: openadr-secret } }
+            - name: EBB_GRID_STAFF_SECRET
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: staff-secret } }
+          securityContext: {{- include "ebb.locked" . | nindent 12 }}
+        {{- end }}
+      volumes: [{ name: config, configMap: { name: {{ $name }} } }]
+      {{- with .Values.gateway.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+  {{- with .Values.gateway.service.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.gateway.service.type }}
+  selector:
+    {{- include "ebb.select" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+  ports: [{ name: http, port: {{ .Values.gateway.service.port }}, targetPort: http }]
+{{- /* The gateway may look at pods where the servers and the agents run, and at nothing else. */}}
+{{- range list (include "ebb.serverNamespace" .) .Release.Namespace | uniq }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ . }}
+  labels: {{- include "ebb.labels" $ | nindent 4 }}
+rules:
+  - { apiGroups: [""], resources: [pods], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ . }}
+  labels: {{- include "ebb.labels" $ | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }} }
+subjects: [{ kind: ServiceAccount, name: {{ $name }}, namespace: {{ $.Release.Namespace }} }]
+{{- end }}

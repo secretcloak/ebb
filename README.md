@@ -61,6 +61,10 @@ seconds and held it for half an hour, and urgent requests took no longer than wi
 Grid operators can call an event [over OpenADR 3](docs/openadr.md), the open standard for this, and get a
 report when it is over.
 
+In [Kubernetes](docs/kubernetes.md), one Helm chart adds Ebb to the AI servers that are already there. An
+agent on every machine reads its energy meters and sets its GPU clocks. Every change to Ebb is tested in
+a real cluster, in which a server is killed in the middle of a grid event.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |

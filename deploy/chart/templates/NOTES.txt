@@ -1,0 +1,14 @@
+{{- $name := include "ebb.name" . -}}
+Apps in this cluster reach the AI servers through Ebb at
+  http://{{ $name }}.{{ .Release.Namespace }}/v1
+
+Power, servers and grid events right now:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $name }} 8080:{{ .Values.gateway.service.port }} &
+  KEY=$(kubectl -n {{ .Release.Namespace }} get secret {{ include "ebb.secret" . }} -o jsonpath='{.data.operator-key}' | base64 -d)
+  curl -H "Authorization: Bearer $KEY" http://127.0.0.1:8080/ebb/status
+{{- if .Values.practice.enabled }}
+
+This is a practice installation. Send it recorded traffic, and play the grid operator:
+  ebb traffic http://127.0.0.1:8080 --scale {{ mulf 0.04 .Values.practice.servers }}
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ $name }} -c practice-grid -- ebb grid call 5 --minutes 5
+{{- end }}

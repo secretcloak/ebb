@@ -1,0 +1,44 @@
+{{- if and .Values.practice.enabled .Values.openadr.url }}{{ fail "practice brings its own grid operator, so leave openadr.url empty" }}{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ebb.name" . }}
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+data:
+  gateway.toml: |
+    default_priority = {{ .Values.gateway.defaultPriority | quote }}
+    operator_key_env = "EBB_OPERATOR_KEY"
+    agent_key_env = "EBB_AGENT_KEY"
+
+    [kubernetes]
+    servers = {{ include "ebb.serverLabels" . | quote }}
+    namespace = {{ include "ebb.serverNamespace" . | quote }}
+    server_port = {{ .Values.servers.port }}
+    agents = "app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=agent"
+    {{- range $i, $client := .Values.gateway.clients }}
+
+    [[clients]]
+    name = {{ $client.name | quote }}
+    key_env = "EBB_CLIENT_{{ $i }}"
+    priority = {{ $client.priority | default "urgent" | quote }}
+    {{- end }}
+    {{- if .Values.practice.enabled }}
+
+    [openadr]
+    url = "http://localhost:8090"
+    client_id = "site"
+    client_secret_env = "EBB_GRID_SECRET"
+    site = "practice-site"
+    poll_seconds = 2
+    {{- else if .Values.openadr.url }}
+
+    [openadr]
+    url = {{ .Values.openadr.url | quote }}
+    client_id = {{ required "openadr.clientId is missing" .Values.openadr.clientId | quote }}
+    client_secret_env = "EBB_GRID_SECRET"
+    site = {{ required "openadr.site is missing" .Values.openadr.site | quote }}
+    {{- with .Values.openadr.program }}
+    program = {{ . | quote }}
+    {{- end }}
+    poll_seconds = {{ .Values.openadr.pollSeconds }}
+    {{- end }}

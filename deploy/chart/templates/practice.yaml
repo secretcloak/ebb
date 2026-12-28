@@ -1,0 +1,43 @@
+{{- if .Values.practice.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ebb.name" . }}-stand-in
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.practice.servers }}
+  strategy: { rollingUpdate: { maxSurge: 0, maxUnavailable: 1 } }
+  selector:
+    matchLabels:
+      {{- include "ebb.select" . | nindent 6 }}
+      app.kubernetes.io/component: stand-in
+  template:
+    metadata:
+      labels:
+        {{- include "ebb.labels" . | nindent 8 }}
+        app.kubernetes.io/component: stand-in
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      # One on each machine, as with real servers that use all of its GPUs.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "ebb.select" . | nindent 18 }}
+                  app.kubernetes.io/component: stand-in
+      containers:
+        - name: stand-in
+          image: "{{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.gateway.image.pullPolicy }}
+          args: [stand-ins, --gpus, /gpus, --host, 0.0.0.0, --port, {{ .Values.servers.port | quote }}]
+          ports: [{ name: http, containerPort: {{ .Values.servers.port }} }]
+          readinessProbe: { httpGet: { path: /health, port: http }, periodSeconds: 2 }
+          securityContext:
+            {{- include "ebb.locked" . | nindent 12 }}
+            runAsUser: 0   # It shares a folder of the machine with the agent.
+          volumeMounts: [{ name: gpus, mountPath: /gpus }]
+      volumes: [{ name: gpus, hostPath: { path: /var/run/ebb-fake-gpus-{{ .Release.Name }}, type: DirectoryOrCreate } }]
+{{- end }}

@@ -1,0 +1,9 @@
+.git
+**/node_modules
+**/__pycache__
+**/.*_cache
+build*
+data/raw
+data/results
+docs
+web

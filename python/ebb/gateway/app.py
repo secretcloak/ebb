@@ -23,6 +23,7 @@ from prometheus_client.exposition import generate_latest
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ebb._engine import Phase, Priority
+from ebb.gateway.cluster import Cluster
 from ebb.gateway.config import Config, parse_priority
 from ebb.gateway.control import NotReady, Operator
 from ebb.gateway.grid_link import GridLink
@@ -83,10 +84,11 @@ class EventRequest(BaseModel):
 
 
 class Metrics:
-    def __init__(self, fleet: LiveFleet, operator: Operator) -> None:
+    def __init__(self, fleet: LiveFleet, operator: Operator, grid: GridLink | None) -> None:
         self.registry = CollectorRegistry()
         self._fleet = fleet
         self._operator = operator
+        self._grid = grid
 
         def gauge(name: str, about: str, labels: tuple[str, ...] = ()) -> Gauge:
             return Gauge(name, about, labels, registry=self.registry)
@@ -97,6 +99,11 @@ class Metrics:
         self._event = gauge("ebb_event_active", "1 during a grid event")
         self._held = gauge("ebb_held_requests", "Flexible requests waiting in line")
         self._servers = gauge("ebb_servers", "Servers in each state", ("state",))
+        self._metered = gauge("ebb_metered_servers", "Servers whose power is measured by an agent")
+        self._silence = gauge(
+            "ebb_grid_silence_seconds", "Since the grid operator's server last answered"
+        )
+        self._started = time.monotonic()
         self.requests = Counter(
             "ebb_requests", "Requests answered", ("priority", "status"), registry=self.registry
         )
@@ -125,6 +132,10 @@ class Metrics:
         self._shortfall.set(status["shortfall_watts"])
         self._event.set(status["phase"] == "event")
         self._held.set(status["held_requests"])
+        self._metered.set(status["metered_servers"])
+        if self._grid is not None:
+            silence = self._grid.status()["seconds_since_contact"]
+            self._silence.set(time.monotonic() - self._started if silence is None else silence)
         for state in State:
             count = sum(server.state is state for server in self._fleet.servers)
             self._servers.labels(state.value).set(count)
@@ -137,8 +148,13 @@ class Gateway:
         self.session = session
         self.fleet = LiveFleet(config, session)
         self.operator = Operator(config, self.fleet)
-        self.metrics = Metrics(self.fleet, self.operator)
+        self.cluster = (
+            Cluster(config.cluster, self.fleet, session, config.agent_key)
+            if config.cluster
+            else None
+        )
         self.grid = GridLink(config.grid, self.operator, session) if config.grid else None
+        self.metrics = Metrics(self.fleet, self.operator, self.grid)
         self._characters_per_token = 4.0
 
     # Who is asking, and how soon do they need it?
@@ -472,8 +488,10 @@ def create_app(config: Config) -> FastAPI:
         async with aiohttp.ClientSession(connector=connector) as session:
             gateway = Gateway(config, session)
             app.state.gateway = gateway
-            tasks = [asyncio.ensure_future(task) for task in gateway.fleet.tasks()]
-            tasks.append(asyncio.ensure_future(gateway.operator.run()))
+            gateway.fleet.start()
+            tasks = [asyncio.ensure_future(gateway.operator.run())]
+            if gateway.cluster is not None:
+                tasks.append(asyncio.ensure_future(gateway.cluster.run()))
             if gateway.grid is not None:
                 tasks.append(asyncio.ensure_future(gateway.grid.run()))
             try:
@@ -482,6 +500,7 @@ def create_app(config: Config) -> FastAPI:
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
+                await gateway.fleet.stop()
 
     app = FastAPI(title="Ebb gateway", lifespan=lifespan)
 
