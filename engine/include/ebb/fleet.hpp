@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
+#include <span>
+#include <utility>
 #include <vector>
 
 #include "ebb/hardware.hpp"
@@ -44,6 +46,18 @@ class Fleet {
 
   void apply(const Settings& settings);
   const Settings& settings() const { return settings_; }
+
+  // From now on, this share of the new requests of each priority is not answered here.
+  // `take_leaving` returns them. Requests that are already here stay.
+  void send_away(const std::array<double, kPriorities>& shares) { away_ = shares; }
+  std::vector<Request> take_leaving() { return std::exchange(leaving_, {}); }
+
+  // Answers requests that arrived somewhere else, `delay` seconds after they did, or as soon as
+  // possible. The way here counts as waiting time.
+  void receive(std::span<const Request> requests, double delay);
+
+  // Everything that has arrived here first, also what was sent away.
+  const std::array<Totals, kPriorities>& offered() const { return offered_; }
 
   // Breaks `count` servers, starting at number `first`. Their requests start again elsewhere. At
   // least two servers must be left. The pools stay as they are if enough unused servers are left to
@@ -91,6 +105,7 @@ class Fleet {
   std::vector<std::size_t> working_;  // Numbers of the servers that are not broken.
   Playback playback_;
   Random random_;
+  Random choice_;  // Of the requests that are sent away.
   std::int64_t ticks_ = 0;
   std::int64_t unfinished_ = 0;
   double joules_ = 0;
@@ -98,6 +113,12 @@ class Fleet {
   std::array<Totals, kPriorities> totals_{};
   Settings settings_;
   std::deque<Request> held_;
+  std::array<double, kPriorities> away_{};
+  std::array<Totals, kPriorities> offered_{};
+  std::array<Totals, kPriorities> sent_{};
+  std::vector<Request> leaving_;
+  std::deque<Request> coming_;  // From elsewhere, the first one first.
+  double way_ = 0;              // How long they take to get here.
   double release_credit_ = 0;
   std::vector<Request> arrivals_;
   std::vector<Completion> done_;

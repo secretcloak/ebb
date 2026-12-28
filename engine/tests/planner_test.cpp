@@ -38,6 +38,21 @@ TEST_CASE("more effort never predicts more power, and respects every limit") {
   }
 }
 
+TEST_CASE("requests that are answered elsewhere do not make the others any faster") {
+  const std::array<Demand, ebb::kPriorities> left{kBusy[0], {}, {}};
+  Planner planner({}, {}, kServers);
+  Demand elsewhere = kBusy[1];
+  elsewhere += kBusy[2];
+  planner.set_elsewhere(elsewhere);
+  // With all flexible requests held back, there are enough servers for everybody.
+  const Plan plan = planner.at_effort(left, 1, kServers);
+  const Plan all = Planner({}, {}, kServers).at_effort(kBusy, 1, kServers);
+  CHECK(plan.urgent_servers == all.urgent_servers);
+  CHECK(plan.urgent_slowdown == doctest::Approx(all.urgent_slowdown));
+  // The servers of the others can sleep.
+  CHECK(plan.watts < 0.9 * all.watts);
+}
+
 TEST_CASE("a plan stays within its limit and does no more than it must") {
   const Planner planner({}, {}, kServers);
   const double gentle = planner.at_effort(kBusy, 0, 0).watts;
