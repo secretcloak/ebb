@@ -29,3 +29,8 @@ the traces.
 - BurstGPT: Y. Wang and others,
   [BurstGPT: A Real-world Workload Dataset to Optimize LLM Serving Systems](https://arxiv.org/abs/2401.17644).
   Published in [HPMLL/BurstGPT](https://github.com/HPMLL/BurstGPT).
+
+## Made by Ebb
+
+`twin/deepest-cut.csv` holds the lowest power that the simulated fleet could hold in every five minutes
+of the replay. [`experiments/deepest_cut.py`](../experiments/deepest_cut.py) makes it.

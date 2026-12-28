@@ -30,6 +30,10 @@ In the other three it reported during the event how far it fell short.
 The [forecaster](docs/forecasting.md) predicts the next five hours of traffic with an average error of
 10% for chat and 14% for coding. It beat gradient-boosted trees, which had only a week to learn from.
 
+The [promise engine](docs/promises.md) turns that into a power level it can stand behind, an hour ahead.
+In simulation it kept 275 of 285 promises, and offered 82% to 86% of the cut that perfect foresight
+would have. Trusting the forecast alone kept 82% to 90%.
+
 | Stage | What it adds | State |
 | --- | --- | --- |
 | 1. Show it | Traffic replay, GPU fleet simulator, first controller, browser demo | In progress |

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from ebb._engine import Replay
 from ebb.cli import main
-from ebb.events import run_event
+from ebb.events import hold_lowest, run_event
 
 REPLAY = Path(__file__).parent.parent / "data/replays/azure-2024.ebbr"
 
@@ -26,3 +26,13 @@ def test_a_cut_that_is_too_deep_is_not_kept_and_says_so(capsys: pytest.CaptureFi
     printed = capsys.readouterr().out
     assert "out of reach" in printed
     assert "not kept" in printed
+
+
+def test_the_deepest_cut_is_as_deep_as_an_impossible_event() -> None:
+    replay = Replay.parse(REPLAY.read_bytes())
+    start = replay.common_start + 14 * 3600
+    lowest = hold_lowest(replay, start, 600, 300)
+    # Servers only sleep in events that last long enough, so this one has to.
+    impossible = run_event(replay, start, 0.8, 25, 0)
+    assert lowest.shape == (2,)
+    assert lowest.mean() == pytest.approx(impossible.power[300:600].mean(), rel=0.02)

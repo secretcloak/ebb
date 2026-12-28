@@ -60,6 +60,28 @@ def _highest_mean(values: npt.NDArray[np.float64], window: int) -> float:
     return float(np.max(sums[window:] - sums[:-window]) / window)
 
 
+def hold_lowest(
+    replay: Replay, start: int, seconds: int, step: int, config: FleetConfig | None = None
+) -> npt.NDArray[np.float64]:
+    """The power of a fleet kept at the deepest cut allowed, averaged over every ``step`` seconds.
+
+    The fleet warms up before ``start``, and the first ten minutes of the cut are left out if the
+    recording allows it, so the result starts at ``start``.
+    """
+    config = config or FleetConfig()
+    settle = min(WARM_UP_SECONDS, max(0, start - WARM_UP_SECONDS - replay.common_start))
+    fleet = Fleet(config, replay, start - WARM_UP_SECONDS - settle)
+    controller = Controller(ControllerConfig(), config)
+    for _ in range(WARM_UP_SECONDS):
+        controller.step(fleet, fleet.advance(1))
+    controller.start_event(fleet, 1.0, settle + seconds + 86_400)
+    power = []
+    for _ in range(settle + seconds):
+        power.append(fleet.advance(1))
+        controller.step(fleet, power[-1])
+    return np.array(power[settle:]).reshape(-1, step).mean(axis=1)
+
+
 def run_event(
     replay: Replay,
     start: int,
