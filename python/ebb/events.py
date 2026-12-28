@@ -112,6 +112,7 @@ def run_event(
     battery: BatteryConfig | None = None,
     believed: SiteConfig | None = None,
     plan_ahead: bool = False,
+    traffic: Sequence[float] = (),
 ) -> EventResult:
     """Asks the simulated data center for a power cut and measures what happens.
 
@@ -123,7 +124,8 @@ def run_event(
     The controller sees only what an operator could measure. It takes the site for what it is, or
     for what is ``believed``. If it does not know about a building, it gets the target of the
     machines, as if the building always took the same share. With ``plan_ahead`` it plans the whole
-    event, and otherwise it goes through a list of levels.
+    event, and otherwise it goes through a list of levels. For its plan it expects as much
+    ``traffic`` as this says, minute by minute from ``start`` on in any unit, or as much as now.
     """
     if (cut is None) == (watts is None):
         raise ValueError("give either a cut or a level in watts")
@@ -163,6 +165,7 @@ def run_event(
 
     forgotten = building is not None and believed is not None and believed.building is None
     share = float(np.mean(machines[-BASELINE_SECONDS:])) / baseline if forgotten else 1.0
+    controller.expect_traffic(site.now, list(traffic))
     controller.start_event(site.now, share * target, minutes * 60)
     shortfalls = []
     held = 0

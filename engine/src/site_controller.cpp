@@ -35,6 +35,9 @@ constexpr double kChargeBelow = 0.97;
 constexpr double kCapStep = 5;
 constexpr double kCapRoom = 10;
 
+// A course is as good as the best one if it misses the target by no more than this share of it.
+constexpr double kUnnoticed = 0.002;
+
 // The weight of the newest value in an average over about `seconds`.
 double weight(double period, double seconds) { return std::min(1.0, period / seconds); }
 
@@ -200,7 +203,8 @@ double SiteController::traffic_at(double time) const {
   return (1 - part) * traffic_[before] + part * traffic_[after];
 }
 
-void SiteController::plan_ahead(const SiteObservation& seen) {
+Outlook SiteController::outlook() const {
+  const SiteObservation& seen = seen_;
   Outlook outlook;
   outlook.seconds = event_end_ - seen.serving.now;
   outlook.target = target_;
@@ -232,14 +236,27 @@ void SiteController::plan_ahead(const SiteObservation& seen) {
         std::max(0.0, seen.building.cooling - pumps) * building_->heat_per_watt / building_scale_;
     outlook.water_kelvin = warmer_ + building_->band_kelvin * heat / full;
   }
-  const Course course = planner_.plan(outlook);
-  plan_again_at_ = seen.serving.now + config_.replan_seconds;
-  if (!course.found) return;
+  return outlook;
+}
+
+void SiteController::take(const Course& course) {
   if (course.paused != level_) {
-    obeyed_at_ = seen.serving.now + longest_step_ + 2 * config_.serving.period_seconds;
+    obeyed_at_ = seen_.serving.now + longest_step_ + 2 * config_.serving.period_seconds;
   }
   course_ = course;
   level_ = course.paused;
+}
+
+bool SiteController::propose(const Course& course, double seconds) {
+  if (phase() != Phase::kEvent || seen_.serving.working == 0 || course.paused > jobs_.size()) {
+    return false;
+  }
+  const Outlook ahead = outlook();
+  const double best = planner_.plan(ahead).shortfall;
+  if (planner_.shortfall_after(ahead, course) > best + kUnnoticed * target_) return false;
+  take(course);
+  plan_again_at_ = seen_.serving.now + seconds;
+  return true;
 }
 
 // What the jobs draw above what they were told to.
@@ -288,7 +305,12 @@ SiteOrders SiteController::step(const SiteObservation& seen) {
   }
   if (phase() == Phase::kEvent) {
     if (config_.plan_ahead) {
-      if (seen.serving.now >= plan_again_at_) plan_ahead(seen);
+      seen_ = seen;
+      if (seen.serving.now >= plan_again_at_) {
+        const Course course = planner_.plan(outlook());
+        if (course.found) take(course);
+        plan_again_at_ = seen.serving.now + config_.replan_seconds;
+      }
       follow_plan(seen);
     } else {
       machines_target_ = machines_within_target(seen);
@@ -304,6 +326,7 @@ SiteOrders SiteController::step(const SiteObservation& seen) {
     level_ = 0;
     cap_ = kCaps.front();
     course_ = {};
+    seen_ = {};
   }
   const double period = seen.serving.seconds;
   const double watts = machines_watts(seen) + seen.building.total();

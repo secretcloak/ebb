@@ -49,6 +49,14 @@ class SiteController {
   // takes it that there will be as much as at the moment.
   void expect_traffic(double now, std::vector<double> minutes);
 
+  // Lets somebody else choose the course for the next `seconds`, such as a controller that has
+  // learned to. It is taken only if the target can still be reached afterwards, and otherwise the
+  // plan stays. Either way the limit is kept every second. Returns whether it was taken.
+  bool propose(const Course& course, double seconds);
+
+  // What a plan knows after the last step. Only during an event.
+  Outlook outlook() const;
+
   // Ends the event early.
   void end_event() { serving_.end_event(); }
 
@@ -101,7 +109,7 @@ class SiteController {
   void choose_level(const SiteObservation& seen);
 
   // The other way.
-  void plan_ahead(const SiteObservation& seen);
+  void take(const Course& course);
   double traffic_at(double time) const;
   double extra_watts(const SiteObservation& seen) const;
   void follow_plan(const SiteObservation& seen);
@@ -127,6 +135,7 @@ class SiteController {
   SitePlanner planner_;
   std::vector<TrainingJobConfig> jobs_;
   Course course_;
+  SiteObservation seen_;  // Of the last step.
   double plan_again_at_ = 0;
   double event_end_ = 0;
   std::vector<double> traffic_;  // Expected, for every minute from this moment on:

@@ -227,6 +227,54 @@ SitePlanner::Problem SitePlanner::describe(const Outlook& outlook, const Pauses&
   return problem;
 }
 
+double SitePlanner::least_machines(const Outlook& outlook, std::size_t paused) const {
+  double watts = outlook.serving.front().watts[1];
+  for (std::size_t j = 0; j < site_.training.size(); ++j) {
+    const TrainingJobConfig& job = site_.training[j];
+    if (!outlook.training[j].listens) {
+      watts += outlook.training[j].watts;
+    } else if (j + paused >= site_.training.size()) {
+      watts += job.servers * job.hardware.holding_watts;
+    } else {
+      watts +=
+          job.servers * job.hardware.watts(job.can_slow ? kCaps.back() : job.hardware.full_cap);
+    }
+  }
+  return watts;
+}
+
+double SitePlanner::shortfall_after(const Outlook& outlook, const Course& course) const {
+  const Steps steps(outlook.seconds);
+  const double least = least_machines(outlook, course.paused);
+  double drawn = least - course.battery_watts;
+  if (site_.battery) drawn += site_.battery->own_share * site_.battery->most_watts;
+  Outlook next = outlook;
+  next.seconds -= steps.seconds;
+  if (steps.count > 1) next.serving.erase(next.serving.begin());
+  next.paused = course.paused;
+  next.battery_joules =
+      std::max(0.0, outlook.battery_joules - course.battery_watts * steps.seconds);
+  if (site_.building) {
+    const BuildingConfig& building = *site_.building;
+    const double losses = building.fixed_loss * building.rated_watts;
+    const double full = building.rated_watts * (1 + building.loss_share) + losses;
+    const double pumps = outlook.building_scale * building.pump_share * building.rated_watts;
+    const double per_heat = outlook.building_scale / building.heat_per_watt;
+    const double before = std::max(0.0, outlook.cooling - pumps) / per_heat;
+    const double wanted =
+        std::max(0.0, full * (outlook.water_kelvin - course.warmer_kelvin) / building.band_kelvin);
+    const double most = full * steps.seconds / building.unload_seconds;
+    const double removed = before + std::clamp(wanted - before, -most, most);
+    const double heat = std::max(least, course.machines) * (1 + building.loss_share) + losses;
+    next.cooling = pumps + removed * per_heat;
+    drawn += next.cooling + outlook.building_scale * (building.loss_share * least + losses);
+    next.water_kelvin += (heat - removed) * steps.seconds /
+                         (building.water_joules_per_kelvin * building.rated_watts);
+  }
+  const double now = std::max(0.0, drawn - outlook.target);
+  return steps.count < 2 ? now : std::max(now, plan(next).shortfall);
+}
+
 Course SitePlanner::plan(const Outlook& outlook) const {
   const std::size_t jobs = site_.training.size();
   const std::size_t steps = Steps(outlook.seconds).count;

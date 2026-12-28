@@ -354,3 +354,24 @@ TEST_CASE("another controller carries on with the plan of the first one") {
   const std::vector<double> during = trial.run(1190);
   for (std::size_t i = 0; i + 300 <= during.size(); i += 60) CHECK(mean(during, i, 300) <= target);
 }
+
+TEST_CASE("a careless proposal is refused, and a good one is followed") {
+  SiteConfig config = with_building();
+  config.battery.emplace();
+  config.battery->most_watts = 1e5;
+  config.battery->capacity_joules = 1e5 * 900;
+  ebb::SiteControllerConfig settings;
+  settings.plan_ahead = true;
+  Trial trial{config, settings};
+  const double target = 0.45 * mean(trial.run(1200), 900, 300);
+  CHECK_FALSE(trial.controller.propose({}, 60));
+  trial.controller.start_event(trial.site.now(), target, 1800);
+  trial.run(300);
+  ebb::Course course = trial.controller.course();
+  REQUIRE(course.paused == 2);
+  CHECK(trial.controller.propose(course, 60));
+  // Starting a job again would leave no way to stay below the limit.
+  course.paused = 0;
+  CHECK_FALSE(trial.controller.propose(course, 60));
+  CHECK(trial.controller.course().paused == 2);
+}

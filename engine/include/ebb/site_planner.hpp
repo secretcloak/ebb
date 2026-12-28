@@ -67,6 +67,10 @@ class SitePlanner {
 
   Course plan(const Outlook& outlook) const;
 
+  // How far the target would be out of reach at the worst moment if the site followed this course
+  // for one step, without slowing requests that somebody waits for, and then the best one.
+  double shortfall_after(const Outlook& outlook, const Course& course) const;
+
  private:
   // The same number of paused jobs until `change`, and another one from then on.
   struct Pauses {
@@ -83,6 +87,8 @@ class SitePlanner {
     double machines = 0;  // What all machines would draw in the first step if they gave up nothing.
   };
 
+  // The least that the machines can do with if nobody waits, with this many paused jobs.
+  double least_machines(const Outlook& outlook, std::size_t paused) const;
   double pause_cost(const Outlook& outlook, const Pauses& pauses) const;
   Problem describe(const Outlook& outlook, const Pauses& pauses) const;
 
