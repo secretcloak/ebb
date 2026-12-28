@@ -24,6 +24,7 @@ Site::Site(const SiteConfig& config, std::shared_ptr<const Replay> replay, std::
     share += 1.0 / static_cast<double>(config.training.size());
   }
   if (config.building) building_.emplace(building_of(config));
+  if (config.battery) battery_.emplace(*config.battery);
 }
 
 SitePower Site::advance(double seconds) {
@@ -33,6 +34,7 @@ SitePower Site::advance(double seconds) {
     power.training.push_back(job.advance(seconds) / seconds);
   }
   if (building_) power.building = building_->advance(seconds, power.machines());
+  if (battery_) power.battery = battery_->advance(seconds, power.total());
   return power;
 }
 
@@ -41,6 +43,7 @@ SiteObservation Site::observe(double seconds, const SitePower& power) const {
   seen.serving = fleet_.observe(seconds, power.serving);
   for (const double watts : power.training) seen.training.push_back({watts, true});
   seen.building = power.building;
+  if (battery_) seen.battery = {power.battery, battery_->left_joules(), battery_->full()};
   return seen;
 }
 
@@ -51,6 +54,7 @@ void Site::apply(const SiteOrders& orders) {
   if (orders.serving) fleet_.apply(*orders.serving);
   for (std::size_t i = 0; i < training_.size(); ++i) training_[i].obey(orders.training[i]);
   if (building_) building_->allow_warmer(orders.warmer_kelvin);
+  if (battery_) battery_->obey(orders.battery);
 }
 
 }  // namespace ebb

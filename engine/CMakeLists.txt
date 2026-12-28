@@ -1,4 +1,5 @@
 add_library(ebb_engine STATIC
+  src/battery.cpp
   src/building.cpp
   src/controller.cpp
   src/fleet.cpp
@@ -21,6 +22,7 @@ target_compile_definitions(ebb_engine PUBLIC EBB_VERSION="${PROJECT_VERSION}")
 if(EBB_BUILD_TESTS)
   enable_testing()
   add_executable(ebb_tests
+    tests/battery_test.cpp
     tests/building_test.cpp
     tests/controller_test.cpp
     tests/fleet_test.cpp

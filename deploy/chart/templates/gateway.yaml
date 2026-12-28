@@ -51,6 +51,10 @@ spec:
             - name: EBB_BUILDING_KEY
               valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: building-key } }
             {{- end }}
+            {{- if .Values.battery.mostWatts }}
+            - name: EBB_BATTERY_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: battery-key } }
+            {{- end }}
             {{- if or .Values.practice.enabled .Values.openadr.url }}
             - name: EBB_GRID_SECRET
               valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: openadr-secret } }

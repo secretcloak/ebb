@@ -9,6 +9,7 @@ import numpy as np
 import numpy.typing as npt
 
 from ebb._engine import (
+    BatteryConfig,
     BuildingConfig,
     Controller,
     ControllerConfig,
@@ -58,7 +59,8 @@ class EventResult:
     repeated_steps: list[int]
     power: npt.NDArray[np.float64]
     twin_power: npt.NDArray[np.float64]
-    machines: npt.NDArray[np.float64]  # Without losses and cooling.
+    machines: npt.NDArray[np.float64]  # Without losses, cooling and battery.
+    battery: npt.NDArray[np.float64]  # What it adds, so less than zero while it helps.
 
     @property
     def kept(self) -> bool:
@@ -105,13 +107,15 @@ def run_event(
     watts: float | None = None,
     training: Sequence[TrainingJobConfig] = (),
     building: BuildingConfig | None = None,
+    battery: BatteryConfig | None = None,
     believed: SiteConfig | None = None,
 ) -> EventResult:
     """Asks the simulated data center for a power cut and measures what happens.
 
     ``start`` is the Unix time at which the event begins. The target is either ``watts``,
     or a ``cut`` as a share of the average power of the five minutes before, and counts for requests
-    and ``training`` jobs together, and for the ``building`` around them if there is one.
+    and ``training`` jobs together, and for the ``building`` around them and a ``battery``
+    if there is one.
 
     The controller sees only what an operator could measure. It takes the site for what it is, or
     for what is ``believed``. If it does not know about a building, it gets the target of the
@@ -123,7 +127,7 @@ def run_event(
         raise ValueError(f"cut must be between 0 and 1, not {cut}")
     if minutes * 60 < RESPONSE_SECONDS + METERING_SECONDS:
         raise ValueError("an event must last at least 6 minutes")
-    whole = SiteConfig(config or FleetConfig(), training, building)
+    whole = SiteConfig(config or FleetConfig(), training, building, battery)
     settings = SiteControllerConfig()
     settings.serving = controller_config or ControllerConfig()
     site = Site(whole, replay, start - WARM_UP_SECONDS)
@@ -131,11 +135,13 @@ def run_event(
     controller = SiteController(settings, believed or whole)
     power: list[float] = []
     machines: list[float] = []
+    from_battery: list[float] = []
 
     def second() -> None:
         drawn = site.advance(1)
         power.append(drawn.total)
         machines.append(drawn.machines)
+        from_battery.append(drawn.battery)
         controller.step(site, drawn)
 
     for _ in range(WARM_UP_SECONDS - BASELINE_SECONDS):
@@ -208,4 +214,5 @@ def run_event(
         power=drawn,
         twin_power=np.array(twin_power),
         machines=np.array(machines[WARM_UP_SECONDS:]),
+        battery=np.array(from_battery[WARM_UP_SECONDS:]),
     )

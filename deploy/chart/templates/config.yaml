@@ -16,6 +16,9 @@ data:
     {{- if .Values.building.ratedWatts }}
     building_key_env = "EBB_BUILDING_KEY"
     {{- end }}
+    {{- if .Values.battery.mostWatts }}
+    battery_key_env = "EBB_BATTERY_KEY"
+    {{- end }}
 
     [kubernetes]
     servers = {{ include "ebb.serverLabels" . | quote }}
@@ -31,6 +34,14 @@ data:
     [building]
     rated_watts = {{ float64 .ratedWatts }}
     most_warmer_kelvin = {{ .mostWarmerKelvin }}
+    {{- end }}
+    {{- end }}
+    {{- with .Values.battery }}
+    {{- if .mostWatts }}
+
+    [battery]
+    most_watts = {{ float64 .mostWatts }}
+    capacity_watt_hours = {{ required "a battery needs capacityWattHours" .capacityWattHours | float64 }}
     {{- end }}
     {{- end }}
     {{- range $i, $client := .Values.gateway.clients }}

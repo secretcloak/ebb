@@ -17,6 +17,7 @@ from typing import Any
 import aiohttp
 
 from ebb._engine import Duty, Hardware, Priority, Settings, Totals, duties, fit
+from ebb.gateway.battery import LiveBattery
 from ebb.gateway.building import LiveBuilding
 from ebb.gateway.config import Config
 from ebb.gateway.machines import Agent
@@ -244,6 +245,7 @@ class LiveFleet:
         self.agents: list[Agent] = []  # One for each machine, also for those without a server.
         self.training = TrainingJobs(config, session)
         self.building = LiveBuilding(config.building) if config.building else None
+        self.battery = LiveBattery(config.battery) if config.battery else None
         self.agents += self.training.agents
         self.settings = Settings()
         self.totals = [Totals(), Totals(), Totals()]

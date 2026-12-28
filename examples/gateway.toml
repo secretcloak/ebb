@@ -5,6 +5,7 @@ default_priority = "standard"         # For requests that do not say.
 operator_key_env = "EBB_OPERATOR_KEY" # Who has it may start and end grid events.
 training_key_env = "EBB_TRAINING_KEY" # For the training jobs.
 building_key_env = "EBB_BUILDING_KEY" # For the building management system.
+battery_key_env = "EBB_BATTERY_KEY"   # For the controls of the battery.
 
 [[servers]]
 url = "http://10.0.0.11:8000"   # vLLM, started with --enable-sleep-mode and VLLM_SERVER_DEV_MODE=1.
@@ -42,6 +43,12 @@ rated_watts = 40_000        # The most that all machines draw.
 most_warmer_kelvin = 3      # How much warmer than usual the cooling water may get during an event.
 # delay_seconds = 60        # Until the chillers notice that there is less heat.
 # heat_per_watt = 5.5       # Heat that they move with one watt.
+
+# A battery whose own controls can be told when to help. docs/battery.md explains it.
+[battery]
+most_watts = 10_000          # That it can give or take.
+capacity_watt_hours = 2_500
+# own_watts = 200            # That it needs for itself.
 
 # The grid operator's OpenADR 3 server. Leave this out to start events by hand.
 [openadr]
