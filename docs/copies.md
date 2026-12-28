@@ -104,7 +104,11 @@ The tests had passed for the first version of these rules. The models found four
 `python models/check.py tla2tools.jar` repeats the check, on every change too. It also leaves out each
 rule in turn and shows what breaks without it, so none of them is there for nothing.
 
-**What the models do not show.** They cover two copies and up to three takeovers. They assume that copies
+Bigger cases take too long for every change, so they were checked once, with `--more`: four takeovers in a row
+(5.1 million states), finer steps of time (14.9 million) and three copies that may put a server to sleep (3.5
+million). All of them hold.
+
+**What the models do not show.** For the question who steers they cover two copies and up to four takeovers. They assume that copies
 that work can reach each other. If the network splits so that one copy reaches Kubernetes and the other
 does not, and they cannot reach each other either, both may steer for a moment. The agents then refuse the
 older one, and that makes it stop. And they are models: that the code does the same is up to the tests.

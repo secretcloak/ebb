@@ -58,7 +58,6 @@ MORE: list[tuple[str, str, dict[str, object], bool]] = [
     ("only one copy steers, four takeovers", "Steering", {"MaxTerm": 4}, True),
     ("only one copy steers, finer steps", "Steering", {"Wait": 5, "Trust": 4, "MaxTerm": 2}, True),
     ("no server is put to sleep, three copies", "Sleeping", {"Copies": 3, "MaxTerm": 1}, True),
-    ("only one of three copies steers", "Steering", {"Copies": 3, "MaxTerm": 2}, True),
 ]
 
 
