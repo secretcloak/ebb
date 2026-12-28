@@ -93,8 +93,15 @@ the same limit and always lost less work than a simple controller: 67% less for 
 A [neural network that taught itself](docs/learning.md) to do the same did not beat the planner, so Ebb does not use
 it. But it found a trick that the planner did not know, and with that the planner became better.
 
-Next, Ebb looks at the power lines outside. Its own [solver for power networks](docs/network.md) agrees with the
-published solution of a 200-bus test network of Illinois within 0.02 MW on every line.
+**What is all this worth to the grid?** Power lines have to keep room for the moment when another one fails. In a
+[test network of Illinois](docs/hosting.md), a data center that can give up a fifth of its power needs less of that
+room. At 47 of 111 places it could be at least 10% larger, and 25% at the best. Then every line was made to fail
+once: 30,102 failures in simulation, of which 906 left another line overloaded without Ebb, and none with it. The
+longest overload lasted 15 seconds. You can [break the lines yourself](https://secretcloak.github.io/ebb/#outside).
+The [solver behind this](docs/network.md) agrees with the published solution of the network within 0.02 MW on every
+line.
+
+[![The live map: a failed line, an overloaded one next to it, and the data center](docs/grid-map.png)](https://secretcloak.github.io/ebb/#outside)
 
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
@@ -103,7 +110,7 @@ published solution of a 200-bus test network of Illinois within 0.02 MW on every
 | 1. Show it | Traffic replay, GPU fleet simulator, first controller, browser demo | Done |
 | 2. Trust it | Forecasts, calibrated promises, signed evidence, a check against a real GPU | Done, except for the real GPU |
 | 3. Run it | A gateway for live AI requests, Kubernetes, failover | Done |
-| 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | In progress |
+| 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | Done |
 | 5. Connect it | A power network, several sites, a market | In progress |
 | 6. Open it | Private proofs, a public benchmark, comparison with other systems | Planned |
 

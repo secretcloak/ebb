@@ -178,3 +178,17 @@ at half its power or more, without what its own cooling and controls used. Here 
 - It is used between 10% and 90% of its capacity and charged at half its power at most, so that it lasts
   longer.
 - It is full when an event begins.
+
+## Lines that fail
+
+[This page](hosting.md) explains the rules that a data center has to fit into, and where they come from.
+
+**Assumed.**
+
+- A line may carry a quarter more than its limit for the minute until the cut is there. The test network has only
+  one limit for each line.
+- A failure takes one line, transformer or cable at a time, and the power plants do not move afterwards.
+- The grid operator calls 10 seconds after a line has failed.
+- A data center of hundreds of megawatts behaves like many copies of the simulated site of about 2 MW.
+- The data center takes 0.2 megavars of reactive power for each megawatt, and its own equipment can give or take up
+  to 100 more to hold the voltage.
