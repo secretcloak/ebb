@@ -8,6 +8,9 @@
 //   the promise           names the keys of the site and of the meter
 //   the meter's readings  are signed one by one and numbered without gaps
 //   the ledger            is a Merkle tree (RFC 6962), so nothing before the call can have changed
+//
+// A private receipt has seals instead of readings, and one proof about them. Only the arithmetic of
+// that proof is done by a library, see seal.js.
 
 const RESPONSE_SECONDS = 60;
 const INTERVAL_SECONDS = 300;
@@ -28,6 +31,7 @@ const FIELDS = {
   },
   call: { promise: hash, at: number, size: number, root: hash },
   reading: { number, start: number, seconds: number, joules: number },
+  sealed: { number, start: number, seconds: number, seal: hash },
   checkpoint: { size: number, root: hash },
 };
 
@@ -118,7 +122,8 @@ function countOnes(size) {
 
 // Follows the chain of trust from the operator's key to the readings of the event.
 async function openReceipt(receipt, gridKey) {
-  demand(receipt?.format === "ebb receipt 1", "this is not an Ebb receipt");
+  const kind = { "ebb receipt 1": "reading", "ebb private receipt 1": "sealed" }[receipt?.format];
+  demand(kind, "this is not an Ebb receipt");
   const { first, call: callAt, before, entries } = receipt;
   demand(Number.isSafeInteger(first) && first >= 0, "the place in the ledger is malformed");
   demand(
@@ -138,7 +143,7 @@ async function openReceipt(receipt, gridKey) {
     "the grid operator called on a different promise",
   );
 
-  const signers = { promise: promise.site, reading: promise.meter, call: gridKey };
+  const signers = { promise: promise.site, [kind]: promise.meter, call: gridKey };
   const tree = new Tree(first, before.map(fromHex));
   for (const [i, statement] of statements.entries()) {
     const place = first + i;
@@ -153,7 +158,7 @@ async function openReceipt(receipt, gridKey) {
     demand(signer, `a ${statement.kind} does not belong at place ${place}`);
     demand(
       await signedBy(statement, signer),
-      statement.kind === "reading"
+      statement.kind === kind
         ? `reading number ${statement.number} does not match its signature`
         : `the ${statement.kind} at place ${place} does not match its signature`,
     );
@@ -166,12 +171,11 @@ async function openReceipt(receipt, gridKey) {
     end.size === tree.size && end.root === (await tree.root()),
     "the entries do not add up to the closing checkpoint",
   );
-  return { promise, call, statements };
+  return { promise, call, readings: statements.filter((s) => s.kind === kind) };
 }
 
-function readingsOfEvent({ promise, call, statements }) {
+function readingsOfEvent({ promise, call, readings }) {
   demand(promise.made <= call.at && call.at <= promise.start, "the call came too early or too late");
-  const readings = statements.filter((s) => s.kind === "reading");
   readings.forEach((reading, i) => {
     demand(reading.seconds > 0, "a reading covers no time");
     if (i === 0) return;
@@ -193,24 +197,40 @@ function readingsOfEvent({ promise, call, statements }) {
 }
 
 // The rule: at or below the promised level within a minute, and in every five minutes after that.
-function judge({ watts, start }, readings) {
-  const reached = readings.find((r) => r.joules <= watts * r.seconds);
-  const reachedAfter = reached ? reached.start + reached.seconds - start : null;
-  let highest = null;
-  let joules = 0;
+// This lists those five minutes, each as the shortest run of readings that covers them.
+function intervals(start, readings) {
+  const found = [];
   let from = readings.findIndex((r) => r.start >= start + RESPONSE_SECONDS);
   for (let to = from; from >= 0 && to < readings.length; to += 1) {
     const end = readings[to].start + readings[to].seconds;
-    joules += readings[to].joules;
-    // Drop what the shortest run of readings that still covers five minutes does not need.
-    while (end - readings[from].start - readings[from].seconds >= INTERVAL_SECONDS) {
-      joules -= readings[from].joules;
-      from += 1;
-    }
+    while (end - readings[from].start - readings[from].seconds >= INTERVAL_SECONDS) from += 1;
     const seconds = end - readings[from].start;
-    if (seconds >= INTERVAL_SECONDS) highest = Math.max(highest ?? 0, joules / seconds);
+    if (seconds >= INTERVAL_SECONDS) found.push({ from, to: to + 1, seconds });
   }
-  demand(highest !== null, "the event is too short to judge");
+  demand(found.length > 0, "the event is too short to judge");
+  return found;
+}
+
+/** What a private receipt has to prove: energies that these runs of readings do not exceed. */
+export function limitsOf({ watts, start }, readings, reached) {
+  const first = { from: reached, to: reached + 1, seconds: readings[reached].seconds };
+  return [first, ...intervals(start, readings)].map(({ from, to, seconds }) => ({
+    from,
+    to,
+    joules: watts * seconds,
+  }));
+}
+
+const secondsUntilEnd = (reading, start) => reading.start + reading.seconds - start;
+
+function judge({ watts, start }, readings) {
+  const reached = readings.find((r) => r.joules <= watts * r.seconds);
+  const reachedAfter = reached ? secondsUntilEnd(reached, start) : null;
+  const sums = [0];
+  for (const reading of readings) sums.push(sums.at(-1) + reading.joules);
+  const highest = Math.max(
+    ...intervals(start, readings).map(({ from, to, seconds }) => (sums[to] - sums[from]) / seconds),
+  );
   const energy = readings.reduce((sum, r) => sum + r.joules, 0);
   const seconds = readings.reduce((sum, r) => sum + r.seconds, 0);
   return {
@@ -221,13 +241,51 @@ function judge({ watts, start }, readings) {
   };
 }
 
+// The same rule for readings that nobody but the site can see. It has to name a reading of the first
+// minute that is low enough, and prove that this one and every five minutes stay below the level.
+function judgeSealed({ promise, call }, readings, { proof, energy }, seals) {
+  demand(seals, "a private receipt can only be checked with seal.wasm");
+  const sealed = readings.map((r) => fromHex(r.seal));
+  let average = null;
+  if (energy !== undefined) {
+    demand(
+      Number.isSafeInteger(energy?.joules) && energy.joules >= 0 && hash.test(energy.secret),
+      "the energy of the event is malformed",
+    );
+    demand(
+      seals.adds(sealed, energy.joules, fromHex(energy.secret)),
+      "the sealed readings do not add up to the energy that the site shows",
+    );
+    average = energy.joules / promise.seconds;
+  }
+  const result = { private: true, kept: false, reachedAfter: null, highestInterval: null, average };
+  if (proof === undefined) return result;
+  demand(
+    Number.isSafeInteger(proof?.reached) && proof.reached >= 0 && proof.reached < readings.length,
+    "the proof does not say when the level was reached",
+  );
+  demand(typeof proof.bytes === "string" && /^([0-9a-f]{2})+$/.test(proof.bytes), "the proof is malformed");
+  const first = readings[proof.reached];
+  const limits = limitsOf(promise, readings, proof.reached);
+  demand(
+    seals.holds(encode(call.text), sealed, limits, fromHex(proof.bytes)),
+    "the proof does not hold for these sealed readings",
+  );
+  result.reachedAfter = secondsUntilEnd(first, promise.start);
+  result.kept = result.reachedAfter <= RESPONSE_SECONDS;
+  return result;
+}
+
 /**
  * Checks a receipt against the grid operator's public key (64 hexadecimal digits).
+ *
+ * A private receipt also needs `seals`, which `loadSeals` in seal.js makes. The site can only prove
+ * that a promise was kept, so `kept` is false if it does not.
  *
  * Returns `{ genuine: false, problem }` if anything does not add up. Otherwise the evidence is
  * genuine, and `kept` says whether the promise was.
  */
-export async function check(receipt, gridKey) {
+export async function check(receipt, gridKey, seals) {
   try {
     demand(hash.test(gridKey), "the grid operator's key is malformed");
     const opened = await openReceipt(receipt, gridKey);
@@ -235,7 +293,9 @@ export async function check(receipt, gridKey) {
     const { made, start, seconds, watts, usual, site, meter } = opened.promise;
     return {
       genuine: true,
-      ...judge(opened.promise, readings),
+      ...(receipt.format === "ebb receipt 1"
+        ? judge(opened.promise, readings)
+        : judgeSealed(opened, readings, receipt, seals)),
       promise: { made, start, seconds, watts, usual, site, meter },
       readings: readings.length,
     };

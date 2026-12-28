@@ -43,10 +43,12 @@ Then came the [test that matters](docs/events.md): 198 simulated grid events, ea
 ahead and carried out by the controller. Ebb kept 191 of them, or 96.5%. The slowest 1% of urgent
 requests never took more than 1.2 times as long as usual.
 
-Every event can end in a [receipt](docs/evidence.md) that anyone can check with a separate, 250-line
+Every event can end in a [receipt](docs/evidence.md) that anyone can check with a separate, 300-line
 program. It has to trust one thing: the grid operator's public key. In a test, a
 dishonest site tried 7,200 times to change, drop or swap readings and rebuild its records. The program
-noticed every time.
+noticed every time. A data center can also [keep its readings secret](docs/evidence.md#keeping-the-readings-secret):
+a zero-knowledge proof of about 1,200 bytes then shows that they kept the promise. All 6,007 attempts to cheat with
+that failed as well.
 
 Ebb also [scores each event](docs/settlement.md) the way PJM, the largest US grid, would. In these
 simulations PJM's rule was wrong by 21% for the average event. The method that its market monitor
@@ -120,7 +122,7 @@ line.
 | 3. Run it | A gateway for live AI requests, Kubernetes, failover | Done |
 | 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | Done |
 | 5. Connect it | A power network, several sites, a market | In progress |
-| 6. Open it | Private proofs, a public benchmark, comparison with other systems | Planned |
+| 6. Open it | Private proofs, a public benchmark, comparison with other systems | In progress |
 
 **How close is the simulation?** Its power model was fitted to one set of published measurements of a
 real server with four H100 GPUs, then tested on 57 runs that it had not seen. The average error was

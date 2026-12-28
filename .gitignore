@@ -10,3 +10,4 @@ __pycache__/
 data/raw/
 node_modules
 *.so
+target/
