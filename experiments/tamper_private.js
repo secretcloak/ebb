@@ -22,11 +22,11 @@ const lies = await Promise.all(names.filter((name) => name.endsWith(".lie.json")
 const sealOf = ([text]) => /seal ([0-9a-f]+)/.exec(text)[1];
 const withSeal = ([text], seal) => signed(text.replace(/seal .*/, `seal ${seal}`), SITE);
 const RECORDS = {
-  "Take the seal of the next reading and sign as the site": (entries, i) =>
+  "Take the seal of the next reading and sign it as the site": (entries, i) =>
     entries.with(i, withSeal(entries[i], sealOf(entries[i + 1]))),
   "Leave a reading out": (entries, i) => entries.toSpliced(i, 1),
   "Put the next reading in its place": (entries, i) => entries.with(i, entries[i + 1]),
-  "Swap it with the next one": (entries, i) => entries.with(i, entries[i + 1]).with(i + 1, entries[i]),
+  "Swap a reading with the next one": (entries, i) => entries.with(i, entries[i + 1]).with(i + 1, entries[i]),
 };
 
 const tried = new Map();
@@ -43,8 +43,9 @@ for (const [n, receipt] of honest.entries()) {
   const result = await check(receipt, publicKey(GRID), seals);
   if (!result.genuine) throw new Error(`receipt ${n} is not genuine: ${result.problem}`);
   proved += result.kept;
+  const end = result.promise.start + result.promise.seconds;
   for (const [i, entry] of receipt.entries.entries()) {
-    if (kindOf(entry) !== "sealed" || i + 1 === receipt.entries.length) continue;
+    if (kindOf(entry) !== "sealed" || Number(/start (\d+)/.exec(entry[0])[1]) >= end) continue;
     for (const [name, change] of Object.entries(RECORDS)) {
       await cheat(name, await rebuild(receipt, change(receipt.entries, i)));
     }
@@ -62,8 +63,8 @@ for (const [n, receipt] of honest.entries()) {
     const bytes = changed.toString("hex");
     await cheat("Change one bit of the proof", { ...receipt, proof: { ...proof, bytes } });
   }
-  const other = honest.find((one) => one.proof && one !== receipt).proof;
-  await cheat("Use the proof of another event", { ...receipt, proof: other });
+  const other = honest.find((one) => one.proof && one !== receipt);
+  if (other) await cheat("Use the proof of another event", { ...receipt, proof: other.proof });
 }
 for (const lie of lies) await cheat("Prove a broken promise with made-up readings", lie);
 

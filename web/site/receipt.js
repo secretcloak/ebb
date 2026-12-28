@@ -101,7 +101,7 @@ export class Receipt {
   }
 
   async seal() {
-    this.say("Sealing the readings and making the proof. This takes a few seconds, or half a minute on a phone.");
+    this.say("Sealing the readings and making the proof. This can take half a minute.");
     const { entries, meter } = this.made;
     const { start, target, joules } = this.evidence;
     const began = performance.now();

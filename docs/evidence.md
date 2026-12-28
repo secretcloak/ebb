@@ -107,8 +107,8 @@ KEPT, and proved without showing a reading
    negative. A [Bulletproof](https://eprint.iacr.org/2017/1066) shows this for all of them at once, together
    with one reading of the first minute. If the site used 1 joule too much, there is no proof.
 
-For a cut of 30 minutes the proof has 1,184 bytes. For an hour it has 1,248. A browser needs a few seconds to
-make one. The [demo](https://secretcloak.github.io/ebb/) lets you try it: end an emergency, then tick "Keep the
+For a cut of 30 minutes the proof has 1,184 bytes. For an hour it has 1,248. A browser took 12 seconds to
+make one, on a busy laptop-sized machine. The [demo](https://secretcloak.github.io/ebb/) lets you try it: end an emergency, then tick "Keep the
 readings secret".
 
 **What the receipt still shows:** the promise, when the site first reached it, and the times of the readings.
@@ -119,7 +119,17 @@ a proof, the receipt shows that the site did not prove its promise, and not by h
 of the same eight events. The site kept seven of these promises. In the eighth it stayed up to 5% above the level
 for the first two and a half minutes, so it has no proof.
 
-TABLE
+| Cheat | Tried | Noticed |
+| --- | ---: | ---: |
+| Take the seal of the next reading and sign it as the site | 1440 | 1440 |
+| Leave a reading out | 1440 | 1440 |
+| Put the next reading in its place | 1440 | 1440 |
+| Swap a reading with the next one | 1440 | 1440 |
+| Change one bit of the proof | 224 | 224 |
+| Use the proof of another event | 7 | 7 |
+| Show an energy that is 1 joule lower | 8 | 8 |
+| Prove a broken promise with made-up readings | 8 | 8 |
+
 The last row is about promises that the site broke. It tells the prover that each reading was low enough, and
 gets a proof, but not one that fits the seals of the meter.
 
