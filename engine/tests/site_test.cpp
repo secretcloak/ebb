@@ -10,6 +10,7 @@
 #include <thread>
 #include <vector>
 
+#include "ebb/random.hpp"
 #include "ebb/site_controller.hpp"
 #include "test_replay.hpp"
 
@@ -408,4 +409,47 @@ TEST_CASE("a careless proposal is refused, and a good one is followed") {
   course.paused = 0;
   CHECK_FALSE(trial.controller.propose(course, 60));
   CHECK(trial.controller.course().paused == 2);
+}
+
+TEST_CASE("whatever somebody proposes, the limit is kept") {
+  SiteConfig config = with_building();
+  config.battery.emplace();
+  config.battery->most_watts = 1e5;
+  config.battery->capacity_joules = 1e5 * 900;
+  ebb::SiteControllerConfig settings;
+  settings.plan_ahead = true;
+  for (const double left : {0.7, 0.5}) {
+    for (const bool greedy : {true, false}) {
+      CAPTURE(left);
+      CAPTURE(greedy);
+      Trial trial{config, settings};
+      const double target = left * mean(trial.run(1200), 900, 300);
+      ebb::Random random{7};
+      trial.controller.start_event(trial.site.now(), target, 1200);
+      std::vector<double> during;
+      int taken = 0;
+      for (int minute = 0; minute < 20; ++minute) {
+        const std::vector<double> watts = trial.run(60);
+        during.insert(during.end(), watts.begin(), watts.end());
+        ebb::Course course;
+        course.found = true;
+        course.machines = 1e12;
+        course.battery_watts = 1e5;
+        course.warmer_kelvin = 4;
+        if (!greedy) {
+          course.paused = static_cast<std::size_t>(3 * random.uniform());
+          course.battery_watts *= random.uniform();
+          course.warmer_kelvin *= random.uniform();
+          course.serving_effort = random.uniform();
+        }
+        taken += trial.controller.propose(course, 90) ? 1 : 0;
+      }
+      CHECK(taken > 0);
+      double highest = 0;
+      for (std::size_t i = 60; i + 300 <= during.size(); i += 30) {
+        highest = std::max(highest, mean(during, i, 300));
+      }
+      CHECK(highest <= target);
+    }
+  }
 }

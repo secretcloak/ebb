@@ -70,6 +70,9 @@ class SitePlanner {
 
   Course plan(const Outlook& outlook) const;
 
+  // What the battery can give for longer. The rest follows the power from second to second.
+  double steady_battery(double target) const;
+
   // How far the target would be out of reach at the worst moment if the site followed this course
   // for one step, without slowing requests that somebody waits for, and then the best one.
   double shortfall_after(const Outlook& outlook, const Course& course) const;

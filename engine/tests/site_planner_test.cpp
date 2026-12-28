@@ -113,6 +113,9 @@ TEST_CASE("a battery must not run empty before something else had time to take o
   outlook.serving.resize(1);
   outlook.battery_joules = 1e4 * 61;
   CHECK(planner.shortfall_after(outlook, course) < 1);
+  // But it has to last until then.
+  outlook.battery_joules = 1e4 * 30;
+  CHECK(planner.shortfall_after(outlook, course) > 4e3);
 }
 
 TEST_CASE("a job stands still only for as long as it has to") {

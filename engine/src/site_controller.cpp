@@ -28,6 +28,9 @@ constexpr double kSlowest = 0.1;
 // If the battery can help for this long, the machines need not make up for cooling that is late.
 constexpr double kBridgeSeconds = 600;
 
+// The battery gives less and less if it would otherwise be empty within this time.
+constexpr double kTakeOverSeconds = 30;
+
 #ifdef __EMSCRIPTEN__
 constexpr bool kThreads = false;
 #else
@@ -135,12 +138,15 @@ double SiteController::machines_within_target(const SiteObservation& seen) const
   const double lasting = (target - idle) / (1 + each);
   const double bridge =
       battery_ ? std::min(battery_->most_watts, seen.battery.left_joules / kBridgeSeconds) : 0;
+  // Whatever the plan says, an empty battery gives nothing. Before that the machines take over.
+  const double left_seconds =
+      std::clamp(event_end_ - seen.serving.now, seen.serving.seconds, kTakeOverSeconds);
+  const double planned = std::min(course_.battery_watts, seen.battery.left_joules / left_seconds);
   // Losses follow the machines at once, but cooling is still what it is.
   const double losses = building_scale_ * building_->fixed_loss * building_->rated_watts;
-  const double at_once =
-      (target + (config_.plan_ahead ? std::max(course_.battery_watts, bridge) : bridge) -
-       seen.building.cooling - losses) /
-      (1 + building_scale_ * building_->loss_share);
+  const double at_once = (target + (config_.plan_ahead ? std::max(planned, bridge) : bridge) -
+                          seen.building.cooling - losses) /
+                         (1 + building_scale_ * building_->loss_share);
   // The plan has made sure of the time after this moment.
   return std::max(0.0, std::min(config_.plan_ahead ? course_.machines : lasting, at_once));
 }
@@ -277,10 +283,12 @@ void SiteController::plan() {
   plan_again_at_ = now + config_.replan_seconds;
 }
 
-bool SiteController::propose(const Course& course, double seconds) {
-  if (phase() != Phase::kEvent || seen_.serving.working == 0 || course.paused > jobs_.size()) {
+bool SiteController::propose(const Course& wanted, double seconds) {
+  if (phase() != Phase::kEvent || seen_.serving.working == 0 || wanted.paused > jobs_.size()) {
     return false;
   }
+  Course course = wanted;
+  course.battery_watts = std::clamp(course.battery_watts, 0.0, planner_.steady_battery(target_));
   const Outlook ahead = outlook();
   const double best = planner_.plan(ahead).shortfall;
   if (planner_.shortfall_after(ahead, course) > best + kUnnoticed * target_) return false;

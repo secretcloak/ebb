@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import numpy.typing as npt
 import torch
 from ebb._engine import (
     BatteryConfig,
@@ -49,12 +50,8 @@ class Traffic:
     expected: torch.Tensor  # [minute, one of AHEAD], as a multiple of the work now.
 
 
-def read_traffic(path: Path) -> Traffic:
-    replay = Replay.parse(path.read_bytes())
-    fleet = FleetConfig()
-    limits = PlanLimits()
-    limits.standard_from = 1.0
-    planner = Planner(fleet.hardware, limits, fleet.servers)
+def read_demand(replay: Replay, fleet: FleetConfig) -> npt.NDArray[np.float64]:
+    """What every kind of request asks for in every minute: [minute, priority, numbers]."""
     total = (replay.common_end - replay.common_start) // 60
     demand = np.zeros((total, 3, 3))
     per_minute = 60 // replay.bin_seconds
@@ -68,7 +65,21 @@ def read_traffic(path: Path) -> Traffic:
             demand[:, priority, 0] += share * rate
             demand[:, priority, 1:] += share * rate[:, None] * sizes[:, :2]
     # The controller averages over about half a minute, so single minutes are a little smoother.
-    demand = 0.5 * demand + 0.5 * np.concatenate([demand[:1], demand[:-1]])
+    return 0.5 * demand + 0.5 * np.concatenate([demand[:1], demand[:-1]])
+
+
+def planner_of(fleet: FleetConfig) -> Planner:
+    limits = PlanLimits()
+    limits.standard_from = 1.0
+    return Planner(fleet.hardware, limits, fleet.servers)
+
+
+def read_traffic(path: Path) -> Traffic:
+    replay = Replay.parse(path.read_bytes())
+    fleet = FleetConfig()
+    planner = planner_of(fleet)
+    demand = read_demand(replay, fleet)
+    total = len(demand)
     watts = np.zeros((total, 4))
     flexible, first = np.zeros(total), np.zeros(total)
     for minute in range(total):

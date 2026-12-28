@@ -48,10 +48,6 @@ constexpr double kCurvature = 0.01;
 // of the target, but never more than half of what it can give.
 constexpr double kSwing = 0.015;
 
-double steady_battery(const BatteryConfig& battery, double target) {
-  return std::max(battery.most_watts / 2, battery.most_watts - kSwing * target);
-}
-
 // The first estimate of the temperature may be a little off.
 constexpr double kKelvinTolerance = 0.5;
 
@@ -76,6 +72,11 @@ int gpus(const TrainingJobConfig& job) { return job.servers * job.hardware.gpus;
 
 SitePlanner::SitePlanner(const SiteConfig& site) : site_(site) {
   if (site_.building) site_.building = building_of(site);
+}
+
+double SitePlanner::steady_battery(double target) const {
+  if (!site_.battery) return 0;
+  return std::max(site_.battery->most_watts / 2, site_.battery->most_watts - kSwing * target);
 }
 
 Steps::Steps(double ahead)
@@ -197,7 +198,7 @@ SitePlanner::Problem SitePlanner::describe(const Outlook& outlook, const Pauses&
     if (k == 0) problem.machines = machines;
 
     if (site_.battery) {
-      between(kBattery, steady_battery(*site_.battery, unit) / unit);
+      between(kBattery, steady_battery(unit) / unit);
       power.input[kBattery] = -1;
       step.b[kStored][kBattery] = -1;
       Row enough;
@@ -300,11 +301,12 @@ double SitePlanner::shortfall_after(const Outlook& outlook, const Course& course
     next.water_kelvin += (heat - removed) * steps.seconds /
                          (building.water_joules_per_kelvin * building.rated_watts);
   }
-  // If the battery gives out during the next step, answers that are being written keep their
-  // servers busy for a while, so requests cannot take over at once.
-  const double needed = course.battery_watts * std::min(kTakeOverSeconds, next.seconds);
-  if (steps.count > 1 && next.battery_joules < needed) {
-    drawn = std::max(drawn, outlook.target) + (needed - next.battery_joules) / kTakeOverSeconds;
+  // If the battery gives out, answers that are being written keep their servers busy for a while,
+  // so requests cannot take over at once. It has to last until they could, or until the end.
+  const double needed =
+      course.battery_watts * std::min(steps.seconds + kTakeOverSeconds, outlook.seconds);
+  if (outlook.battery_joules < needed) {
+    drawn = std::max(drawn, outlook.target) + (needed - outlook.battery_joules) / kTakeOverSeconds;
   }
   const double now = std::max(0.0, drawn - outlook.target);
   return steps.count < 2 ? now : std::max(now, plan(next).shortfall);
