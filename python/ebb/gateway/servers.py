@@ -6,17 +6,19 @@ import asyncio
 import contextlib
 import enum
 import logging
+import math
 import random
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from typing import Any
 
 import aiohttp
 
 from ebb._engine import Duty, Hardware, Priority, Settings, Totals, duties, fit
-from ebb.gateway.config import Config, ServerConfig
+from ebb.gateway.config import Config
+from ebb.gateway.machines import Agent
 
 log = logging.getLogger("ebb.gateway")
 
@@ -34,7 +36,11 @@ class State(enum.Enum):
     FALLING_ASLEEP = "falling asleep"
     ASLEEP = "asleep"
     WAKING = "waking"
+    LEAVING = "leaving"  # It finishes its work and gets no more. It will not come back.
     BROKEN = "broken"
+
+
+_USELESS = (State.LEAVING, State.BROKEN)
 
 
 class NoServer(Exception):
@@ -54,20 +60,18 @@ class Job:
 
 
 class LiveServer:
-    """One AI server that speaks vLLM's protocol, with Ebb's agent next to it."""
+    """One AI server that speaks vLLM's protocol."""
 
-    def __init__(self, config: ServerConfig, session: aiohttp.ClientSession) -> None:
-        self.url = config.url
-        self.agent = config.agent
+    def __init__(self, url: str, session: aiohttp.ClientSession) -> None:
+        self.url = url
+        self.agent: Agent | None = None  # On the machine where the server runs.
         self.state = State.BROKEN  # Until it answers.
         self.duty: Duty = duties(Settings(), [False])[0]
-        self.clock = 1.0
         self.jobs: set[Job] = set()
         self._session = session
         self._can_sleep = True
         self._failures = 0
         self._look = asyncio.Event()
-        self._last_energy: tuple[float, float] | None = None
 
     @property
     def load(self) -> float:
@@ -98,8 +102,8 @@ class LiveServer:
             response.raise_for_status()
             return await response.json()
 
-    async def _post(self, url: str, timeout: aiohttp.ClientTimeout, body: Any = None) -> None:
-        async with self._session.post(url, json=body, timeout=timeout) as response:
+    async def _post(self, url: str, timeout: aiohttp.ClientTimeout) -> None:
+        async with self._session.post(url, timeout=timeout) as response:
             response.raise_for_status()
 
     async def _check(self) -> None:
@@ -112,15 +116,11 @@ class LiveServer:
                 self._can_sleep = True
             except aiohttp.ClientResponseError:
                 asleep = self._can_sleep = False
-            self.clock = 1.0 if self.agent is None else float("nan")
-            self._last_energy = None
             self.state = State.ASLEEP if asleep else State.AWAKE
 
     async def _obey(self, changed: Callable[[], None]) -> None:
-        if self.agent and self.clock != self.duty.clock:
-            clock = self.duty.clock
-            await self._post(f"{self.agent}/clock", _ASK, {"share": clock})
-            self.clock = clock
+        if self.agent is not None:
+            await self.agent.obey()
         if self.duty.sleeps and self.state is State.AWAKE and not self.jobs and self._can_sleep:
             self.state = State.FALLING_ASLEEP
             await self._post(f"{self.url}/sleep?level=1", _SLEEP)
@@ -160,20 +160,6 @@ class LiveServer:
             with contextlib.suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(self._look.wait(), max(0.01, wait))
 
-    async def read_watts(self) -> float | None:
-        """Average power since the last reading, or None if it is unknown."""
-        if self.agent is None or self.state is State.BROKEN:
-            return None
-        try:
-            reading = await self._get(f"{self.agent}/power")
-        except _FAILURES:
-            return None
-        now, last = (float(reading["seconds"]), float(reading["joules"])), self._last_energy
-        self._last_energy = now
-        if last is None or now[0] <= last[0] or now[1] < last[1]:
-            return None
-        return (now[1] - last[1]) / (now[0] - last[0])
-
     def estimate_watts(self, hardware: Hardware) -> float:
         """Power as the simulator sees it, for a server without a meter."""
         if self.state is State.BROKEN:
@@ -182,7 +168,7 @@ class LiveServer:
             return hardware.sleeping_watts
         if not self.jobs:
             return hardware.idle_watts
-        clock = self.clock if self.clock == self.clock else 1.0
+        clock = 1.0 if self.agent is None or math.isnan(self.agent.clock) else self.agent.clock
         return hardware.answering_watts(len(self.jobs), clock)
 
 
@@ -190,17 +176,77 @@ class LiveFleet:
     """All servers together. It follows the same settings as a simulated fleet."""
 
     def __init__(self, config: Config, session: aiohttp.ClientSession) -> None:
-        self.servers = [LiveServer(server, session) for server in config.servers]
+        self.servers: list[LiveServer] = []
+        self.agents: list[Agent] = []  # One for each machine, also for those without a server.
         self.settings = Settings()
         self.totals = [Totals(), Totals(), Totals()]
         self.hardware = Hardware()
         self._held: deque[asyncio.Future[None]] = deque()
         self._credit = 0.0
         self._changed = asyncio.Event()
+        self._running: dict[LiveServer, asyncio.Task[None]] = {}
+        self._started = False
+        for entry in config.servers:
+            server = LiveServer(entry.url, session)
+            if entry.agent is not None:
+                agent = Agent(entry.agent, session, config.agent_key)
+                self.agents.append(agent)
+                self.settle(server, agent)
+            self.add(server)
+
+    # Servers come and go.
+
+    @staticmethod
+    def settle(server: LiveServer, agent: Agent | None) -> None:
+        """Say on which machine a server runs."""
+        if server.agent is not None:
+            server.agent.servers.discard(server)
+        server.agent = agent
+        if agent is not None:
+            agent.servers.add(server)
+
+    def add(self, server: LiveServer) -> None:
+        self.servers.append(server)
+        if self._started:
+            self._running[server] = asyncio.ensure_future(server.run(self._servers_changed))
+
+    def dismiss(self, server: LiveServer) -> None:
+        """Send this server no more requests. It may finish what it has begun."""
+        if server.state is not State.LEAVING:
+            server.state = State.LEAVING
+            self._stop(server)
+            self._servers_changed()
+
+    def remove(self, server: LiveServer) -> None:
+        self.dismiss(server)
+        self.settle(server, None)
+        self.servers.remove(server)
+
+    def _stop(self, server: LiveServer) -> None:
+        if (task := self._running.pop(server, None)) is not None:
+            task.cancel()
+
+    def start(self) -> None:
+        self._started = True
+        for server in self.servers:
+            self._running[server] = asyncio.ensure_future(server.run(self._servers_changed))
+
+    async def stop(self) -> None:
+        tasks = list(self._running.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     @property
     def working(self) -> list[LiveServer]:
-        return [server for server in self.servers if server.state is not State.BROKEN]
+        return [server for server in self.servers if server.state not in _USELESS]
+
+    async def read_watts(self) -> tuple[float, int]:
+        """Average power since the last call, and how many servers it had to be estimated for."""
+        await asyncio.gather(*(agent.read() for agent in self.agents))
+        watts = sum(agent.watts for agent in self.agents if agent.watts is not None)
+        blind = [s for s in self.servers if s.agent is None or s.agent.watts is None]
+        return watts + sum(s.estimate_watts(self.hardware) for s in blind), len(blind)
 
     @property
     def held(self) -> int:
@@ -209,9 +255,6 @@ class LiveFleet:
     @property
     def asleep(self) -> int:
         return sum(server.state is State.ASLEEP for server in self.servers)
-
-    def tasks(self) -> list[Awaitable[None]]:
-        return [server.run(self._servers_changed) for server in self.servers]
 
     def _servers_changed(self) -> None:
         self.apply(self.settings)

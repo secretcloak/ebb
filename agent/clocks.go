@@ -1,0 +1,93 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"sync"
+	"time"
+)
+
+// A GPU whose clock can be limited.
+type GPU interface {
+	Counter
+	// LimitClock keeps the clock at or below this share of its highest speed. 1 removes the limit.
+	LimitClock(share float64) error
+}
+
+// Clocks holds the GPUs at the speed that the gateway asked for. The gateway has to repeat itself
+// from time to time. If it falls silent, the GPUs go back to full speed.
+type Clocks struct {
+	mu    sync.Mutex
+	gpus  []GPU
+	lease time.Duration
+	share float64
+	ends  time.Time
+}
+
+func NewClocks(gpus []GPU, lease time.Duration) *Clocks {
+	return &Clocks{gpus: gpus, lease: lease, share: 1}
+}
+
+// Set limits all GPUs. If one of them refuses, the others are still set.
+func (c *Clocks) Set(share float64) error {
+	if math.IsNaN(share) || share < 0.1 || share > 1 {
+		return fmt.Errorf("a clock share of %v is not between 0.1 and 1", share)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.set(share)
+}
+
+func (c *Clocks) set(share float64) error {
+	var failures []error
+	for _, gpu := range c.gpus {
+		if err := gpu.LimitClock(share); err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", gpu.Name(), err))
+		}
+	}
+	if share != c.share {
+		slog.Info("GPU clocks", "share", share)
+	}
+	c.share = share
+	c.ends = time.Now().Add(c.lease)
+	return errors.Join(failures...)
+}
+
+func (c *Clocks) Release() error { return c.Set(1) }
+
+func (c *Clocks) Share() float64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.share
+}
+
+// Run ends limits that the gateway no longer stands behind.
+func (c *Clocks) Run(ctx context.Context, every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			c.expire()
+		}
+	}
+}
+
+func (c *Clocks) expire() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.share == 1 || time.Now().Before(c.ends) {
+		return
+	}
+	slog.Warn("the gateway fell silent, so the GPUs return to full speed")
+	before := c.share
+	if err := c.set(1); err != nil {
+		slog.Error("could not release the GPU clocks", "error", err)
+		c.share, c.ends = before, time.Now() // Try again.
+	}
+}
