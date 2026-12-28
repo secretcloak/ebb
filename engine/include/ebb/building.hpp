@@ -70,4 +70,26 @@ class Building {
   bool started_ = false;
 };
 
+// Follows how warm the water is, from the measured power alone.
+//
+// The power of the chillers tells it only once they have caught up with a change, which takes
+// minutes. Until then this adds up the heat that the machines make and the chillers move.
+class WaterWatch {
+ public:
+  explicit WaterWatch(const BuildingConfig& config) : config_(config) {}
+
+  // `allowed` is how much warmer than usual the water may get, and `scale` the power that cooling
+  // takes, as a multiple of the usual one.
+  void see(double seconds, double machines, double cooling, double allowed, double scale);
+
+  // How much warmer the water is than it would be without any load.
+  double kelvin() const { return kelvin_; }
+  void start_at(double kelvin) { kelvin_ = kelvin; }
+
+ private:
+  BuildingConfig config_;
+  double kelvin_ = -1;  // Not known yet.
+  double removed_ = 0;
+};
+
 }  // namespace ebb

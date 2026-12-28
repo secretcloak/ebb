@@ -28,6 +28,9 @@ constexpr double kSlowest = 0.1;
 // If the battery can help for this long, the machines need not make up for cooling that is late.
 constexpr double kBridgeSeconds = 600;
 
+// The battery gives less and less if it would otherwise be empty within this time.
+constexpr double kTakeOverSeconds = 30;
+
 #ifdef __EMSCRIPTEN__
 constexpr bool kThreads = false;
 #else
@@ -71,7 +74,10 @@ SiteController::SiteController(const SiteControllerConfig& config, const SiteCon
       jobs_(site.training),
       cap_(kCaps.front()),
       told_(site.training.size()) {
-  if (site.building) building_ = building_of(site);
+  if (site.building) {
+    building_ = building_of(site);
+    water_.emplace(*building_);
+  }
   battery_ = site.battery;
   const std::size_t jobs = site.training.size();
   const auto add = [&](double lowest, std::size_t stopped) {
@@ -132,9 +138,13 @@ double SiteController::machines_within_target(const SiteObservation& seen) const
   const double lasting = (target - idle) / (1 + each);
   const double bridge =
       battery_ ? std::min(battery_->most_watts, seen.battery.left_joules / kBridgeSeconds) : 0;
+  // Whatever the plan says, an empty battery gives nothing. Before that the machines take over.
+  const double left_seconds =
+      std::clamp(event_end_ - seen.serving.now, seen.serving.seconds, kTakeOverSeconds);
+  const double planned = std::min(course_.battery_watts, seen.battery.left_joules / left_seconds);
   // Losses follow the machines at once, but cooling is still what it is.
   const double losses = building_scale_ * building_->fixed_loss * building_->rated_watts;
-  const double at_once = (target + (config_.plan_ahead ? course_.battery_watts : bridge) -
+  const double at_once = (target + (config_.plan_ahead ? std::max(planned, bridge) : bridge) -
                           seen.building.cooling - losses) /
                          (1 + building_scale_ * building_->loss_share);
   // The plan has made sure of the time after this moment.
@@ -231,6 +241,7 @@ Outlook SiteController::outlook() const {
       ahead.watts[effort] = effort == 0 ? watts : std::min(watts, ahead.watts[effort - 1]);
     }
     ahead.flexible_gpus = serving_.flexible_gpus(busier);
+    ahead.first_tenth_saves = ahead.watts[0] - serving_.target_for(0.1, asleep, busier);
     outlook.serving.push_back(ahead);
   }
   outlook.training = seen.training;
@@ -239,12 +250,7 @@ Outlook SiteController::outlook() const {
   outlook.battery_joules = seen.battery.left_joules;
   if (building_) {
     outlook.cooling = seen.building.cooling;
-    const double pumps = building_scale_ * building_->pump_share * building_->rated_watts;
-    const double full =
-        building_->rated_watts * (1 + building_->loss_share + building_->fixed_loss);
-    const double heat =
-        std::max(0.0, seen.building.cooling - pumps) * building_->heat_per_watt / building_scale_;
-    outlook.water_kelvin = warmer_ + building_->band_kelvin * heat / full;
+    outlook.water_kelvin = water_->kelvin();
   }
   return outlook;
 }
@@ -277,10 +283,12 @@ void SiteController::plan() {
   plan_again_at_ = now + config_.replan_seconds;
 }
 
-bool SiteController::propose(const Course& course, double seconds) {
-  if (phase() != Phase::kEvent || seen_.serving.working == 0 || course.paused > jobs_.size()) {
+bool SiteController::propose(const Course& wanted, double seconds) {
+  if (phase() != Phase::kEvent || seen_.serving.working == 0 || wanted.paused > jobs_.size()) {
     return false;
   }
+  Course course = wanted;
+  course.battery_watts = std::clamp(course.battery_watts, 0.0, planner_.steady_battery(target_));
   const Outlook ahead = outlook();
   const double best = planner_.plan(ahead).shortfall;
   if (planner_.shortfall_after(ahead, course) > best + kUnnoticed * target_) return false;
@@ -292,13 +300,13 @@ bool SiteController::propose(const Course& course, double seconds) {
 
 // What the jobs draw above what they were told to.
 double SiteController::extra_watts(const SiteObservation& seen) const {
-  if (seen.serving.now <= obeyed_at_) return 0;
   double extra = 0;
   for (std::size_t j = 0; j < jobs_.size(); ++j) {
     if (!seen.training[j].listens) continue;
     const TrainingHardware& hardware = jobs_[j].hardware;
     const double expected =
-        jobs_[j].servers * (told_[j].pause ? hardware.holding_watts : hardware.watts(told_[j].cap));
+        jobs_[j].servers *
+        (j + level_ >= jobs_.size() ? hardware.holding_watts : hardware.watts(told_[j].cap));
     extra += std::max(0.0, seen.training[j].watts - expected);
   }
   return extra;
@@ -307,7 +315,7 @@ double SiteController::extra_watts(const SiteObservation& seen) const {
 void SiteController::follow_plan(const SiteObservation& seen) {
   machines_target_ = machines_within_target(seen);
   // What the jobs draw at full power and what they can give up without standing still.
-  double full = extra_watts(seen);
+  double full = 0;
   double per_watt = 0;  // For each watt that a GPU may draw less.
   for (std::size_t j = 0; j < jobs_.size(); ++j) {
     const TrainingHardware& hardware = jobs_[j].hardware;
@@ -323,16 +331,33 @@ void SiteController::follow_plan(const SiteObservation& seen) {
   // Requests come first, except for those that can wait.
   const double effort = std::clamp(course_.serving_effort, 0.0, config_.most_serving_effort);
   const double left = machines_target_ - serving_.target_for(effort, seen.serving.asleep);
-  const double wanted = per_watt > 0 ? kCaps.front() - (full - left) / per_watt : kCaps.front();
-  const double cap =
-      std::clamp(kCapStep * std::floor(wanted / kCapStep), kCaps.back(), kCaps.front());
-  if (cap < cap_ || cap >= cap_ + kCapRoom || cap == kCaps.front()) cap_ = cap;
-  serving_.set_target(machines_target_ - (full - per_watt * (kCaps.front() - cap_)));
+  const auto cap_for = [&](double watts) {
+    const double wanted = per_watt > 0 ? kCaps.front() - (watts - left) / per_watt : kCaps.front();
+    return std::clamp(kCapStep * std::floor(wanted / kCapStep), kCaps.back(), kCaps.front());
+  };
+  // A job finishes its step before it obeys. Until then nobody has to give up more because of it,
+  // but nobody gets what it will leave either.
+  const double extra = extra_watts(seen);
+  const bool obeyed = seen.serving.now > obeyed_at_;
+  const double lowest = cap_for(full + extra);
+  const double highest = obeyed ? lowest : cap_for(full);
+  if (highest < cap_) {
+    cap_ = highest;
+  } else if ((obeyed || extra == 0) && (lowest >= cap_ + kCapRoom || lowest == kCaps.front())) {
+    cap_ = lowest;
+  }
+  const double others = machines_target_ - (full - per_watt * (kCaps.front() - cap_));
+  serving_.set_target(obeyed ? others - extra
+                             : std::clamp(serving_.target_watts(), others - extra, others));
 }
 
 SiteOrders SiteController::step(const SiteObservation& seen) {
   if (seen.training.size() != levels_[0].watts.size()) {
     throw std::invalid_argument("site controller: another number of training jobs");
+  }
+  if (building_) {
+    water_->see(seen.serving.seconds, machines_watts(seen), seen.building.cooling, warmer_,
+                building_scale_);
   }
   if (phase() == Phase::kEvent) {
     if (config_.plan_ahead) {
@@ -387,12 +412,13 @@ SiteOrders SiteController::step(const SiteObservation& seen) {
 std::vector<double> SiteController::save() const {
   std::vector<double> saved = serving_.save();
   saved.insert(saved.end(), {static_cast<double>(level_), target_, obeyed_at_, tight_until_,
-                             warmer_, building_scale_, minute_watts_, ceiling_, event_end_, cap_});
+                             warmer_, building_scale_, minute_watts_, ceiling_, event_end_, cap_,
+                             water_ ? water_->kelvin() : -1});
   return saved;
 }
 
 void SiteController::restore(const std::vector<double>& saved, double shift) {
-  constexpr std::ptrdiff_t kOwn = 10;
+  constexpr std::ptrdiff_t kOwn = 11;
   if (saved.size() <= kOwn) throw std::invalid_argument("site controller: too little was saved");
   const auto own = saved.end() - kOwn;
   if (!std::all_of(own, saved.end(), [](double number) { return std::isfinite(number); }) ||
@@ -410,6 +436,7 @@ void SiteController::restore(const std::vector<double>& saved, double shift) {
   ceiling_ = own[7];
   event_end_ = own[8] + shift;
   cap_ = own[9];
+  if (water_) water_->start_at(own[10]);
   plan_again_at_ = 0;  // At once.
 }
 

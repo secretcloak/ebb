@@ -18,12 +18,13 @@ constexpr std::size_t kMoments = 12;  // At which the number of paused jobs may 
 // The inputs of a step. Those of power are shares of the target.
 enum : int {
   kCap = 0,       // Training gives this up between two limits of its GPUs: three inputs.
-  kFlexible = 3,  // Requests give this up.
-  kStandard = 4,
-  kUrgent = 5,
-  kBattery = 6,  // The battery gives this.
-  kHeat = 7,     // The chillers take this much heat out of the water.
-  kMissing = 8,  // The target is missed by this.
+  kFirst = 3,     // The first tenth of the flexible requests gives this up.
+  kFlexible = 4,  // The others do.
+  kStandard = 5,
+  kUrgent = 6,
+  kBattery = 7,  // The battery gives this.
+  kHeat = 8,     // The chillers take this much heat out of the water.
+  kMissing = 9,  // The target is missed by this.
 };
 
 // The states: energy in the battery, in watts of the target times one step, and kelvin of water.
@@ -33,7 +34,8 @@ constexpr std::array<double, 4> kCaps = {700, 600, 500, 400};
 
 // Giving up power costs GPU time that would have done something useful, in tenths of a GPU for
 // every 100 watts. Slowing training costs 0.3 to 0.9 of these, pausing it 1.4, and holding back
-// flexible requests about 1.5 to 3. People who wait cost far more than any of this.
+// flexible requests about 1.5 to 3, but only 0.5 to 1 for the first tenth of them. People who wait
+// cost far more than any of this.
 constexpr double kPerSpeed = 10;
 constexpr double kStandardPrice = 10;
 constexpr double kUrgentPrice = 30;
@@ -42,11 +44,31 @@ constexpr double kMissingPrice = 300;
 // Among answers that cost the same, a steady one is better.
 constexpr double kCurvature = 0.01;
 
+// The battery also has to follow the power from second to second, so a plan leaves it this share
+// of the target, but never more than half of what it can give.
+constexpr double kSwing = 0.015;
+
 // The first estimate of the temperature may be a little off.
 constexpr double kKelvinTolerance = 0.5;
 
+// Starting a job again costs this much of its time. Without that, jobs would start and stop with
+// every small change of the traffic.
+constexpr double kStartSeconds = 60;
+
+// How long it takes until fewer requests mean less power.
+constexpr double kTakeOverSeconds = 60;
+
 // Chillers can take out a little more heat than the machines make at full load.
 constexpr double kReserve = 1.1;
+
+// The share of flexible requests that wait first, and what that saves. It is not less than for the
+// others, so the cheaper ones always come first.
+constexpr double kFirstShare = 0.1;
+
+double first_saves(const ServingAhead& serving) {
+  const double all = serving.watts[0] - serving.watts[1];
+  return std::clamp(serving.first_tenth_saves, kFirstShare * all, all);
+}
 
 int gpus(const TrainingJobConfig& job) { return job.servers * job.hardware.gpus; }
 
@@ -54,6 +76,11 @@ int gpus(const TrainingJobConfig& job) { return job.servers * job.hardware.gpus;
 
 SitePlanner::SitePlanner(const SiteConfig& site) : site_(site) {
   if (site_.building) site_.building = building_of(site);
+}
+
+double SitePlanner::steady_battery(double target) const {
+  if (!site_.battery) return 0;
+  return std::max(site_.battery->most_watts / 2, site_.battery->most_watts - kSwing * target);
 }
 
 Steps::Steps(double ahead)
@@ -76,6 +103,7 @@ double SitePlanner::pause_cost(const Outlook& outlook, const Pauses& pauses) con
       const bool now = stands(pauses.at(k));
       if (now) seconds += steps.seconds;
       if (now && !before) seconds += job.save_seconds;
+      if (!now && before) seconds += kStartSeconds;
       before = now;
     }
     lost += gpus(job) * seconds;
@@ -138,8 +166,11 @@ SitePlanner::Problem SitePlanner::describe(const Outlook& outlook, const Pauses&
       power.input[input] = -(1 + lost_each);
       step.b[kWater][input] = -(1 + each);
     };
-    const double held = serving[0] - serving[1];
-    give_up(kFlexible, held, kPerSpeed * 100 * outlook.serving[k].flexible_gpus / held);
+    const double first = first_saves(outlook.serving[k]);
+    const double others = serving[0] - serving[1] - first;
+    const double busy = kPerSpeed * 100 * outlook.serving[k].flexible_gpus;
+    give_up(kFirst, first, kFirstShare * busy / first);
+    give_up(kFlexible, others, (1 - kFirstShare) * busy / others);
     give_up(kStandard, serving[1] - serving[2], kStandardPrice);
     give_up(kUrgent, serving[2] - serving[3], kUrgentPrice);
     std::array<double, 3> watts{};
@@ -172,7 +203,7 @@ SitePlanner::Problem SitePlanner::describe(const Outlook& outlook, const Pauses&
     if (k == 0) problem.machines = machines;
 
     if (site_.battery) {
-      between(kBattery, site_.battery->most_watts / unit);
+      between(kBattery, steady_battery(unit) / unit);
       power.input[kBattery] = -1;
       step.b[kStored][kBattery] = -1;
       Row enough;
@@ -204,7 +235,7 @@ SitePlanner::Problem SitePlanner::describe(const Outlook& outlook, const Pauses&
       Row warmest;
       warmest.state[kWater] = 1;
       warmest.input[kHeat] = -band;
-      warmest.limit = building.most_warmer_kelvin + kKelvinTolerance;
+      warmest.limit = building.most_warmer_kelvin;
       step.add(warmest);
       Row coldest;
       coldest.state[kWater] = -1;
@@ -275,6 +306,13 @@ double SitePlanner::shortfall_after(const Outlook& outlook, const Course& course
     next.water_kelvin += (heat - removed) * steps.seconds /
                          (building.water_joules_per_kelvin * building.rated_watts);
   }
+  // If the battery gives out, answers that are being written keep their servers busy for a while,
+  // so requests cannot take over at once. It has to last until they could, or until the end.
+  const double needed =
+      course.battery_watts * std::min(steps.seconds + kTakeOverSeconds, outlook.seconds);
+  if (outlook.battery_joules < needed) {
+    drawn = std::max(drawn, outlook.target) + (needed - outlook.battery_joules) / kTakeOverSeconds;
+  }
   const double now = std::max(0.0, drawn - outlook.target);
   return steps.count < 2 ? now : std::max(now, plan(next).shortfall);
 }
@@ -298,14 +336,18 @@ Course SitePlanner::plan(const Outlook& outlook) const {
     lowest = before + found.cost;
     const horizon::Input& now = found.inputs[0];
     const Step& step = problem.steps[0];
-    const auto share = [&](int input, int part) {
-      const std::array<double, 4>& serving = outlook.serving[0].watts;
-      const double all = (serving[part] - serving[part + 1]) / outlook.target;
-      return step.price[input] > 0 ? std::clamp(now[input] / all, 0.0, 1.0) : 0.0;
+    const auto share = [&](int input, double watts) {
+      return step.price[input] > 0 ? std::clamp(now[input] * outlook.target / watts, 0.0, 1.0)
+                                   : 0.0;
     };
+    const std::array<double, 4>& serving = outlook.serving[0].watts;
+    const double first = first_saves(outlook.serving[0]);
     best.found = true;
     best.paused = pauses.at(0);
-    best.serving_effort = share(kFlexible, 0) + share(kStandard, 1) + share(kUrgent, 2);
+    best.serving_effort = kFirstShare * share(kFirst, first) +
+                          (1 - kFirstShare) * share(kFlexible, serving[0] - serving[1] - first) +
+                          share(kStandard, serving[1] - serving[2]) +
+                          share(kUrgent, serving[2] - serving[3]);
     best.battery_watts = site_.battery ? std::max(0.0, now[kBattery]) * outlook.target : 0;
     best.machines = problem.machines;
     for (int i = kCap; i <= kUrgent; ++i) best.machines -= std::max(0.0, now[i]) * outlook.target;
@@ -321,7 +363,7 @@ Course SitePlanner::plan(const Outlook& outlook) const {
     double slowed = 0;
     for (std::size_t k = 0; k < steps; ++k) {
       best.shortfall = std::max(best.shortfall, found.inputs[k][kMissing] * outlook.target);
-      for (int c = kCap; c < kFlexible; ++c) {
+      for (int c = kCap; c < kFirst; ++c) {
         slowed += problem.steps[k].price[c] * found.inputs[k][c];
       }
     }

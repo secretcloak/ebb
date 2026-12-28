@@ -23,6 +23,7 @@
 #include <optional>
 #include <vector>
 
+#include "ebb/building.hpp"
 #include "ebb/controller.hpp"
 #include "ebb/site.hpp"
 #include "ebb/site_planner.hpp"
@@ -130,6 +131,7 @@ class SiteController {
   double warmer_ = 0;           // How much warmer the cooling water may be, in kelvin.
   // Measured power of the building as a multiple of the expected one. Hot days need more cooling.
   double building_scale_ = 1;
+  std::optional<WaterWatch> water_;
   // Average power of the site in about the last minute, without its battery.
   double minute_watts_ = 0;
   double ceiling_ = 0;       // Its highest value before the event.

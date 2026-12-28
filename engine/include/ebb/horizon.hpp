@@ -18,7 +18,7 @@
 namespace ebb::horizon {
 
 inline constexpr int kStates = 2;
-inline constexpr int kInputs = 9;
+inline constexpr int kInputs = 10;
 
 using State = std::array<double, kStates>;
 using Input = std::array<double, kInputs>;

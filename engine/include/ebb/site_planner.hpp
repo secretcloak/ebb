@@ -25,6 +25,9 @@ struct ServingAhead {
   // as well, and if everything that is allowed is done.
   std::array<double, 4> watts{};
   double flexible_gpus = 0;  // That flexible requests keep busy if none waits.
+  // Watts that are saved if one in ten flexible requests waits. That is often much more than a
+  // tenth of what all of them save, because the others share fewer servers.
+  double first_tenth_saves = 0;
 };
 
 // How the time ahead is divided.
@@ -66,6 +69,9 @@ class SitePlanner {
   explicit SitePlanner(const SiteConfig& site);
 
   Course plan(const Outlook& outlook) const;
+
+  // What the battery can give for longer. The rest follows the power from second to second.
+  double steady_battery(double target) const;
 
   // How far the target would be out of reach at the worst moment if the site followed this course
   // for one step, without slowing requests that somebody waits for, and then the best one.
