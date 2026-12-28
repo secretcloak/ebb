@@ -93,6 +93,10 @@ the same limit and always lost less work than a simple controller: 67% less for 
 A [neural network that taught itself](docs/learning.md) to do the same did not beat the planner, so Ebb does not use
 it. But it found a trick that the planner did not know, and with that the planner became better.
 
+When several data centers work together, one of them can [answer requests for another](docs/sharing.md) that has to
+use less power. In 100 simulated events with cuts of 10% to 50%, two sites kept every cut and lost 70% to 20% less
+work than without each other, while the slowest 1% of urgent requests took 10% longer at most.
+
 **What is all this worth to the grid?** Power lines have to keep room for the moment when another one fails. In a
 [test network of Illinois](docs/hosting.md), a data center that can give up a fifth of its power needs less of that
 room. At 47 of 111 places it could be at least 10% larger, and 25% at the best. Then every line was made to fail

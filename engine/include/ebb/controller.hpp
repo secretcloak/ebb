@@ -107,6 +107,8 @@ class Controller {
   Plan plan_;
 
   std::array<Demand, kPriorities> demand_{};
+  Demand elsewhere_;  // What other sites do for this one.
+  std::array<Totals, kPriorities> last_sent_{};
   std::array<Totals, kPriorities> last_totals_{};
   std::array<double, kPriorities> answer_length_{};
   double seen_seconds_ = 0;

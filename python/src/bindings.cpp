@@ -29,6 +29,7 @@ namespace nb = nanobind;
 using namespace nb::literals;
 
 void bind_network(nb::module_& m);
+void bind_group(nb::module_& m);
 
 namespace {
 
@@ -296,13 +297,15 @@ NB_MODULE(_engine, m) {
              int asleep, std::int64_t held, const ebb::Settings& settings,
              const std::array<ebb::Totals, ebb::kPriorities>& totals) {
             new (self)
-                ebb::Observation{now, seconds, watts, working, asleep, held, settings, totals};
+                ebb::Observation{now, seconds, watts, working, asleep, held, settings, totals, {}};
           },
           "now"_a, "seconds"_a, "watts"_a, "working"_a, "asleep"_a, "held"_a, "settings"_a,
           "totals"_a);
 
   nb::class_<ebb::Histogram>(m, "Histogram", "Percentiles of a stream of durations.")
       .def_prop_ro("count", &ebb::Histogram::count)
+      .def(nb::init<>())
+      .def("merge", &ebb::Histogram::merge, "other"_a)
       .def("mean", &ebb::Histogram::mean)
       .def("quantile", &ebb::Histogram::quantile, "q"_a);
 
@@ -706,4 +709,5 @@ NB_MODULE(_engine, m) {
       .def_prop_ro("serving", &ebb::SiteController::serving, nb::rv_policy::reference_internal);
 
   bind_network(m);
+  bind_group(m);
 }

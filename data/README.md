@@ -62,6 +62,9 @@ event in real time ([`experiments/gateway_event.py`](../experiments/gateway_even
 [battery](../docs/battery.md) and with [plans](../docs/planning.md). `results/learned-events.csv` holds the same
 events with a [controller that learned by itself](../docs/learning.md).
 
+`results/sharing-events.csv` holds events for two sites that [share their work](../docs/sharing.md) or do not
+([`experiments/sharing_events.py`](../experiments/sharing_events.py)).
+
 `results/hosting-capacity.csv` holds how large a data center may be at every place of the
 [power network](../docs/hosting.md) ([`experiments/hosting_capacity.py`](../experiments/hosting_capacity.py)), and
 `results/overload-events.csv` what happens there when each line fails

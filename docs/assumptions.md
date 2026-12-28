@@ -179,6 +179,20 @@ at half its power or more, without what its own cooling and controls used. Here 
   longer.
 - It is full when an event begins.
 
+## Several sites
+
+The numbers are in [`sharing.hpp`](../engine/include/ebb/sharing.hpp), and [this page](sharing.md) explains what
+they do.
+
+**Assumed.**
+
+- Sending a request to another site and its answer back takes 0.1 seconds in total.
+- Every site has every model loaded, and any flexible or standard request may be answered anywhere. Urgent ones
+  never leave.
+- The sites hear from each other every second and never lose touch.
+- Several sites answer the same recorded traffic, each by its own clock. So their busy hours are as far apart as
+  their time zones, and real ones may be less alike or more.
+
 ## Lines that fail
 
 [This page](hosting.md) explains the rules that a data center has to fit into, and where they come from.
