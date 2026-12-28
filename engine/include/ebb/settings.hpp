@@ -77,6 +77,7 @@ struct Observation {
   std::int64_t held = 0;  // Flexible requests waiting in line.
   Settings settings;      // How the fleet runs now.
   std::array<Totals, kPriorities> totals{};
+  std::array<Totals, kPriorities> sent{};  // Requests that another site answers instead.
 };
 
 }  // namespace ebb

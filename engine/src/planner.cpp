@@ -122,7 +122,7 @@ Planner::Pool Planner::smallest_pool(const Demand& demand, double normal_token_s
 }
 
 double Planner::normal_token_seconds(const std::array<Demand, kPriorities>& demand) const {
-  Demand all;
+  Demand all = elsewhere_;
   for (const Demand& d : demand) all += d;
   const PoolForecast usual = forecast_pool(hardware_, all, servers_, 1.0);
   return usual.keeps_up ? usual.token_seconds : 10.0 * hardware_.answering_seconds(256, 1.0);

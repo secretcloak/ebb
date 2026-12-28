@@ -25,7 +25,7 @@ constexpr double kAnswersRemembered = 5000.0;
 constexpr double kFirstGuess = 0.03;
 
 // Changes whenever the saved numbers get another meaning or order.
-constexpr double kSaveVersion = 1;
+constexpr double kSaveVersion = 2;
 
 std::array<Demand, kPriorities> scaled(std::array<Demand, kPriorities> demand, double traffic) {
   for (Demand& work : demand) work = work * traffic;
@@ -104,6 +104,18 @@ void Controller::measure(const Observation& seen) {
     demand_[p].answer_tokens = demand_[p].requests * answer_length_[p];
     last_totals_[p] = now;
   }
+  Demand sent;
+  for (std::size_t p = 0; p < last_sent_.size(); ++p) {
+    const Totals& last = last_sent_[p];
+    const double requests = static_cast<double>(seen.sent[p].requests - last.requests) / period;
+    sent +=
+        {requests, static_cast<double>(seen.sent[p].prompt_tokens - last.prompt_tokens) / period,
+         requests * answer_length_[p]};
+    last_sent_[p] = seen.sent[p];
+  }
+  elsewhere_ = elsewhere_ * (1 - w);
+  elsewhere_ += sent * w;
+  planner_.set_elsewhere(elsewhere_);
 
   minute_watts_ +=
       std::max(weight(period, 60.0), period / seen_seconds_) * (seen.watts - minute_watts_);
@@ -183,7 +195,12 @@ void Controller::each_number(Self& self, Visit visit) {
     visit(self.last_totals_[p].finished);
     visit(self.last_totals_[p].finished_answer_tokens);
     visit(self.answer_length_[p]);
+    visit(self.last_sent_[p].requests);
+    visit(self.last_sent_[p].prompt_tokens);
   }
+  visit(self.elsewhere_.requests);
+  visit(self.elsewhere_.prompt_tokens);
+  visit(self.elsewhere_.answer_tokens);
   visit(self.seen_seconds_);
   visit(self.minute_watts_);
   visit(self.ceiling_);
@@ -217,6 +234,7 @@ void Controller::restore(const std::vector<double>& saved, double shift) {
   event_end_ += shift;
   settled_at_ += shift;
   planner_.set_servers(servers_);
+  planner_.set_elsewhere(elsewhere_);
 }
 
 std::optional<Settings> Controller::step(const Observation& seen) {

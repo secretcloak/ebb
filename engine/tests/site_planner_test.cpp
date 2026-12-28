@@ -118,6 +118,38 @@ TEST_CASE("a battery must not run empty before something else had time to take o
   CHECK(planner.shortfall_after(outlook, course) > 4e3);
 }
 
+TEST_CASE("when a cut is just out of reach, no job runs that would make it worse") {
+  // Taken from a simulated cut of 50%, with almost no flexible requests left.
+  SiteConfig site;
+  site.training.resize(2);
+  site.building.emplace();
+  site.battery.emplace();
+  site.battery->most_watts = 2.5e5;
+  site.battery->capacity_joules = 2.5e5 * 900;
+  const SitePlanner planner(site);
+  for (const double flexible : {4.0, 2.0, 1.0, 0.5}) {
+    Outlook outlook;
+    outlook.seconds = 2042;
+    outlook.target = 1059269;
+    outlook.paused = 2;
+    outlook.battery_joules = 117610586;
+    outlook.cooling = 209279;
+    outlook.water_kelvin = 6.39;
+    outlook.building_scale = 0.9914;
+    outlook.training = {{145664, true}, {145664, true}};
+    ebb::ServingAhead ahead;
+    ahead.watts = {640693, 638148, 563945, 545839};
+    ahead.flexible_gpus = flexible;
+    ahead.first_tenth_saves = 600;
+    outlook.serving.assign(35, ahead);
+    const Course course = planner.plan(outlook);
+    CAPTURE(flexible);
+    REQUIRE(course.found);
+    CHECK(course.paused == 2);
+    CHECK(course.shortfall < 0.02 * outlook.target);
+  }
+}
+
 TEST_CASE("a job stands still only for as long as it has to") {
   // One job at 400 watts and one that stands still would be a little more than what is needed for
   // the first half hour, and so would two slow jobs for the second one.

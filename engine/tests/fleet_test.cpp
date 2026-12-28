@@ -58,3 +58,44 @@ TEST_CASE("a copy is an exact twin") {
   CHECK(fleet.quality(Priority::kUrgent).total.mean() ==
         twin.quality(Priority::kUrgent).total.mean());
 }
+
+TEST_CASE("requests that are sent away are answered elsewhere, after their way there") {
+  FleetConfig config;
+  config.servers = 20;
+  config.traffic_scale = 5;
+  Fleet here(config, steady_replay(20), kReplayStart);
+  config.seed = 2;
+  Fleet there(config, steady_replay(20), kReplayStart);
+  Fleet alone = there;
+  here.send_away({0, 0.5, 1});
+  for (int i = 0; i < 600; ++i) {
+    here.advance(1);
+    there.receive(here.take_leaving(), 0.1);
+    there.advance(1);
+    alone.advance(1);
+  }
+  const auto arrived = [](const Fleet& fleet, Priority p) {
+    return static_cast<double>(fleet.quality(p).arrived);
+  };
+  const auto offered = [](const Fleet& fleet, Priority p) {
+    return static_cast<double>(fleet.offered()[static_cast<std::size_t>(p)].requests);
+  };
+  CHECK(arrived(here, Priority::kUrgent) == offered(here, Priority::kUrgent));
+  CHECK(arrived(here, Priority::kStandard) ==
+        doctest::Approx(0.5 * offered(here, Priority::kStandard)).epsilon(0.1));
+  CHECK(arrived(here, Priority::kFlexible) == 0);
+  // None is lost on the way, except for the few that are still under way.
+  double all = 0;
+  double first = 0;
+  for (const auto p : {Priority::kUrgent, Priority::kStandard, Priority::kFlexible}) {
+    all += arrived(here, p) + arrived(there, p);
+    first += offered(here, p) + offered(there, p);
+  }
+  CHECK(all <= first);
+  CHECK(all >= first - 5);
+  // The way takes a tenth of a second or two, and then they are answered as usual.
+  const double usual = alone.quality(Priority::kFlexible).first_token.mean();
+  const double now = there.quality(Priority::kFlexible).first_token.mean();
+  CHECK(now > usual + 0.02);
+  CHECK(now < usual + 0.2);
+}

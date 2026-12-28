@@ -3,6 +3,7 @@ add_library(ebb_engine STATIC
   src/building.cpp
   src/controller.cpp
   src/fleet.cpp
+  src/group.cpp
   src/hardware.cpp
   src/histogram.cpp
   src/horizon.cpp
@@ -13,6 +14,7 @@ add_library(ebb_engine STATIC
   src/replay.cpp
   src/server.cpp
   src/settings.cpp
+  src/sharing.cpp
   src/site.cpp
   src/site_controller.cpp
   src/site_planner.cpp
@@ -33,6 +35,7 @@ if(EBB_BUILD_TESTS)
     tests/building_test.cpp
     tests/controller_test.cpp
     tests/fleet_test.cpp
+    tests/group_test.cpp
     tests/horizon_test.cpp
     tests/main.cpp
     tests/math_test.cpp
@@ -42,6 +45,7 @@ if(EBB_BUILD_TESTS)
     tests/replay_test.cpp
     tests/server_test.cpp
     tests/settings_test.cpp
+    tests/sharing_test.cpp
     tests/site_planner_test.cpp
     tests/site_test.cpp
     tests/training_test.cpp
@@ -50,7 +54,9 @@ if(EBB_BUILD_TESTS)
   target_link_libraries(ebb_tests PRIVATE ebb_engine ebb_options)
   if(EMSCRIPTEN)
     target_compile_options(ebb_tests PRIVATE -fexceptions)
-    target_link_options(ebb_tests PRIVATE -fexceptions -sALLOW_MEMORY_GROWTH -sEXIT_RUNTIME)
+    # Some tests keep several fleets on the stack, which has only 64 KB unless told otherwise.
+    target_link_options(ebb_tests PRIVATE -fexceptions -sALLOW_MEMORY_GROWTH -sEXIT_RUNTIME
+      -sSTACK_SIZE=1MB)
   endif()
   add_test(NAME engine COMMAND ebb_tests)
 endif()
