@@ -69,6 +69,16 @@ class GroupResult:
     moved: int  # Requests that were answered elsewhere.
 
     @property
+    def power(self) -> npt.NDArray[np.float64]:
+        """Of all sites together."""
+        return np.asarray(sum(site.power for site in self.sites))
+
+    @property
+    def highest_interval(self) -> float:
+        """The highest average of all sites together, over the time that is metered."""
+        return _highest_mean(self.power[RESPONSE_SECONDS:], METERING_SECONDS)
+
+    @property
     def postponed_gpu_hours(self) -> float:
         work = sum(s.training_gpu_seconds + s.waiting_gpu_seconds for s in self.sites)
         return work / 3600
@@ -78,18 +88,25 @@ def run_group_event(
     replay: Replay,
     sites: Sequence[SiteConfig],
     starts: Sequence[int],
-    cuts: Sequence[float | None],
+    cuts: Sequence[float | None] = (),
     minutes: int = 60,
     share_work: bool = True,
     plan_ahead: bool = True,
     most_watts: Sequence[float] | None = None,
     sharing: SharingConfig | None = None,
+    watts: Sequence[float | None] = (),
+    together: float | None = None,
+    cut_off: Sequence[int] = (),
 ) -> GroupResult:
     """Asks some of the sites for a cut, all at the same moment.
 
     ``starts`` is the moment of the recording that every site is at when the event begins, so that
     sites can be in different time zones. ``cuts`` has the share of its power that each site gives
-    up, or None. A site takes no work that would bring it above its ``most_watts``.
+    up, or None. Instead of that, ``watts`` can have the limit of each site, or ``together`` one
+    limit for all of them, which they divide between them.
+
+    A site takes no work that would bring it above its ``most_watts``. The sites in ``cut_off`` do
+    not hear of the event and go on as usual.
     """
     settings = SiteControllerConfig()
     settings.plan_ahead = plan_ahead
@@ -118,16 +135,22 @@ def run_group_event(
     for _ in range(BASELINE_SECONDS):
         second()
     baseline = [float(np.mean(p[-BASELINE_SECONDS:])) for p in power]
-    targets = [
-        None if cut is None else before * (1 - cut)
-        for before, cut in zip(baseline, cuts, strict=True)
-    ]
+    targets = [None] * len(sites) if together is not None else list(watts)
+    if cuts:
+        targets = [
+            None if cut is None else before * (1 - cut)
+            for before, cut in zip(baseline, cuts, strict=True)
+        ]
     twin = group.twin()
     for each in (group, twin):
         for i in everyone:
             each.site(i).fleet.clear_quality()
+    for i in cut_off:
+        group.cut_off(i)
+    if together is not None:
+        group.start_event(together, minutes * 60)
     for i, target in enumerate(targets):
-        if target is not None:
+        if target is not None and i not in cut_off:
             group.controller(i).start_event(group.site(i).now, target, minutes * 60)
     waiting = [0.0 for _ in everyone]
     for _ in range(minutes * 60):

@@ -1,5 +1,5 @@
-// Several simulated data centers, each with its own controller, that can move work between each
-// other.
+// Several simulated data centers, each with its own controller. They can move work between each
+// other, and keep one limit together.
 #pragma once
 
 #include <cstddef>
@@ -7,6 +7,7 @@
 #include <memory>
 #include <vector>
 
+#include "ebb/bids.hpp"
 #include "ebb/random.hpp"
 #include "ebb/replay.hpp"
 #include "ebb/sharing.hpp"
@@ -31,6 +32,15 @@ class Group {
   // Without it, every site has to manage alone.
   void share_work(bool on) { shares_work_ = on; }
 
+  // Asks all sites together for at most `watts`, from now until `seconds` later. Every few minutes
+  // each site says what it would lose at different levels of power, and the limit is divided so
+  // that they lose the least together. If one of them uses more than its part, the others make up
+  // for it.
+  void start_event(double watts, double seconds);
+
+  // From now on this site does not hear from anybody any more, and goes on as usual.
+  void cut_off(std::size_t i) { cut_off_.at(i) = true; }
+
   // Runs all sites and their controllers for one second. Returns the power of each site.
   const std::vector<SitePower>& second();
 
@@ -48,6 +58,7 @@ class Group {
 
  private:
   void send(std::size_t from);
+  void divide_limit();
   SharingSite seen(std::size_t i) const;
 
   std::vector<Site> sites_;
@@ -58,6 +69,13 @@ class Group {
   bool shares_work_ = true;
   std::vector<WorkSharing::Shares> shares_;
   std::vector<SitePower> power_;
+  double limit_ = 0;  // Of all sites together. Zero if there is no such event.
+  double limit_end_ = 0;
+  double bid_again_in_ = 0;
+  double divide_again_in_ = 0;
+  std::vector<std::vector<Bid>> bids_;
+  std::vector<double> recent_;  // Average power of each site in about the last half a minute.
+  std::vector<bool> cut_off_;
   Random random_{7};
   std::uint64_t moved_ = 0;
 };

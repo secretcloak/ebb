@@ -35,6 +35,16 @@ def test_another_site_does_what_would_have_to_wait(replay: Replay) -> None:
     assert helped.postponed_gpu_hours < 0.5 * alone.postponed_gpu_hours
 
 
+def test_the_others_make_up_for_a_site_that_does_not_answer(replay: Replay) -> None:
+    start = replay.common_start + 30 * 3600
+    sites, starts = [site(i) for i in range(3)], [start, start - 3600, start - 7200]
+    usual = run_group_event(replay, sites, starts, [None] * 3, minutes=15)
+    limit = 0.88 * float(usual.power.mean())
+    result = run_group_event(replay, sites, starts, minutes=15, together=limit, cut_off=[1])
+    assert result.highest_interval <= limit
+    assert result.sites[1].power.mean() == pytest.approx(usual.sites[1].power.mean(), rel=0.01)
+
+
 def test_the_parts_of_the_power_are_what_the_site_uses(replay: Replay) -> None:
     start = replay.common_start + 30 * 3600
     result = run_group_event(replay, [site(1)], [start], [0.15], minutes=10)

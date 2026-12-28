@@ -61,6 +61,7 @@ struct Course {
   double warmer_kelvin = 0;  // How much warmer than usual the water may get.
   double shortfall = 0;      // How far the target is out of reach at the worst moment.
   double lost = 0;           // GPU time that training is expected to lose, in seconds.
+  double postponed = 0;      // The same for all work. Requests that people wait for count more.
   int tried = 0;             // Problems that were solved for this.
 };
 

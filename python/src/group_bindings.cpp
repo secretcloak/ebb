@@ -26,6 +26,18 @@ std::size_t checked(const ebb::Group& group, std::size_t i) {
 }  // namespace
 
 void bind_group(nb::module_& m) {
+  nb::class_<ebb::Bid>(m, "Bid", "What a site would lose if it used no more than this.")
+      .def(nb::init<double, double>(), "watts"_a, "lost"_a)
+      .def_ro("watts", &ebb::Bid::watts)
+      .def_ro("lost", &ebb::Bid::lost);
+
+  nb::class_<ebb::Division>(m, "Division", "How several sites share one limit.")
+      .def_ro("watts", &ebb::Division::watts)
+      .def_ro("price", &ebb::Division::price)
+      .def_ro("missing", &ebb::Division::missing);
+  m.def("divide", &ebb::divide, "watts"_a, "sites"_a,
+        "Divide a limit so that all sites together lose the least work.");
+
   nb::class_<ebb::SharingConfig>(m, "SharingConfig")
       .def(nb::init<>())
       .def_rw("most_away", &ebb::SharingConfig::most_away)
@@ -52,6 +64,11 @@ void bind_group(nb::module_& m) {
           "twin", [](const ebb::Group& group) { return ebb::Group(group); },
           "Return a copy that will receive exactly the same requests.")
       .def("share_work", &ebb::Group::share_work, "on"_a)
+      .def("start_event", &ebb::Group::start_event, "watts"_a, "seconds"_a,
+           "Ask all sites together for at most `watts`.")
+      .def(
+          "cut_off", [](ebb::Group& group, std::size_t i) { group.cut_off(checked(group, i)); },
+          "i"_a, "From now on this site does not answer, and goes on as usual.")
       .def("second", &ebb::Group::second, nb::call_guard<nb::gil_scoped_release>(),
            nb::rv_policy::copy, "Run all sites for one second and return the power of each.")
       .def("__len__", &ebb::Group::size)

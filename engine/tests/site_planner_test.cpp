@@ -57,6 +57,9 @@ TEST_CASE("first training runs a little slower, and then flexible requests wait"
   const Course more = SitePlanner(two_jobs()).plan(hour(slow - 5000));
   CHECK(more.paused == 0);
   CHECK(more.serving_effort == doctest::Approx(0.5).epsilon(0.03));
+  // Half of the 12 GPUs' work waits for an hour.
+  CHECK(course.postponed == doctest::Approx(course.lost).epsilon(0.02));
+  CHECK(more.postponed - more.lost == doctest::Approx(6 * 3600).epsilon(0.03));
 }
 
 TEST_CASE("the first requests that wait save the most") {

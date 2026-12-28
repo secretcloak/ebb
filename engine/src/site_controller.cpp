@@ -113,6 +113,48 @@ void SiteController::start_event(double now, double watts, double seconds) {
   serving_.start_event(now, watts, seconds);
 }
 
+void SiteController::change_target(double watts) {
+  // The fast part follows small changes without a new plan.
+  if (std::abs(watts - target_) > kUnnoticed * target_) {
+    plan_again_at_ = seen_.serving.now;
+    coming_counts_ = false;
+  }
+  target_ = watts;
+}
+
+std::vector<Bid> SiteController::bids(int count) const {
+  if (phase() != Phase::kEvent || seen_.serving.working == 0) return {};
+  // In the first minute the servers are still awake, but that says nothing about the others.
+  Outlook ahead = outlook(true);
+  double most = ahead.serving.front().watts[0];
+  for (std::size_t j = 0; j < jobs_.size(); ++j) {
+    most += seen_.training[j].listens
+                ? jobs_[j].servers * jobs_[j].hardware.watts(jobs_[j].hardware.full_cap)
+                : seen_.training[j].watts;
+  }
+  if (building_) most += building_scale_ * Building::steady(*building_, most).total();
+  const auto at = [&](double watts) {
+    ahead.target = watts;
+    return planner_.plan(ahead);
+  };
+  const auto kept = [](const Course& course, double watts) {
+    return course.found && course.shortfall <= kUnnoticed * watts;
+  };
+  double low = 0;  // Not possible.
+  double least = most;
+  while (least - low > kUnnoticed * most) {
+    const double middle = (low + least) / 2;
+    (kept(at(middle), middle) ? least : low) = middle;
+  }
+  std::vector<Bid> out;
+  for (int i = 0; i < count; ++i) {
+    const double watts = most - (most - least) * i / (count - 1);
+    const Course course = at(watts);
+    if (kept(course, watts)) out.push_back({watts, course.postponed});
+  }
+  return out;
+}
+
 double SiteController::shortfall_watts() const {
   const double machines = serving_.shortfall_watts();
   if (!building_ || machines == 0) return machines;
@@ -223,7 +265,7 @@ double SiteController::traffic_at(double time) const {
   return (1 - part) * traffic_[before] + part * traffic_[after];
 }
 
-Outlook SiteController::outlook() const {
+Outlook SiteController::outlook(bool settled) const {
   const SiteObservation& seen = seen_;
   Outlook outlook;
   outlook.seconds = event_end_ - seen.serving.now;
@@ -234,7 +276,7 @@ Outlook SiteController::outlook() const {
     const double time = seen.serving.now + (static_cast<double>(k) + 0.5) * steps.seconds;
     const double busier = traffic > 0 ? traffic_at(time) / traffic : 1;
     // By then all servers without work will be asleep.
-    const int asleep = k < 2 ? seen.serving.asleep : serving_.working();
+    const int asleep = k < 2 && !settled ? seen.serving.asleep : serving_.working();
     ServingAhead ahead;
     for (std::size_t effort = 0; effort < ahead.watts.size(); ++effort) {
       const double watts = serving_.target_for(static_cast<double>(effort), asleep, busier);

@@ -129,7 +129,7 @@ class PromiseEngine:
         self._forecast = forecast
         self._forecasts: dict[tuple[int, int], tuple[Series, Series]] = {}
 
-    def _expect(self, now: int, steps: int) -> tuple[Series, Series]:
+    def expect(self, now: int, steps: int) -> tuple[Series, Series]:
         """Usual and lowest power, as forecast at ``now`` for a window of ``steps``."""
         key = (now, steps)
         if key not in self._forecasts:
@@ -146,20 +146,24 @@ class PromiseEngine:
         latest = max(service.load.start for service in self._services)
         return -(-(latest + STEP * (DAY + LEVEL_STEPS)) // HOUR) * HOUR
 
-    def lowest_level(self, start: int, seconds: int) -> float:
-        """The lowest level that could have been promised for a past window, with hindsight."""
+    def record(self, start: int, seconds: int) -> Series:
+        """What the fleet could hold in every step of a past window."""
         first = (start - self._held_start) // STEP
         window = self._held[first : first + seconds // STEP]
         if first < 0 or len(window) < seconds // STEP:
             raise ValueError("this window is not in the record")
-        return float(window.max())
+        return window
+
+    def lowest_level(self, start: int, seconds: int) -> float:
+        """The lowest level that could have been promised for a past window, with hindsight."""
+        return float(self.record(start, seconds).max())
 
     def scores(self, now: int, seconds: int) -> list[float]:
         """Real level over forecast level, for every hourly window that had ended by ``now``."""
         result = []
         made_at = self.first_forecast()
         while made_at + self._lead + seconds <= now:
-            _, lowest = self._expect(made_at, seconds // STEP)
+            _, lowest = self.expect(made_at, seconds // STEP)
             start = made_at + self._lead
             if start >= self._held_start:
                 result.append(self.lowest_level(start, seconds) / float(lowest.max()))
@@ -182,7 +186,7 @@ class PromiseEngine:
         limit = conformal_limit(past, confidence)
         if limit is None:
             return None
-        usual, lowest = self._expect(now, seconds // STEP)
+        usual, lowest = self.expect(now, seconds // STEP)
         promise = Promise(
             made_at=now,
             start=now + self._lead,

@@ -361,13 +361,18 @@ Course SitePlanner::plan(const Outlook& outlook) const {
     }
     best.shortfall = 0;
     double slowed = 0;
+    double waiting = 0;
     for (std::size_t k = 0; k < steps; ++k) {
       best.shortfall = std::max(best.shortfall, found.inputs[k][kMissing] * outlook.target);
       for (int c = kCap; c < kFirst; ++c) {
         slowed += problem.steps[k].price[c] * found.inputs[k][c];
       }
+      for (int i = kFirst; i <= kUrgent; ++i) {
+        waiting += problem.steps[k].price[i] * found.inputs[k][i];
+      }
     }
     best.lost = (before + slowed) * worth;
+    best.postponed = best.lost + waiting * worth;
   };
 
   // First the same number all the time, and then a change around the best of those.
