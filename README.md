@@ -83,6 +83,9 @@ The grid also sees [cooling and power losses](docs/cooling.md), and cooling foll
 controller that ignores this broke all 40 promises in simulation, by up to 9%. Ebb reckons with the delay and kept
 all 40.
 
+A [battery next to the machines](docs/battery.md) covers the seconds until they have slowed down. In simulation cuts
+of 20% and 30% were there after two seconds instead of seven, and took less than 2% of what the battery held.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |
