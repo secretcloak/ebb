@@ -31,6 +31,12 @@ SiteConfig half_training() {
   return config;
 }
 
+SiteConfig with_building() {
+  SiteConfig config = half_training();
+  config.building.emplace();
+  return config;
+}
+
 struct Trial {
   explicit Trial(const SiteConfig& c) : config(c) {}
 
@@ -160,7 +166,7 @@ TEST_CASE("a job whose GPUs cannot be slowed is stopped at once") {
 }
 
 TEST_CASE("another controller of a site carries on in the middle of an event") {
-  Trial trial{half_training()};
+  Trial trial{with_building()};
   const double usual = mean(trial.run(600), 300, 300);
   trial.controller.start_event(trial.site.now(), 0.6 * usual, 1200);
   trial.run(300);
@@ -175,11 +181,12 @@ TEST_CASE("another controller of a site carries on in the middle of an event") {
     trial.site.apply(orders);
     seen.serving.now += kShift;
     const ebb::SiteOrders others = second.step(seen);
-    same = same && others.serving == orders.serving && others.training == orders.training;
+    same = same && others.serving == orders.serving && others.training == orders.training &&
+           others.warmer_kelvin == orders.warmer_kelvin;
   }
   CHECK(same);
   std::vector<double> saved = second.save();
-  saved[saved.size() - 4] = 99;
+  saved[saved.size() - 8] = 99;
   CHECK_THROWS_AS(second.restore(saved, 0), std::invalid_argument);
   CHECK_THROWS_AS(second.restore({}, 0), std::invalid_argument);
 }
@@ -207,4 +214,52 @@ TEST_CASE("without training a site runs exactly like its fleet") {
 TEST_CASE("every job needs an order") {
   Trial trial{half_training()};
   CHECK_THROWS_AS(trial.site.apply({std::nullopt, {}}), std::invalid_argument);
+}
+
+TEST_CASE("the limit of the grid counts for cooling and losses too") {
+  for (const double hot_day : {1.0, 1.5}) {
+    CAPTURE(hot_day);
+    Trial trial{with_building()};
+    ebb::SiteConfig real = trial.config;
+    real.building->heat_per_watt /= hot_day;  // The controller does not know this.
+    trial.site = Site{real, steady_replay(120), kReplayStart};
+    const std::vector<double> before = trial.run(2400);
+    const double usual = mean(before, 2100, 300);
+    const double target = 0.75 * usual;
+    trial.controller.start_event(trial.site.now(), target, 3600);
+    const std::vector<double> during = trial.run(3590);
+    CHECK(trial.controller.phase() == Phase::kEvent);
+    CHECK(trial.controller.shortfall_watts() == 0);
+    CHECK(*std::min_element(during.begin(), during.begin() + 60) <= target);
+    for (std::size_t i = 60; i + 300 <= during.size(); i += 60) {
+      CAPTURE(i);
+      CHECK(mean(during, i, 300) <= target);
+    }
+    // It does not give up much more than it has to either.
+    CHECK(mean(during, 1800, 1700) >= 0.88 * target);
+    const std::vector<double> after = trial.run(5400);
+    CHECK(trial.controller.phase() == Phase::kNormal);
+    CHECK(highest_minute(after) <= 1.03 * highest_minute(before));
+    CHECK(trial.site.building()->allowed_warmer() == 0);
+  }
+}
+
+TEST_CASE("a controller that forgets the building breaks its promise") {
+  Trial trial{with_building()};
+  SiteConfig machines_only = trial.config;
+  machines_only.building.reset();
+  trial.controller = SiteController{{}, machines_only};
+  double usual = 0;
+  double machines = 0;
+  for (int i = 0; i < 2400; ++i) {
+    const SitePower power = trial.site.advance(1);
+    trial.controller.step(trial.site, power);
+    if (i >= 2100) usual += power.total() / 300;
+    if (i >= 2100) machines += power.machines() / 300;
+  }
+  // It assumes that the building always takes the same share.
+  const double target = 0.6 * usual;
+  trial.controller.start_event(trial.site.now(), 0.6 * machines, 3600);
+  const std::vector<double> during = trial.run(3590);
+  CHECK(mean(during, 60, 300) > target);
 }

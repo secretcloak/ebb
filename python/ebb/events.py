@@ -9,6 +9,7 @@ import numpy as np
 import numpy.typing as npt
 
 from ebb._engine import (
+    BuildingConfig,
     Controller,
     ControllerConfig,
     Fleet,
@@ -57,6 +58,7 @@ class EventResult:
     repeated_steps: list[int]
     power: npt.NDArray[np.float64]
     twin_power: npt.NDArray[np.float64]
+    machines: npt.NDArray[np.float64]  # Without losses and cooling.
 
     @property
     def kept(self) -> bool:
@@ -102,12 +104,18 @@ def run_event(
     controller_config: ControllerConfig | None = None,
     watts: float | None = None,
     training: Sequence[TrainingJobConfig] = (),
+    building: BuildingConfig | None = None,
+    believed: SiteConfig | None = None,
 ) -> EventResult:
     """Asks the simulated data center for a power cut and measures what happens.
 
     ``start`` is the Unix time at which the event begins. The target is either ``watts``,
     or a ``cut`` as a share of the average power of the five minutes before, and counts for requests
-    and ``training`` jobs together. The controller sees only what an operator could measure.
+    and ``training`` jobs together, and for the ``building`` around them if there is one.
+
+    The controller sees only what an operator could measure. It takes the site for what it is, or
+    for what is ``believed``. If it does not know about a building, it gets the target of the
+    machines, as if the building always took the same share.
     """
     if (cut is None) == (watts is None):
         raise ValueError("give either a cut or a level in watts")
@@ -115,20 +123,26 @@ def run_event(
         raise ValueError(f"cut must be between 0 and 1, not {cut}")
     if minutes * 60 < RESPONSE_SECONDS + METERING_SECONDS:
         raise ValueError("an event must last at least 6 minutes")
-    whole = SiteConfig(config or FleetConfig(), list(training))
+    whole = SiteConfig(config or FleetConfig(), training, building)
     settings = SiteControllerConfig()
     settings.serving = controller_config or ControllerConfig()
     site = Site(whole, replay, start - WARM_UP_SECONDS)
     fleet = site.fleet
-    controller = SiteController(settings, whole)
+    controller = SiteController(settings, believed or whole)
     power: list[float] = []
+    machines: list[float] = []
 
     def second() -> None:
         drawn = site.advance(1)
         power.append(drawn.total)
+        machines.append(drawn.machines)
         controller.step(site, drawn)
 
-    for _ in range(WARM_UP_SECONDS):
+    for _ in range(WARM_UP_SECONDS - BASELINE_SECONDS):
+        second()
+    if site.building is not None:  # Its water would need an hour to warm up.
+        site.building.settle(float(np.mean(machines[-60:])))
+    for _ in range(BASELINE_SECONDS):
         second()
     baseline = float(np.mean(power[-BASELINE_SECONDS:]))
     target = watts if watts is not None else baseline * (1 - (cut or 0.0))
@@ -136,7 +150,9 @@ def run_event(
     fleet.clear_quality()
     twin.fleet.clear_quality()
 
-    controller.start_event(site.now, target, minutes * 60)
+    forgotten = building is not None and believed is not None and believed.building is None
+    share = float(np.mean(machines[-BASELINE_SECONDS:])) / baseline if forgotten else 1.0
+    controller.start_event(site.now, share * target, minutes * 60)
     shortfalls = []
     held = 0
     longest_hold = 0.0
@@ -191,4 +207,5 @@ def run_event(
         repeated_steps=[job.repeated_steps for job in site.training],
         power=drawn,
         twin_power=np.array(twin_power),
+        machines=np.array(machines[WARM_UP_SECONDS:]),
     )
