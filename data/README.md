@@ -34,3 +34,9 @@ the traces.
 
 `twin/deepest-cut.csv` holds the lowest power that the simulated fleet could hold in every five minutes
 of the replay. [`experiments/deepest_cut.py`](../experiments/deepest_cut.py) makes it.
+
+`twin/usual-power.csv` holds its power without any event
+([`experiments/usual_power.py`](../experiments/usual_power.py)).
+
+`results/grid-events.csv` and `results/grid-events-power.csv` hold the outcome of 198 simulated grid
+events ([`experiments/grid_events.py`](../experiments/grid_events.py)).

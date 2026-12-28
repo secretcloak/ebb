@@ -16,7 +16,7 @@ and a sample of real request sizes for every hour. All numbers are little-endian
 from __future__ import annotations
 
 import struct
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
@@ -130,6 +130,11 @@ def _varints(values: IntArray) -> bytes:
     return bytes(out)
 
 
+def _shares(mix: PriorityMix) -> tuple[int, int, int]:
+    urgent, standard = round(mix.urgent * 10_000), round(mix.standard * 10_000)
+    return urgent, standard, 10_000 - urgent - standard
+
+
 def _encode_service(traffic: Traffic, rng: np.random.Generator) -> bytes:
     if len(traffic.arrival_us) == 0:
         raise ValueError(f"{traffic.name}: no requests")
@@ -147,12 +152,10 @@ def _encode_service(traffic: Traffic, rng: np.random.Generator) -> bytes:
     edges = np.searchsorted(seconds, start + _HOUR * np.arange(hours + 1))
 
     name = traffic.name.encode()
-    mix = traffic.mix
-    urgent, standard = round(mix.urgent * 10_000), round(mix.standard * 10_000)
     parts = [
         struct.pack("<B", len(name)),
         name,
-        struct.pack("<q3H", start, urgent, standard, 10_000 - urgent - standard),
+        struct.pack("<q3H", start, *_shares(traffic.mix)),
         struct.pack("<I", len(counts)),
         _varints(counts),
         struct.pack("<I", hours),
@@ -168,3 +171,30 @@ def encode(services: Sequence[Traffic], seed: int = 0) -> bytes:
     rng = np.random.default_rng(seed)
     header = struct.pack("<4sHHB", b"EBBR", 1, BIN_SECONDS, len(services))
     return header + b"".join(_encode_service(service, rng) for service in services)
+
+
+def with_mix(data: bytes, mixes: Mapping[str, PriorityMix]) -> bytes:
+    """Return a copy of a replay file in which the named services have other priorities."""
+    out = bytearray(data)
+    missing = set(mixes)
+    count = data[8]
+    at = 9
+    for _ in range(count):
+        name = data[at + 1 : at + 1 + data[at]].decode()
+        at += 1 + data[at] + 8
+        if name in mixes:
+            struct.pack_into("<3H", out, at, *_shares(mixes[name]))
+            missing.remove(name)
+        (bins,) = struct.unpack_from("<I", data, at + 6)
+        at += 10
+        for _ in range(bins):
+            while data[at] > 0x7F:
+                at += 1
+            at += 1
+        (hours,) = struct.unpack_from("<I", data, at)
+        at += 4
+        for _ in range(hours):
+            at += 2 + 4 * struct.unpack_from("<H", data, at)[0]
+    if missing:
+        raise ValueError(f"no service named {', '.join(sorted(missing))}")
+    return bytes(out)

@@ -36,3 +36,15 @@ def test_the_deepest_cut_is_as_deep_as_an_impossible_event() -> None:
     impossible = run_event(replay, start, 0.8, 25, 0)
     assert lowest.shape == (2,)
     assert lowest.mean() == pytest.approx(impossible.power[300:600].mean(), rel=0.02)
+
+
+def test_the_target_can_be_a_promised_level() -> None:
+    replay = Replay.parse(REPLAY.read_bytes())
+    start = replay.common_start + 14 * 3600
+    result = run_event(replay, start, None, 10, 0, watts=480_000)
+    assert result.target == 480_000
+    assert result.kept
+    with pytest.raises(ValueError, match="either a cut or a level"):
+        run_event(replay, start, 0.2, watts=480_000)
+    with pytest.raises(ValueError, match="either a cut or a level"):
+        run_event(replay, start)

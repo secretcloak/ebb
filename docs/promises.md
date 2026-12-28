@@ -46,8 +46,8 @@ The targets set before the start were 95% kept and 80% of perfect.
   95%.
 - **The method assumes that tomorrow's errors are like yesterday's.** A holiday or an outage can break
   that. A promise made on such a day may fail more often than 5% of the time.
-- **This checks the level, not the event.** Here the twin holds its deepest cut all the time. Step 9
-  runs the events themselves, with the controller aiming for the promised level.
+- **This checks the level, not the event.** Here the twin holds its deepest cut all the time.
+  [198 grid events](events.md) test the promises with the controller running each one.
 - **Cuts shorter than about 15 minutes are not covered.** Servers do not go to sleep for so short a
   time, so they cannot save as much.
 
