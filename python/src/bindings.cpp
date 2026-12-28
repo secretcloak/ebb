@@ -11,7 +11,9 @@
 #include <utility>
 #include <vector>
 
+#include "ebb/controller.hpp"
 #include "ebb/fleet.hpp"
+#include "ebb/planner.hpp"
 #include "ebb/random.hpp"
 #include "ebb/replay.hpp"
 #include "ebb/server.hpp"
@@ -206,5 +208,75 @@ NB_MODULE(_engine, m) {
       .def("quality", &ebb::Fleet::quality, "priority"_a, nb::rv_policy::reference_internal)
       .def("clear_quality", &ebb::Fleet::clear_quality)
       .def_prop_ro("now", &ebb::Fleet::now)
+      .def_prop_ro("held", &ebb::Fleet::held)
+      .def_prop_ro("longest_hold", &ebb::Fleet::longest_hold)
+      .def_prop_ro("asleep", &ebb::Fleet::asleep)
       .def_prop_ro("unfinished", &ebb::Fleet::unfinished);
+
+  nb::class_<ebb::Demand>(m, "Demand", "Work arriving per second.")
+      .def(nb::init<>())
+      .def(
+          "__init__",
+          [](ebb::Demand* self, double requests, double prompt_tokens, double answer_tokens) {
+            new (self) ebb::Demand{requests, prompt_tokens, answer_tokens};
+          },
+          "requests"_a, "prompt_tokens"_a, "answer_tokens"_a)
+      .def_rw("requests", &ebb::Demand::requests)
+      .def_rw("prompt_tokens", &ebb::Demand::prompt_tokens)
+      .def_rw("answer_tokens", &ebb::Demand::answer_tokens);
+
+  nb::class_<ebb::Plan>(m, "Plan", "How the fleet should run.")
+      .def_ro("pooled", &ebb::Plan::pooled)
+      .def_ro("urgent_servers", &ebb::Plan::urgent_servers)
+      .def_ro("standard_servers", &ebb::Plan::standard_servers)
+      .def_ro("standard_clock", &ebb::Plan::standard_clock)
+      .def_ro("flexible_servers", &ebb::Plan::flexible_servers)
+      .def_ro("flexible_clock", &ebb::Plan::flexible_clock)
+      .def_ro("flexible_per_second", &ebb::Plan::flexible_per_second)
+      .def_ro("effort", &ebb::Plan::effort)
+      .def_ro("watts", &ebb::Plan::watts)
+      .def_ro("urgent_slowdown", &ebb::Plan::urgent_slowdown)
+      .def_ro("standard_slowdown", &ebb::Plan::standard_slowdown);
+
+  nb::class_<ebb::PlanLimits>(m, "PlanLimits")
+      .def(nb::init<>())
+      .def_rw("urgent_slowdown", &ebb::PlanLimits::urgent_slowdown)
+      .def_rw("standard_slowdown", &ebb::PlanLimits::standard_slowdown)
+      .def_rw("flexible_slowdown", &ebb::PlanLimits::flexible_slowdown)
+      .def_rw("most_reading_share", &ebb::PlanLimits::most_reading_share)
+      .def_rw("most_running", &ebb::PlanLimits::most_running);
+
+  nb::class_<ebb::Planner>(m, "Planner", "Weighs ways to run a fleet within a power limit.")
+      .def(nb::init<const ebb::Hardware&, const ebb::PlanLimits&, int>(), "hardware"_a, "limits"_a,
+           "servers"_a)
+      .def("normal", &ebb::Planner::normal, "demand"_a)
+      .def("within", &ebb::Planner::within, "demand"_a, "watts"_a, "asleep"_a = 0)
+      .def("catch_up", &ebb::Planner::catch_up, "demand"_a, "watts"_a, "asleep"_a = 0)
+      .def("at_effort", &ebb::Planner::at_effort, "demand"_a, "effort"_a, "asleep"_a = 0);
+
+  nb::class_<ebb::ControllerConfig>(m, "ControllerConfig")
+      .def(nb::init<>())
+      .def_rw("limits", &ebb::ControllerConfig::limits)
+      .def_rw("period_seconds", &ebb::ControllerConfig::period_seconds)
+      .def_rw("demand_seconds", &ebb::ControllerConfig::demand_seconds)
+      .def_rw("safety_margin", &ebb::ControllerConfig::safety_margin)
+      .def_rw("shortest_sleep", &ebb::ControllerConfig::shortest_sleep)
+      .def_rw("spare_share", &ebb::ControllerConfig::spare_share);
+
+  nb::enum_<ebb::Phase>(m, "Phase")
+      .value("NORMAL", ebb::Phase::kNormal)
+      .value("EVENT", ebb::Phase::kEvent)
+      .value("RECOVERY", ebb::Phase::kRecovery);
+
+  nb::class_<ebb::Controller>(m, "Controller", "Runs a fleet through a grid event.")
+      .def(nb::init<const ebb::ControllerConfig&, const ebb::FleetConfig&>(), "config"_a, "fleet"_a)
+      .def("start_event", &ebb::Controller::start_event, "fleet"_a, "watts"_a, "seconds"_a)
+      .def("end_event", &ebb::Controller::end_event)
+      .def("step", &ebb::Controller::step, "fleet"_a, "watts"_a)
+      .def_prop_ro("phase", &ebb::Controller::phase)
+      .def_prop_ro("plan", &ebb::Controller::plan)
+      .def_prop_ro("target_watts", &ebb::Controller::target_watts)
+      .def_prop_ro("shortfall_watts", &ebb::Controller::shortfall_watts)
+      .def_prop_ro("ceiling_watts", &ebb::Controller::ceiling_watts)
+      .def_prop_ro("demand", &ebb::Controller::demand);
 }

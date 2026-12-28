@@ -1,0 +1,80 @@
+// Runs a fleet through a grid event: cut power to a target, hold it, and come back gently.
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+#include "ebb/fleet.hpp"
+#include "ebb/planner.hpp"
+
+namespace ebb {
+
+struct ControllerConfig {
+  PlanLimits limits;
+  double period_seconds = 1.0;    // Time between two decisions.
+  double demand_seconds = 30.0;   // Demand is averaged over about this long.
+  double safety_margin = 0.015;   // Aim this much below the target.
+  double shortest_sleep = 600.0;  // A server sleeps only if it can stay down this long.
+  double spare_share = 0.04;      // Unused servers kept awake for a sudden rise in demand.
+};
+
+enum class Phase : std::uint8_t {
+  kNormal,
+  kEvent,     // Power is being held at or below the target.
+  kRecovery,  // The held work is being caught up, without passing the earlier peak.
+};
+
+class Controller {
+ public:
+  Controller(const ControllerConfig& config, const FleetConfig& fleet);
+
+  // Asks for at most `watts` from now until `seconds` from now.
+  void start_event(const Fleet& fleet, double watts, double seconds);
+
+  // Ends the event early.
+  void end_event();
+
+  // Looks at the fleet, which used `watts` on average since the last call, and changes how it runs.
+  // Call it once every period.
+  void step(Fleet& fleet, double watts);
+
+  Phase phase() const { return phase_; }
+  const Plan& plan() const { return plan_; }
+  double target_watts() const { return target_; }
+
+  // How far the deepest allowed cut would still be above the target. Zero if the target can be met.
+  double shortfall_watts() const { return shortfall_; }
+
+  // The highest one-minute average before the event. Recovery stays below it.
+  double ceiling_watts() const { return ceiling_; }
+
+  // Requests and tokens per second, as the controller sees them.
+  const std::array<Demand, kPriorities>& demand() const { return demand_; }
+
+ private:
+  void measure(const Fleet& fleet, double watts);
+  void run_event(Fleet& fleet);
+  void run_recovery(Fleet& fleet);
+  void use(Fleet& fleet, const Plan& plan);
+
+  ControllerConfig config_;
+  Planner planner_;
+  int servers_;
+  Phase phase_ = Phase::kNormal;
+  Plan plan_;
+
+  std::array<Demand, kPriorities> demand_{};
+  std::array<Fleet::Totals, kPriorities> last_totals_{};
+  std::array<double, kPriorities> answer_length_{};
+  double seen_seconds_ = 0;
+  double minute_watts_ = 0;
+  double ceiling_ = 0;
+
+  double target_ = 0;
+  double event_end_ = 0;
+  double shortfall_ = 0;
+  double settled_at_ = 0;  // When the last big change will have taken effect.
+  double correction_ = 0;  // Measured power minus predicted power, slowly averaged.
+};
+
+}  // namespace ebb

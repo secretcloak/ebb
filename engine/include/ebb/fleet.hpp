@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <vector>
 
@@ -20,6 +21,25 @@ struct FleetConfig {
   ServingLimits limits;
   double traffic_scale = 10.0;
   std::uint64_t seed = 1;
+};
+
+// How the fleet is run. The default is a normal day.
+struct Settings {
+  // Without pools every server takes every request. With pools, the first `urgent_servers` take
+  // urgent requests and the last `standard_servers` take standard ones. Next to those come the
+  // `flexible_servers`; if there are none, standard servers take flexible work too. The servers
+  // left in between take nothing.
+  bool pooled = false;
+  int urgent_servers = 0;
+  int standard_servers = 0;
+  int flexible_servers = 0;
+  double standard_clock = 1.0;
+  double flexible_clock = 1.0;
+  double draining_clock = 1.0;  // For servers that only finish what they had started.
+  int sleeping_servers = 0;     // How many of the unused servers may sleep.
+
+  // Flexible requests to start per second. The others wait in a line. Negative means all of them.
+  double flexible_per_second = -1.0;
 };
 
 // What happened to the requests of one priority since the numbers were last cleared.
@@ -40,6 +60,9 @@ class Fleet {
   // Runs for `seconds`, a multiple of 0.1, and returns the average power in watts.
   double advance(double seconds);
 
+  void apply(const Settings& settings);
+  const Settings& settings() const { return settings_; }
+
   double now() const { return static_cast<double>(ticks_) * kTick; }
   const std::vector<Server>& servers() const { return servers_; }
   const ServiceQuality& quality(Priority priority) const {
@@ -50,11 +73,35 @@ class Fleet {
   // Requests that have arrived and are not finished.
   std::int64_t unfinished() const { return unfinished_; }
 
+  // Flexible requests waiting in line, and how long the first of them has waited, in seconds.
+  std::int64_t held() const { return static_cast<std::int64_t>(held_.size()); }
+  double longest_hold() const { return held_.empty() ? 0.0 : now() - held_.front().arrival; }
+
+  // Work that has arrived since the start, by priority. Prompt tokens are known on arrival, answer
+  // tokens only once a request is finished.
+  struct Totals {
+    std::uint64_t requests = 0;
+    std::uint64_t prompt_tokens = 0;
+    std::uint64_t finished = 0;
+    std::uint64_t finished_answer_tokens = 0;
+  };
+  const Totals& totals(Priority priority) const {
+    return totals_[static_cast<std::size_t>(priority)];
+  }
+
+  int asleep() const;
+
  private:
   // New requests are handed out every tenth of a second, on what the servers look like then.
   static constexpr double kTick = 0.1;
 
-  std::size_t choose_server();
+  struct Range {
+    std::size_t first = 0;
+    std::size_t count = 0;
+  };
+  Range pool(Priority priority) const;
+  std::vector<bool> choose_sleepers() const;
+  void place(const Request& request);
   void tick();
 
   std::vector<Server> servers_;
@@ -64,6 +111,10 @@ class Fleet {
   std::int64_t unfinished_ = 0;
   double joules_ = 0;
   std::array<ServiceQuality, kPriorities> quality_{};
+  std::array<Totals, kPriorities> totals_{};
+  Settings settings_;
+  std::deque<Request> held_;
+  double release_credit_ = 0;
   std::vector<Request> arrivals_;
   std::vector<Completion> done_;
 };

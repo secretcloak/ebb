@@ -34,6 +34,9 @@ class Server {
   // with the same priority.
   void submit(const Request& request);
 
+  // Takes back the requests that were not started yet, for the priorities whose bit is set.
+  void withdraw(unsigned priorities, std::vector<Request>& out);
+
   // Runs until `until`, adding finished requests to `done`. Returns the energy used, in joules.
   double advance(double until, std::vector<Completion>& done);
 
