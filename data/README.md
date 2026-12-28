@@ -21,6 +21,13 @@ None of them contain any text. They hold only the time of each request and its s
 [`docs/assumptions.md`](../docs/assumptions.md#traffic). It is shared under the same CC-BY 4.0 licence as
 the traces.
 
+## Power network
+
+[`networks/illinois-200.json`](networks/illinois-200.json) is ACTIVSg200, a synthetic network of central Illinois
+with the demand of a year. [`experiments/build_network.py`](../experiments/build_network.py) makes it from the copy
+in [MATPOWER](https://matpower.org), and [this page](../docs/network.md) describes it. It is shared under the same
+CC-BY 4.0 licence as the original.
+
 ## Credit
 
 - Azure traces: J. Stojkovic, C. Zhang, Í. Goiri, J. Torrellas and E. Choukse,
@@ -29,6 +36,10 @@ the traces.
 - BurstGPT: Y. Wang and others,
   [BurstGPT: A Real-world Workload Dataset to Optimize LLM Serving Systems](https://arxiv.org/abs/2401.17644).
   Published in [HPMLL/BurstGPT](https://github.com/HPMLL/BurstGPT).
+- ACTIVSg200: A. B. Birchfield, T. Xu, K. M. Gegner, K. S. Shetye and T. J. Overbye,
+  [Grid Structural Characteristics as Validation Criteria for Synthetic Networks](https://doi.org/10.1109/TPWRS.2016.2616385),
+  IEEE Transactions on Power Systems, 2017. Published by
+  [Texas A&M University](https://electricgrids.engr.tamu.edu/electric-grid-test-cases/activsg200/).
 
 ## Made by Ebb
 

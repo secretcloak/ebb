@@ -90,6 +90,9 @@ Ebb also [plans the whole event ahead](docs/planning.md), with a solver of its o
 when to use the battery and when to let the cooling water get warmer. In 50 pairs of simulated events it always kept
 the same limit and always lost less work than a simple controller: 65% less for a cut of 10%, 21% less for 30%.
 
+Next, Ebb looks at the power lines outside. Its own [solver for power networks](docs/network.md) agrees with the
+published solution of a 200-bus test network of Illinois within 0.02 MW on every line.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |
@@ -98,7 +101,7 @@ the same limit and always lost less work than a simple controller: 65% less for 
 | 2. Trust it | Forecasts, calibrated promises, signed evidence, a check against a real GPU | Done, except for the real GPU |
 | 3. Run it | A gateway for live AI requests, Kubernetes, failover | Done |
 | 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | In progress |
-| 5. Connect it | A power network, several sites, a market | Planned |
+| 5. Connect it | A power network, several sites, a market | In progress |
 | 6. Open it | Private proofs, a public benchmark, comparison with other systems | Planned |
 
 **How close is the simulation?** Its power model was fitted to one set of published measurements of a
