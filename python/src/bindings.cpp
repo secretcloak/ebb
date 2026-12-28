@@ -28,6 +28,8 @@
 namespace nb = nanobind;
 using namespace nb::literals;
 
+void bind_network(nb::module_& m);
+
 namespace {
 
 // Hands a vector to numpy without copying it.
@@ -700,4 +702,6 @@ NB_MODULE(_engine, m) {
       .def_prop_ro("training_level", &ebb::SiteController::training_level)
       .def_prop_ro("deepest_training_level", &ebb::SiteController::deepest_training_level)
       .def_prop_ro("serving", &ebb::SiteController::serving, nb::rv_policy::reference_internal);
+
+  bind_network(m);
 }
