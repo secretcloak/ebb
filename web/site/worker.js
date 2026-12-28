@@ -1,4 +1,5 @@
-// Runs both data centers, away from the page so that it stays smooth.
+// Runs both data centers and the power network, away from the page so that it stays smooth.
+import { Grid } from "./grid.js";
 
 const WARM_UP = 600; // Seconds simulated before the page shows anything.
 const EVENT = 1800;
@@ -9,6 +10,8 @@ const RACK = 25;
 const MOST_BROKEN = 5;
 const SLOW_START = 60; // The first minute of an event plays slowly, because that is when it happens.
 const SLOW_SPEED = 10;
+const CALL = 10; // Seconds from the failure of a line to the grid operator's call.
+const FLOW_EVERY = 100; // Milliseconds between two pictures of the network.
 const Phase = { normal: 0, event: 1, recovery: 2 };
 
 let engine;
@@ -24,6 +27,10 @@ let paused = false;
 let owed = 0; // Simulated seconds that should have passed by now.
 let last = 0;
 let lastQuality = 0;
+let grid;
+let outage = null; // A power line that has failed.
+let lastFlow = 0;
+let latest = { watts: 0, twin: 0 };
 
 const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
 const log = (text) => postMessage({ type: "log", generation, time, text });
@@ -38,6 +45,8 @@ function start(hours) {
   event = null;
   broken = new Set();
   owed = 0;
+  outage = null;
+  grid.repair();
   postMessage({ type: "start", generation });
   for (let i = 0; i < WARM_UP; i++) second();
   log("The data center is running normally.");
@@ -50,7 +59,29 @@ function second() {
   samples.push([time, watts, twin]);
   recent.push(watts);
   if (recent.length > METERING) recent.shift();
+  latest = { watts, twin: twin ?? watts };
   if (event) watch(watts);
+  if (outage) guard(watts);
+}
+
+const inEvent = () => event !== null && !event.over;
+
+// The data center on the map is made of many halls like the simulated one.
+function megawatts(watts) {
+  const usual = event && engine._ebb_phase() !== Phase.normal ? event.usual : mean(recent);
+  return (grid.table.center.megawatts * watts) / usual;
+}
+
+function guard(watts) {
+  const elapsed = time - outage.start;
+  if (megawatts(watts) > outage.room) {
+    outage.above += 1;
+    outage.lastAbove = elapsed;
+  }
+  if (outage.load > 1 && !outage.called && elapsed >= CALL) {
+    outage.called = true;
+    actions.event({ cut: grid.table.center.cut });
+  }
 }
 
 function watch(watts) {
@@ -84,6 +115,11 @@ function watch(watts) {
 
 function finish(elapsed) {
   event.over = true;
+  if (outage?.called) {
+    grid.repair();
+    outage = null;
+    log("The power line is repaired.");
+  }
   const minutes = Math.round(elapsed / 60);
   const judged = event.held.length >= METERING;
   const kept = judged && event.reached !== null && event.reached <= RESPONSE && event.highest <= event.target;
@@ -135,6 +171,21 @@ const actions = {
     engine._ebb_repair();
     log("The broken racks are repaired and starting up.");
   },
+  "break line": ({ line }) => {
+    if (inEvent()) return;
+    grid.break(line);
+    const now = megawatts(mean(recent));
+    const worst = grid.worst(now);
+    outage = { start: time, broken: line, ...worst, room: worst.load > 1 ? grid.room() : Infinity, above: 0, lastAbove: 0, called: false };
+    log("A power line outside has failed.");
+  },
+  "repair line": () => {
+    if (!outage) return;
+    if (inEvent()) return actions.end();
+    grid.repair();
+    outage = null;
+    log("The power line is repaired.");
+  },
   speed: ({ value }) => (speed = value),
   pause: ({ value }) => {
     paused = value;
@@ -174,7 +225,22 @@ function report(now) {
   postMessage(message);
 }
 
-const slowed = () => event !== null && !event.over && speed > SLOW_SPEED && time - event.start < SLOW_START;
+// What the lines carry, and what they would carry without Ebb.
+function reportFlow() {
+  const [ours, twins] = [megawatts(latest.watts), megawatts(latest.twin)];
+  const message = { type: "flow", generation, busy: inEvent(), megawatts: [ours, twins], flows: [grid.flow(ours), grid.flow(twins)] };
+  if (outage) {
+    const { broken: failed, line, load, above, lastAbove, called } = outage;
+    message.outage = { broken: failed, line, load, above, called, calm: time - outage.start - lastAbove };
+  }
+  postMessage(message);
+}
+
+function slowed() {
+  if (speed <= SLOW_SPEED) return false;
+  if (outage && outage.load > 1 && !outage.called) return true;
+  return inEvent() && time - event.start < SLOW_START;
+}
 
 function loop() {
   const now = performance.now();
@@ -188,6 +254,10 @@ function loop() {
   }
   owed = Math.min(owed, 10); // A slow device plays slower instead of falling behind.
   report(now);
+  if (now - lastFlow > FLOW_EVERY) {
+    reportFlow();
+    lastFlow = now;
+  }
   setTimeout(loop, Math.max(0, 33 - (performance.now() - now)));
 }
 
@@ -206,15 +276,22 @@ async function recording() {
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 
+async function network() {
+  const file = await fetch("grid.json");
+  if (!file.ok) throw new Error(`The power network did not load (${file.status}).`);
+  return file.json();
+}
+
 async function boot() {
   const program = import("./ebb.js").then((module) => module.default());
-  const [module, bytes] = await Promise.all([program, recording()]);
+  const [module, bytes, table] = await Promise.all([program, recording(), network()]);
   engine = module;
   const at = engine._malloc(bytes.length);
   engine.HEAPU8.set(bytes, at);
   engine._ebb_load(at, bytes.length);
   engine._free(at);
   lamps = engine._malloc(500);
+  grid = new Grid(engine, table);
 }
 
 const waiting = [];
@@ -224,6 +301,7 @@ boot().then(
     const act = (message) => actions[message.type](message);
     waiting.forEach(act);
     onmessage = ({ data }) => act(data);
+    postMessage({ type: "grid", table: grid.table, dangers: grid.tryAll() });
     last = performance.now();
     loop();
   },

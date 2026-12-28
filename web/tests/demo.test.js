@@ -136,6 +136,38 @@ describe("the demo", { concurrency: true }, () => {
     await done();
   });
 
+  for (const [name, options] of Object.entries({ laptop, phone })) {
+    test(`a visitor breaks a power line, and Ebb ends the overload, on a ${name}`, async () => {
+      const { page, log, verdict, done } = await open(options);
+      const state = (text) => page.waitForFunction((t) => document.getElementById("grid-state").textContent.includes(t), text, { timeout: 60_000 });
+      await state("Every line is within its limit");
+      await page.click("#break-line");
+      await state("Springfield 2 to Springfield 1 has failed. Springfield 1 to Springfield 5 carries 1");
+      await state("within its limit again");
+      assert.match(await page.locator("#grid-state").innerText(), /was overloaded for \d\d seconds/);
+      const megawatts = async () => Number(await page.locator("#grid-megawatts").innerText());
+      assert.ok((await megawatts()) < 265);
+      await page.click("text=Without Ebb");
+      await state("would still carry 1");
+      assert.ok((await megawatts()) > 300);
+      assert.match(await log(), /The grid asks for 20% less/);
+      assert.match(await verdict(), /^Promise kept/);
+      await state("Every line is within its limit"); // It is repaired by then.
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await done();
+    });
+  }
+
+  test("most lines can fail without anything else happening", async () => {
+    const { page, log, done } = await open(laptop);
+    await page.selectOption("#line", { label: "Peoria 3 to Peoria Heights" });
+    await page.waitForFunction(() => document.getElementById("grid-state").textContent === "Peoria 3 to Peoria Heights has failed. The other lines can carry its power, so nothing else has to happen.");
+    await page.click("#break-line"); // Repairs it.
+    await page.waitForFunction(() => document.getElementById("grid-state").textContent.startsWith("Every line is within its limit"));
+    assert.doesNotMatch(await log(), /The grid asks/);
+    await done();
+  });
+
   test("it survives losing half its racks, an early end and a second emergency", async () => {
     const { page, verdict, done } = await open(laptop);
     for (let i = 0; i < 5; i++) await page.click("#break");

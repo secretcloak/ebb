@@ -137,3 +137,22 @@ TEST_CASE("a generator without enough reactive power cannot keep its voltage") {
 TEST_CASE("a demand that no voltage can carry has no solution") {
   CHECK_FALSE(Network(triangle(3000, 1000)).flow({3000}).solved);
 }
+
+TEST_CASE("close to the most that a line can carry there is still an answer") {
+  // Without resistance or reactive demand, a line of 0.1 carries at most five per unit.
+  NetworkConfig config;
+  config.buses.resize(2);
+  config.branches = {{0, 1, 0, 0.1, 0, 1, 1000}};
+  config.generators = {{0, 1.0, 1e9, -1e9, 1000}};
+  for (const double megawatts : {450.0, 490.0, 499.0}) {
+    config.buses[1].megawatts = megawatts;
+    const PowerFlow flow = Network(config).flow({megawatts});
+    CAPTURE(megawatts);
+    REQUIRE(flow.solved);
+    const double angle = megawatts / 1000;
+    CHECK(flow.voltage[1] ==
+          doctest::Approx(std::sqrt(0.5 + std::sqrt(0.25 - angle * angle))).epsilon(1e-6));
+  }
+  config.buses[1].megawatts = 501;
+  CHECK_FALSE(Network(config).flow({501}).solved);
+}

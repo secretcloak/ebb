@@ -97,8 +97,15 @@ When several data centers work together, one of them can [answer requests for an
 use less power. In 100 simulated events with cuts of 10% to 50%, two sites kept every cut and lost 70% to 20% less
 work than without each other, while the slowest 1% of urgent requests took 10% longer at most.
 
-Next, Ebb looks at the power lines outside. Its own [solver for power networks](docs/network.md) agrees with the
-published solution of a 200-bus test network of Illinois within 0.02 MW on every line.
+**What is all this worth to the grid?** Power lines have to keep room for the moment when another one fails. In a
+[test network of Illinois](docs/hosting.md), a data center that can give up a fifth of its power needs less of that
+room. At 47 of 111 places it could be at least 10% larger, and 25% at the best. Then every line was made to fail
+once: 30,102 failures in simulation, of which 906 left another line overloaded without Ebb, and none with it. The
+longest overload lasted 15 seconds. You can [break the lines yourself](https://secretcloak.github.io/ebb/#outside).
+The [solver behind this](docs/network.md) agrees with the published solution of the network within 0.02 MW on every
+line.
+
+[![The live map: a failed line, an overloaded one next to it, and the data center](docs/grid-map.png)](https://secretcloak.github.io/ebb/#outside)
 
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
