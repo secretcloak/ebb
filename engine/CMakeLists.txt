@@ -1,7 +1,11 @@
 add_library(ebb_engine STATIC
+  src/fleet.cpp
+  src/hardware.cpp
+  src/histogram.cpp
   src/math.cpp
   src/random.cpp
   src/replay.cpp
+  src/server.cpp
 )
 target_include_directories(ebb_engine PUBLIC include)
 target_link_libraries(ebb_engine PRIVATE ebb_options)
@@ -10,10 +14,12 @@ target_compile_definitions(ebb_engine PUBLIC EBB_VERSION="${PROJECT_VERSION}")
 if(EBB_BUILD_TESTS)
   enable_testing()
   add_executable(ebb_tests
+    tests/fleet_test.cpp
     tests/main.cpp
   tests/math_test.cpp
     tests/random_test.cpp
     tests/replay_test.cpp
+    tests/server_test.cpp
   )
   target_include_directories(ebb_tests SYSTEM PRIVATE third_party)
   target_link_libraries(ebb_tests PRIVATE ebb_engine ebb_options)

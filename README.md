@@ -20,7 +20,8 @@ Ebb has three parts:
 ## Status
 
 Ebb is being built in the open, in six stages. Today the repository can
-replay 44 million real AI requests from a 0.9 MB file. The GPU fleet that will serve them comes next.
+replay 44 million real AI requests from a 0.9 MB file, and serve them with a simulated data center of
+1,000 GPUs, 800 times faster than real time.
 
 | Stage | What it adds | State |
 | --- | --- | --- |
@@ -30,6 +31,11 @@ replay 44 million real AI requests from a 0.9 MB file. The GPU fleet that will s
 | 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | Planned |
 | 5. Connect it | A power network, several sites, a market | Planned |
 | 6. Open it | Private proofs, a public benchmark, comparison with other systems | Planned |
+
+**How close is the simulation?** Its power model was fitted to one set of published measurements of a
+real server with four H100 GPUs, then tested on 57 runs that it had not seen. The average error was
+4.6% and the worst was 8.6%. [The details](docs/assumptions.md#speed-and-power-of-a-server) also list
+what is still assumed.
 
 Everything here is a simulation until stage 2 checks it against a rented GPU and stage 3 connects it
 to live ones. Results will say so wherever they appear.
@@ -49,6 +55,7 @@ Run the tests:
 ```sh
 cmake -S . -B build && cmake --build build && ctest --test-dir build
 pytest
+python experiments/calibrate.py   # compare the simulator with the measurements
 ```
 
 ## How it is built
