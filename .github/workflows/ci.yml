@@ -16,8 +16,8 @@ jobs:
   lint:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install ruff mypy numpy pytest
@@ -38,7 +38,7 @@ jobs:
     name: engine (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: cmake -S . -B build -DEBB_WERROR=ON -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.flags }}
       - run: cmake --build build --parallel
       - run: ctest --test-dir build --output-on-failure
@@ -47,7 +47,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: emscripten/emsdk:4.0.9
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: emcmake cmake -S . -B build -DEBB_WERROR=ON
       - run: cmake --build build --parallel
       - run: node build/engine/ebb_tests.js
@@ -59,8 +59,8 @@ jobs:
     name: python ${{ matrix.python }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - run: pip install '.[dev]'

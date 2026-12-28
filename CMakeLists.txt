@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.22)
 project(ebb VERSION 0.1.0 LANGUAGES CXX)
 
 option(EBB_BUILD_TESTS "Build the C++ unit tests" ON)
