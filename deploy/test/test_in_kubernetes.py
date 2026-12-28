@@ -202,7 +202,7 @@ def test_a_grid_event_during_which_a_server_dies(gateway: str) -> None:
                 sum(server["state"] == "asleep" for server in status["servers"])
                 for _, status in watcher.seen
             )
-            assert "GPU clocks" in agents or slept > 0
+            assert "GPU limits" in agents or slept > 0
 
             victim = pods("stand-in")[0]["metadata"]["name"]
             kubectl("delete", "pod", victim, "--grace-period=0", "--force")
