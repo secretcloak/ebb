@@ -1,5 +1,6 @@
 import { Chart } from "./chart.js";
 import { Floor, LAMPS } from "./floor.js";
+import { Receipt } from "./receipt.js";
 
 const $ = (id) => document.getElementById(id);
 const worker = new Worker("worker.js", { type: "module" });
@@ -7,6 +8,7 @@ const send = (type, more = {}) => worker.postMessage({ type, ...more });
 
 const chart = new Chart($("chart"));
 const floor = new Floor($("floor"), (rack) => running && send("break", { rack }));
+const receipt = new Receipt($("receipt"));
 const cells = [...$("people").querySelectorAll("tbody tr")].map((row) => row.querySelectorAll("td"));
 const legend = LAMPS.map(({ name, color }) => {
   const item = document.createElement("li");
@@ -47,6 +49,7 @@ const handlers = {
     shownWatts = null;
     $("log").replaceChildren();
     $("verdict").hidden = true;
+    receipt.clear();
     $("people-note").hidden = false;
     cells.forEach((row) => row.forEach((cell) => (cell.textContent = "–")));
   },
@@ -85,6 +88,7 @@ const handlers = {
   },
   event(m) {
     chart.events.push(m);
+    receipt.clear();
     $("verdict").hidden = true;
     $("people-note").hidden = true;
   },
@@ -95,6 +99,9 @@ const handlers = {
     $("verdict").textContent = m.text;
     $("verdict").dataset.kept = { true: "yes", false: "no" }[m.kept] ?? "";
     $("verdict").hidden = false;
+  },
+  evidence(m) {
+    receipt.show(m);
   },
   log(m) {
     const item = document.createElement("li");

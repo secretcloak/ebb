@@ -8,6 +8,7 @@ import { extname, join, normalize } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { check } from "../../checker/check.js";
 
 const site = process.env.EBB_SITE ?? fileURLToPath(new URL("../../build-wasm/web/site", import.meta.url));
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
@@ -76,6 +77,30 @@ describe("the demo", { concurrency: true }, () => {
       await done();
     });
   }
+
+  test("a visitor cannot forge the receipt, and can save the real one", async () => {
+    const { page, verdict, done } = await open({ ...laptop, acceptDownloads: true });
+    await page.click("#emergency");
+    assert.match(await verdict(), /^Promise kept/);
+    const answer = (text) => page.waitForSelector(`#receipt .answer:has-text("${text}")`);
+    await answer("Genuine. 182 signatures and the ledger add up, and the promise was kept.");
+    for (const [cheat, problem] of Object.entries({
+      lower: "Refused: reading number 90 does not match its signature.",
+      delete: "Refused: a reading is missing or out of order after number 89.",
+      promise: "Refused: the grid operator called on a different promise.",
+    })) {
+      await page.click(`[data-cheat=${cheat}]`);
+      await answer(problem);
+    }
+    await page.click("[data-cheat=none]");
+    await answer("Genuine.");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.click("[data-part=save]")]);
+    const command = await page.locator("[data-part=command]").innerText();
+    const receipt = JSON.parse(await readFile(await download.path(), "utf8"));
+    const result = await check(receipt, command.split(" ").at(-1));
+    assert.deepEqual([result.genuine, result.kept, result.readings], [true, true, 180]);
+    await done();
+  });
 
   test("a cut that is too deep is reported, not hidden", async () => {
     const { page, log, verdict, done } = await open(laptop);

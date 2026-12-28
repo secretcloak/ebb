@@ -153,7 +153,9 @@ async function openReceipt(receipt, gridKey) {
     demand(signer, `a ${statement.kind} does not belong at place ${place}`);
     demand(
       await signedBy(statement, signer),
-      `the ${statement.kind} at place ${place} does not match its signature`,
+      statement.kind === "reading"
+        ? `reading number ${statement.number} does not match its signature`
+        : `the ${statement.kind} at place ${place} does not match its signature`,
     );
     await tree.append(encode(`${statement.text}\n${statement.signed}`));
   }
