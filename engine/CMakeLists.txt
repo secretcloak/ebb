@@ -9,6 +9,9 @@ add_library(ebb_engine STATIC
   src/replay.cpp
   src/server.cpp
   src/settings.cpp
+  src/site.cpp
+  src/site_controller.cpp
+  src/training.cpp
 )
 target_include_directories(ebb_engine PUBLIC include)
 target_link_libraries(ebb_engine PRIVATE ebb_options)
@@ -26,6 +29,8 @@ if(EBB_BUILD_TESTS)
     tests/replay_test.cpp
     tests/server_test.cpp
     tests/settings_test.cpp
+    tests/site_test.cpp
+    tests/training_test.cpp
   )
   target_include_directories(ebb_tests SYSTEM PRIVATE third_party)
   target_link_libraries(ebb_tests PRIVATE ebb_engine ebb_options)
