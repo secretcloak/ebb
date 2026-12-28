@@ -8,7 +8,7 @@ namespace ebb::horizon {
 namespace {
 
 constexpr int kMostRounds = 60;
-constexpr double kSmallEnough = 1e-7;
+constexpr double kSmallEnough = 1e-6;
 
 using Matrix = std::array<Input, kInputs>;
 
@@ -24,8 +24,23 @@ double dot(const Input& a, const Input& b) {
   return sum;
 }
 
-double value(const Row& row, const State& x, const Input& u) {
-  return dot(row.state, x) + dot(row.input, u);
+// Most rows are about one or two inputs, so the others are left out.
+struct Terms {
+  std::array<int, kInputs> input{};
+  int count = 0;
+  bool state = false;
+
+  explicit Terms(const Row& row) : state(row.state != State{}) {
+    for (int i = 0; i < kInputs; ++i) {
+      if (row.input[i] != 0) input[count++] = i;
+    }
+  }
+};
+
+double value(const Row& row, const Terms& terms, const State& x, const Input& u) {
+  double sum = terms.state ? dot(row.state, x) : 0;
+  for (int t = 0; t < terms.count; ++t) sum += row.input[terms.input[t]] * u[terms.input[t]];
+  return sum;
 }
 
 // Replaces the lower half of a symmetric matrix, which must be positive definite, by its Cholesky
@@ -86,9 +101,11 @@ class Solver {
       dprice_.emplace_back(rows);
       target_.emplace_back(rows);
       count_ += rows;
+      terms_.emplace_back(steps[k].rows.begin(), steps[k].rows.end());
       for (std::size_t r = 0; r < rows; ++r) {
         const Row& row = steps[k].rows[r];
-        slack_[k][r] = std::max(0.1, row.limit - value(row, found_.states[k], found_.inputs[k]));
+        slack_[k][r] =
+            std::max(0.1, row.limit - value(row, terms_[k][r], found_.states[k], found_.inputs[k]));
       }
     }
   }
@@ -143,21 +160,25 @@ class Solver {
       for (std::size_t r = 0; r < step.rows.size(); ++r) {
         off = std::max(off, std::abs(miss(k, r)));
       }
+      Input slope;
       for (int i = 0; i < kInputs; ++i) {
-        double slope = step.price[i] + step.curvature[i] * found_.inputs[k][i];
-        for (int j = 0; j < kStates; ++j) slope += step.b[j][i] * found_.worth[k + 1][j];
-        for (std::size_t r = 0; r < step.rows.size(); ++r) {
-          slope += step.rows[r].input[i] * found_.prices[k][r];
-        }
-        off = std::max(off, std::abs(slope));
+        slope[i] = step.price[i] + step.curvature[i] * found_.inputs[k][i];
+        for (int j = 0; j < kStates; ++j) slope[i] += step.b[j][i] * found_.worth[k + 1][j];
       }
+      for (std::size_t r = 0; r < step.rows.size(); ++r) {
+        const Terms& terms = terms_[k][r];
+        for (int t = 0; t < terms.count; ++t) {
+          slope[terms.input[t]] += step.rows[r].input[terms.input[t]] * found_.prices[k][r];
+        }
+      }
+      for (const double number : slope) off = std::max(off, std::abs(number));
     }
     return off;
   }
 
   double miss(std::size_t k, std::size_t r) const {
     const Row& row = steps_[k].rows[r];
-    return value(row, found_.states[k], found_.inputs[k]) + slack_[k][r] - row.limit;
+    return value(row, terms_[k][r], found_.states[k], found_.inputs[k]) + slack_[k][r] - row.limit;
   }
 
   // The average product of a row's room and its price, after a share of the last step.
@@ -198,18 +219,24 @@ class Solver {
       const double price = found_.prices[k][r];
       const double stiff = price / slack_[k][r];
       const double pull = price + (price * miss(k, r) - target_[k][r]) / slack_[k][r];
-      for (int i = 0; i < kStates; ++i) {
-        here.slope[i] += row.state[i] * pull;
-        for (int j = 0; j < kStates; ++j) {
-          here.curve[i][j] += stiff * row.state[i] * row.state[j];
+      const Terms& terms = terms_[k][r];
+      if (terms.state) {
+        for (int i = 0; i < kStates; ++i) {
+          here.slope[i] += row.state[i] * pull;
+          for (int j = 0; j < kStates; ++j) {
+            here.curve[i][j] += stiff * row.state[i] * row.state[j];
+          }
+          for (int t = 0; t < terms.count; ++t) {
+            cross[i][terms.input[t]] += stiff * row.state[i] * row.input[terms.input[t]];
+          }
         }
-        for (int j = 0; j < kInputs; ++j) cross[i][j] += stiff * row.state[i] * row.input[j];
       }
-      for (int i = 0; i < kInputs; ++i) {
-        if (row.input[i] == 0) continue;
+      for (int t = 0; t < terms.count; ++t) {
+        const int i = terms.input[t];
         slope[i] += row.input[i] * pull;
         if (!first) continue;
-        for (int j = 0; j <= i; ++j) {
+        for (int s = 0; s <= t; ++s) {
+          const int j = terms.input[s];
           stage.factored[i][j] += stiff * row.input[i] * row.input[j];
         }
       }
@@ -264,7 +291,7 @@ class Solver {
       dx_[k + 1][i] = dot(step.a[i], dx_[k]) + dot(step.b[i], du_[k]) + gaps_[k][i];
     }
     for (std::size_t r = 0; r < step.rows.size(); ++r) {
-      dslack_[k][r] = -miss(k, r) - value(step.rows[r], dx_[k], du_[k]);
+      dslack_[k][r] = -miss(k, r) - value(step.rows[r], terms_[k][r], dx_[k], du_[k]);
       dprice_[k][r] = -(target_[k][r] + found_.prices[k][r] * dslack_[k][r]) / slack_[k][r];
     }
   }
@@ -304,6 +331,7 @@ class Solver {
   std::size_t n_;
   std::size_t count_ = 0;
   Solution found_;
+  std::vector<std::vector<Terms>> terms_;
   std::vector<std::vector<double>> slack_;  // The room that every row has left.
   std::vector<std::vector<double>> dslack_;
   std::vector<std::vector<double>> dprice_;
