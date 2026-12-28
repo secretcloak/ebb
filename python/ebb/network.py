@@ -41,6 +41,7 @@ class Region:
     config: NetworkConfig
     stations: tuple[Station, ...]
     station_of: tuple[int, ...]  # Of every bus.
+    kilovolts: tuple[float, ...]
     plants: tuple[Plant, ...]
     area_of: npt.NDArray[np.int64]  # Of every bus.
     area_load: npt.NDArray[np.float64]  # Megawatts for every hour of a year and every area.
@@ -50,8 +51,20 @@ class Region:
         names = [self.stations[self.station_of[bus]].name for bus in (ends.start, ends.end)]
         return " to ".join(dict.fromkeys(names))
 
+    def entrance(self, station: int) -> int:
+        """The bus of a substation at which a data center would be connected."""
+        ends = [bus for branch in self.config.branches for bus in (branch.start, branch.end)]
+        inside = [bus for bus, at in enumerate(self.station_of) if at == station]
+        return max(inside, key=lambda bus: (self.kilovolts[bus], ends.count(bus)))
+
+    def settings(self) -> NetworkConfig:
+        """A copy of the network that can be changed."""
+        copy = NetworkConfig()
+        for name in ("base_mva", "reference", "buses", "branches", "generators"):
+            setattr(copy, name, getattr(self.config, name))
+        return copy
+
     def network(self) -> Network:
-        """A copy that can be changed."""
         return Network(self.config)
 
     def load(self, hour: int) -> npt.NDArray[np.float64]:
@@ -85,6 +98,7 @@ def read(path: Path) -> Region:
         config=config,
         stations=tuple(Station(**station) for station in table["stations"]),
         station_of=tuple(bus["station"] for bus in table["buses"]),
+        kilovolts=tuple(bus["kilovolts"] for bus in table["buses"]),
         plants=tuple(
             Plant(g["fuel"], g["most"], g["least"], tuple(g["cost"]), g["megawatts"])
             for g in table["generators"]
