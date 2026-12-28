@@ -3,6 +3,11 @@
 Ebb lets an AI data center promise the power grid a cut, keep that promise without slowing urgent
 requests, and prove afterwards that it did.
 
+**[Try it in your browser](https://secretcloak.github.io/ebb/)**: 1,000 simulated GPUs answer real
+recorded traffic, and you declare the grid emergency.
+
+[![The demo during a grid emergency: about a quarter of the GPUs are asleep, and power sits just below the target](docs/demo.png)](https://secretcloak.github.io/ebb/)
+
 New data centers wait years for a grid connection, because the grid has to be ready for the few
 hours a year when everyone needs power at once. A data center that can reliably step back during
 those hours is far easier to connect. The hard part is the word *reliably*: AI traffic is bursty,
@@ -97,6 +102,14 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build
 pytest
 (cd checker && npm test)
 python experiments/calibrate.py   # compare the simulator with the measurements
+```
+
+Build the browser demo with [Emscripten](https://emscripten.org) 4.0.9, test it and open it:
+
+```sh
+emcmake cmake -S . -B build-wasm && cmake --build build-wasm
+(cd web && npm ci && npx playwright install chromium && npm test)
+python -m http.server -d build-wasm/web/site
 ```
 
 ## How it is built

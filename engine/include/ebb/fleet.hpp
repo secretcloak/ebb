@@ -25,10 +25,10 @@ struct FleetConfig {
 
 // How the fleet is run. The default is a normal day.
 struct Settings {
-  // Without pools every server takes every request. With pools, the first `urgent_servers` take
-  // urgent requests and the last `standard_servers` take standard ones. Next to those come the
-  // `flexible_servers`; if there are none, standard servers take flexible work too. The servers
-  // left in between take nothing.
+  // Without pools every server takes every request. With pools, of the servers that work the first
+  // `urgent_servers` take urgent requests and the last `standard_servers` take standard ones. Next
+  // to those come the `flexible_servers`; if there are none, standard servers take flexible work
+  // too. The servers left in between take nothing.
   bool pooled = false;
   int urgent_servers = 0;
   int standard_servers = 0;
@@ -63,6 +63,17 @@ class Fleet {
   void apply(const Settings& settings);
   const Settings& settings() const { return settings_; }
 
+  // Breaks `count` servers, starting at number `first`. Their requests start again elsewhere. At
+  // least two servers must be left. The pools stay as they are if enough unused servers are left to
+  // fill them, and shrink otherwise.
+  void break_servers(int first, int count);
+
+  // Restarts every broken server.
+  void repair();
+
+  // Servers that are not broken.
+  int working() const { return static_cast<int>(working_.size()); }
+
   double now() const { return static_cast<double>(ticks_) * kTick; }
   const std::vector<Server>& servers() const { return servers_; }
   const ServiceQuality& quality(Priority priority) const {
@@ -95,6 +106,7 @@ class Fleet {
   // New requests are handed out every tenth of a second, on what the servers look like then.
   static constexpr double kTick = 0.1;
 
+  // Positions in `working_`.
   struct Range {
     std::size_t first = 0;
     std::size_t count = 0;
@@ -103,8 +115,10 @@ class Fleet {
   std::vector<bool> choose_sleepers() const;
   void place(const Request& request);
   void tick();
+  void list_working();
 
   std::vector<Server> servers_;
+  std::vector<std::size_t> working_;  // Numbers of the servers that are not broken.
   Playback playback_;
   Random random_;
   std::int64_t ticks_ = 0;

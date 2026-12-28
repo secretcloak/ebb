@@ -59,7 +59,7 @@ class Controller {
 
   ControllerConfig config_;
   Planner planner_;
-  int servers_;
+  int servers_;  // Those that work.
   Phase phase_ = Phase::kNormal;
   Plan plan_;
 

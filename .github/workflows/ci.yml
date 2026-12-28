@@ -25,7 +25,7 @@ jobs:
       - run: ruff check python tests experiments checker
       - run: mypy
       - name: Check C++ formatting
-        run: git ls-files 'engine/include/*.hpp' 'engine/src/*' 'engine/tests/*.cpp' 'python/src/*' | xargs clang-format-18 --dry-run -Werror
+        run: git ls-files 'engine/include/*.hpp' 'engine/src/*' 'engine/tests/*.cpp' 'python/src/*' 'web/src/*' | xargs clang-format-18 --dry-run -Werror
 
   engine:
     strategy:
@@ -51,6 +51,53 @@ jobs:
       - run: emcmake cmake -S . -B build -DEBB_WERROR=ON
       - run: cmake --build build --parallel
       - run: node build/engine/ebb_tests.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: build/web/site
+
+  demo:
+    needs: webassembly
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site-built
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+        env:
+          EBB_SITE: ${{ github.workspace }}/site-built
+
+  # Publishes the demo that was just tested.
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: demo
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
 
   python:
     strategy:

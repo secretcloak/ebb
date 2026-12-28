@@ -26,7 +26,7 @@ struct Completion {
 
 class Server {
  public:
-  enum class State : std::uint8_t { kAwake, kSleeping, kWaking };
+  enum class State : std::uint8_t { kAwake, kSleeping, kWaking, kBroken };
 
   Server(std::shared_ptr<const Hardware> hardware, const ServingLimits& limits);
 
@@ -46,6 +46,13 @@ class Server {
   // Sleeps once the current work is finished. No new requests may be submitted until wake().
   void sleep_when_empty();
   void wake();
+
+  // Stops at once and draws no power. All its requests, started or not, are added to `out`; what
+  // was done for them is lost.
+  void crash(std::vector<Request>& out);
+
+  // Restarts a broken server, which takes as long as waking up.
+  void repair();
 
   double now() const { return now_; }
   double clock() const { return clock_; }

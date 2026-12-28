@@ -1,0 +1,105 @@
+// Plays the demo in a real browser, on a laptop and on a phone.
+//
+// EBB_SITE is the built site. EBB_BROWSER can name an installed browser to use.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { extname, join, normalize } from "node:path";
+import { after, before, describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const site = process.env.EBB_SITE ?? fileURLToPath(new URL("../../build-wasm/web/site", import.meta.url));
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+const laptop = { viewport: { width: 1280, height: 860 } };
+const phone = { viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: "dark" };
+
+let server;
+let browser;
+let address;
+
+before(async () => {
+  server = createServer(async (request, response) => {
+    const path = normalize(new URL(request.url, "http://local").pathname);
+    try {
+      const body = await readFile(join(site, path === "/" ? "index.html" : path));
+      response.writeHead(200, { "content-type": types[extname(path)] ?? (path === "/" ? "text/html" : "application/octet-stream") });
+      response.end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+  address = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch({ executablePath: process.env.EBB_BROWSER });
+});
+
+after(async () => {
+  await browser?.close();
+  server?.close();
+});
+
+async function open(options) {
+  const context = await browser.newContext(options);
+  const page = await context.newPage();
+  const problems = [];
+  page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+  page.on("pageerror", (error) => problems.push(String(error)));
+  await page.goto(address);
+  await page.waitForSelector("#emergency:not(:disabled)", { timeout: 60_000 });
+  await page.selectOption("#speed", "300");
+  return {
+    page,
+    log: () => page.locator("#log").innerText(),
+    verdict: async () => {
+      await page.waitForSelector("#verdict:not([hidden])", { timeout: 120_000 });
+      return page.locator("#verdict").innerText();
+    },
+    done: async () => {
+      assert.deepEqual(problems, []);
+      await context.close();
+    },
+  };
+}
+
+describe("the demo", { concurrency: true }, () => {
+  for (const [name, options] of Object.entries({ laptop, phone })) {
+    test(`a quarter less power is kept, even when a rack fails: ${name}`, async () => {
+      const { page, log, verdict, done } = await open(options);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await page.click("#emergency");
+      await page.waitForFunction(() => document.querySelector("#log").innerText.includes("at the target"), null, { timeout: 60_000 });
+      await page.click("#break");
+      assert.match(await verdict(), /^Promise kept\. Power fell to \d+ kW in \d+ seconds/);
+      assert.match(await log(), /Rack 1 failed/);
+      await page.click("#repair");
+      await done();
+    });
+  }
+
+  test("a cut that is too deep is reported, not hidden", async () => {
+    const { page, log, verdict, done } = await open(laptop);
+    await page.selectOption("#hour", "62.5");
+    await page.waitForSelector("#emergency:not(:disabled)");
+    await page.selectOption("#cut", "0.4");
+    await page.click("#emergency");
+    assert.match(await verdict(), /^Promise not kept\..*Ebb said so during the event/);
+    assert.match(await log(), /out of reach by \d+ kW/);
+    await done();
+  });
+
+  test("it survives losing half its racks, an early end and a second emergency", async () => {
+    const { page, verdict, done } = await open(laptop);
+    for (let i = 0; i < 5; i++) await page.click("#break");
+    await page.waitForSelector("#break:disabled");
+    await page.click("#emergency");
+    await page.waitForFunction(() => document.querySelector("#emergency").textContent.startsWith("End"));
+    await page.click("#emergency");
+    assert.match(await verdict(), /ended too early/);
+    await page.click("#repair");
+    await page.click("#emergency");
+    await page.waitForSelector("#verdict", { state: "hidden" });
+    assert.match(await verdict(), /^Promise (not )?kept\./);
+    await done();
+  });
+});

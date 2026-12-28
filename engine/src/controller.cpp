@@ -129,6 +129,11 @@ void Controller::run_recovery(Fleet& fleet) {
 
 void Controller::step(Fleet& fleet, double watts) {
   measure(fleet, watts);
+  if (fleet.working() != servers_) {
+    servers_ = fleet.working();
+    planner_.set_servers(servers_);
+    settled_at_ = fleet.now() + kSettleSeconds;
+  }
   if (phase_ != Phase::kNormal && fleet.now() > settled_at_) {
     const double error = watts - plan_.watts;
     correction_ += weight(config_.period_seconds, 20.0) * (error - correction_);
