@@ -38,6 +38,11 @@ Then came the [test that matters](docs/events.md): 198 simulated grid events, ea
 ahead and carried out by the controller. Ebb kept 191 of them, or 96.5%. The slowest 1% of urgent
 requests never took more than 1.2 times as long as usual.
 
+Every event can end in a [receipt](docs/evidence.md) that anyone can check with a separate, 250-line
+program. It has to trust one thing: the grid operator's public key. In a test, a
+dishonest site tried 7,200 times to change, drop or swap readings and rebuild its records. The program
+noticed every time.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |
@@ -73,11 +78,20 @@ Simulate a grid emergency:
 ebb event --cut 25%
 ```
 
+Make receipts for simulated events, and check one:
+
+```sh
+python experiments/receipts.py data/replays/azure-2024.ebbr data/results/grid-events.csv build/receipts
+node checker/cli.js build/receipts/1715713200.json \
+  --grid-key ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1
+```
+
 Run the tests:
 
 ```sh
 cmake -S . -B build && cmake --build build && ctest --test-dir build
 pytest
+(cd checker && npm test)
 python experiments/calibrate.py   # compare the simulator with the measurements
 ```
 
