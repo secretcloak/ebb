@@ -112,7 +112,23 @@ NB_MODULE(_engine, m) {
       .def_ro("mix", &ebb::ServiceRecording::mix)
       .def_prop_ro(
           "counts", [](const ebb::ServiceRecording& s) { return to_numpy(std::vector(s.counts)); },
-          nb::rv_policy::move);
+          nb::rv_policy::move)
+      .def_prop_ro(
+          "mean_sizes",
+          [](const ebb::ServiceRecording& s) {
+            std::vector<std::array<double, 2>> means;
+            for (std::size_t hour = 0; hour + 1 < s.hour_offsets.size(); ++hour) {
+              std::array<double, 2> mean{};
+              const double count = s.hour_offsets[hour + 1] - s.hour_offsets[hour];
+              for (std::uint32_t i = s.hour_offsets[hour]; i < s.hour_offsets[hour + 1]; ++i) {
+                mean[0] += s.sizes[i].context_tokens / count;
+                mean[1] += s.sizes[i].generated_tokens / count;
+              }
+              means.push_back(mean);
+            }
+            return means;
+          },
+          "Mean prompt and answer tokens of a request, for every hour.");
 
   nb::class_<ebb::Replay>(m, "Replay", "A recording of real AI traffic.")
       .def_static(

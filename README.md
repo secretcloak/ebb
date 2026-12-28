@@ -27,10 +27,13 @@ In simulation, the [first controller](docs/first-controller.md) kept all 20 cuts
 within a minute, and slowed the slowest 1% of urgent requests by 10% at most. At 25% it kept 7 of 10.
 In the other three it reported during the event how far it fell short.
 
+The [forecaster](docs/forecasting.md) predicts the next five hours of traffic with an average error of
+10% for chat and 14% for coding. It beat gradient-boosted trees, which had only a week to learn from.
+
 | Stage | What it adds | State |
 | --- | --- | --- |
 | 1. Show it | Traffic replay, GPU fleet simulator, first controller, browser demo | In progress |
-| 2. Trust it | Forecasts, calibrated promises, signed evidence, a check against a real GPU | Planned |
+| 2. Trust it | Forecasts, calibrated promises, signed evidence, a check against a real GPU | In progress |
 | 3. Run it | A gateway for live AI requests, Kubernetes, failover | Planned |
 | 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | Planned |
 | 5. Connect it | A power network, several sites, a market | Planned |
