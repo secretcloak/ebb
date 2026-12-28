@@ -79,6 +79,10 @@ also trains models kept all 40 cuts of 10% to 40%, and the slowest 1% of urgent 
 most. Without touching training, it would have kept 16. A real PyTorch job that was paused and then killed
 during a live grid event finished with the same weights as an undisturbed one, bit for bit.
 
+The grid also sees [cooling and power losses](docs/cooling.md), and cooling follows the machines minutes later. A
+controller that ignores this broke all 40 promises in simulation, by up to 9%. Ebb reckons with the delay and kept
+all 40.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |
