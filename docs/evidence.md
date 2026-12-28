@@ -107,9 +107,9 @@ KEPT, and proved without showing a reading
    negative. A [Bulletproof](https://eprint.iacr.org/2017/1066) shows this for all of them at once, together
    with one reading of the first minute. If the site used 1 joule too much, there is no proof.
 
-For a cut of 30 minutes the proof has 1,184 bytes. For an hour it has 1,248. A browser took 12 seconds to
-make one, on a busy laptop-sized machine. The [demo](https://secretcloak.github.io/ebb/) lets you try it: end an emergency, then tick "Keep the
-readings secret".
+For a cut of 30 minutes the proof has 1,184 bytes, and for an hour 1,248. A browser took 12 seconds to make one, on
+a busy computer with four cores. The [demo](https://secretcloak.github.io/ebb/) lets you try it: end an emergency,
+then tick "Keep the readings secret".
 
 **What the receipt still shows:** the promise, when the site first reached it, and the times of the readings.
 The site can also show the energy of the whole event, which the grid operator may need to pay for it. Without
