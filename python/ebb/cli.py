@@ -99,11 +99,19 @@ def _event(args: argparse.Namespace) -> int:
     return 0 if result.kept else 3
 
 
-def _serve(app: Any, host: str, port: int) -> int:
+def _serve(app: Any, host: str, port: int, patience: int = 5) -> int:
+    """Answer HTTP requests. Idle connections are closed after ``patience`` seconds."""
     import uvicorn
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-    uvicorn.run(app, host=host, port=port, access_log=False, log_level="warning")
+    uvicorn.run(
+        app,
+        host=host,
+        port=port,
+        access_log=False,
+        log_level="warning",
+        timeout_keep_alive=patience,
+    )
     return 0
 
 
@@ -120,7 +128,9 @@ def _gateway(args: argparse.Namespace) -> int:
             operator_key=os.environ.get("EBB_OPERATOR_KEY"),
         )
     print(f"gateway: http://{args.host}:{args.port}/v1", file=sys.stderr)
-    return _serve(create_app(config), args.host, args.port)
+    # A client loses the request that it sends just when an idle connection is closed. Clients and
+    # load balancers usually close theirs after a minute, so the gateway waits longer than that.
+    return _serve(create_app(config), args.host, args.port, patience=75)
 
 
 def _stand_ins(args: argparse.Namespace) -> int:

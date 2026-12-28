@@ -464,7 +464,9 @@ def _problem(message: str, kind: str) -> dict[str, Any]:
 def create_app(config: Config) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        connector = aiohttp.TCPConnector(limit=0)
+        # vLLM closes a connection that has been idle for 5 seconds. A request that is sent just
+        # then gets lost, so the gateway closes it first.
+        connector = aiohttp.TCPConnector(limit=0, keepalive_timeout=4)
         async with aiohttp.ClientSession(connector=connector) as session:
             gateway = Gateway(config, session)
             app.state.gateway = gateway

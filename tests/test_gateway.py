@@ -1,4 +1,9 @@
 import asyncio
+import contextlib
+import http.client
+import subprocess
+import sys
+import time
 from typing import Any
 
 import openai
@@ -7,7 +12,7 @@ from ebb._engine import Priority, Settings
 from ebb.gateway import app, servers
 from ebb.gateway.config import Client, parse
 from ebb.gateway.servers import State
-from gateway_rig import OPERATOR, Rig, rig, until
+from gateway_rig import OPERATOR, Rig, free_port, rig, until
 
 HELLO: Any = [{"role": "user", "content": "How do tides work? " * 20}]
 
@@ -315,3 +320,24 @@ def test_the_configuration_names_variables_and_never_holds_keys() -> None:
         parse('colour = "blue"\n' + text, {})
     with pytest.raises(ValueError, match="at least two servers"):
         parse('[[servers]]\nurl = "http://a"', {})
+
+
+def test_an_idle_connection_stays_open() -> None:
+    port = free_port()
+    options = ("--stand-ins", "http://127.0.0.1:1", "--port", str(port))
+    process = subprocess.Popen([sys.executable, "-m", "ebb.cli", "gateway", *options])
+    try:
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        for _ in range(100):
+            with contextlib.suppress(ConnectionRefusedError):
+                connection.connect()
+                break
+            time.sleep(0.1)
+        for pause in (6, 0):
+            connection.request("GET", "/metrics")
+            assert connection.getresponse().read()
+            assert connection.sock is not None
+            time.sleep(pause)
+    finally:
+        process.terminate()
+        process.wait()

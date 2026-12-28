@@ -20,6 +20,13 @@ from openai import AsyncOpenAI
 OPERATOR = "operator-key-for-tests"
 
 
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port: int = probe.getsockname()[1]
+        return port
+
+
 @contextlib.asynccontextmanager
 async def serving(app: Any) -> AsyncIterator[str]:
     with socket.socket() as listener:
