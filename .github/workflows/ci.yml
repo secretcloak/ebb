@@ -21,8 +21,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install ruff mypy numpy pytest cryptography aiohttp fastapi prometheus-client uvicorn
-      - run: ruff format --check python tests experiments examples checker deploy models
-      - run: ruff check python tests experiments examples checker deploy models
+      - run: ruff format --check python tests experiments examples benchmark checker deploy models
+      - run: ruff check python tests experiments examples benchmark checker deploy models
       - run: mypy
       - name: Check C++ formatting
         run: git ls-files 'engine/include/*.hpp' 'engine/src/*' 'engine/tests/*.cpp' 'python/src/*' 'web/src/*' | xargs clang-format-18 --dry-run -Werror
