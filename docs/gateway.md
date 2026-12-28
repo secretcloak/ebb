@@ -1,0 +1,90 @@
+# The gateway
+
+The gateway stands between AI apps and the servers that run the model. Apps talk to it as they would to
+OpenAI or vLLM: they change one address and nothing else. On a normal day it spreads requests over all
+servers. During a grid event it holds the requests that can wait, moves the others onto fewer servers,
+slows some GPUs and puts the empty ones to sleep.
+
+The decisions come from the [same C++ controller](first-controller.md) that ran the simulated events.
+Once a second it gets what can be measured in a live data center, such as power, requests and finished
+answers. It returns how the servers should run.
+
+## Try it without a GPU
+
+```sh
+pip install -e '.[gateway]'
+export EBB_OPERATOR_KEY=change-me
+ebb stand-ins                                   # 8 simulated servers on port 9000
+ebb gateway --stand-ins http://127.0.0.1:9000   # in a second terminal, on port 8080
+ebb traffic http://127.0.0.1:8080               # in a third: ten minutes of recorded traffic
+```
+
+After a minute, ask for a cut of 15% for five minutes and watch it happen:
+
+```sh
+curl -H "Authorization: Bearer $EBB_OPERATOR_KEY" -H "Content-Type: application/json" \
+  -d '{"cut": 0.15, "minutes": 5}' http://127.0.0.1:8080/ebb/event
+curl -H "Authorization: Bearer $EBB_OPERATOR_KEY" http://127.0.0.1:8080/ebb/status
+```
+
+A stand-in answers the same HTTP requests as vLLM. Its speed and power come from Ebb's simulator, and
+its text is always the same. Everything in front of it is real: the connections, the queues, the
+control loop and the failures.
+
+## With real servers
+
+[`examples/gateway.toml`](../examples/gateway.toml) shows a configuration. Each server is a vLLM with
+[sleep mode](https://docs.vllm.ai/en/latest/features/sleep_mode/) switched on. Next to it runs an agent
+that reads the power and sets the clocks of the GPUs, which is the next step but one in the plan. Without
+an agent the gateway estimates power with the simulator's formulas, and leaves the clocks alone.
+
+vLLM's sleep and wake-up addresses have no password of their own. Only the gateway should be able to
+reach the servers.
+
+## How soon is an answer needed?
+
+| Priority | During a grid event | Label in OpenAI's own field, `service_tier` |
+| --- | --- | --- |
+| Urgent | Slowed by 20% at most, on average | `priority` or `fast` |
+| Standard | May take twice as long | `default` |
+| Flexible | May wait until the event is over | `flex` |
+
+The header `X-Ebb-Priority: urgent`, `standard` or `flexible` works too, and wins if both are there. A
+request without a label gets the priority of its API key, or `default_priority` if there are no keys. A
+key's priority is also a limit: a client may say that it can wait longer, but not that it is more urgent
+than agreed.
+
+**A held request keeps its connection.** Most clients give up after some minutes of silence. So the
+gateway sends a comment every ten seconds to clients that stream, and an empty line to the others.
+Clients skip both. The price is that the status code, 200, is sent before the answer exists. If a request
+fails after its wait, the error is in the body.
+
+## What it does when things go wrong
+
+- **A server dies.** Requests that have not sent their first word to the client start again on another
+  server, up to three times. The client only notices the delay. A stream that has already begun ends
+  with an error, because its text cannot be continued elsewhere.
+- **A client hangs up.** Its request leaves the queue, or stops on the server.
+- **The whole pool for urgent or standard requests is still waking up.** They go to any server that is
+  awake.
+- **The target is out of reach.** The gateway cuts as deep as it may and reports the shortfall in
+  `/ebb/status` and `/metrics`.
+- **The gateway itself dies.** Everything behind it is out of reach until it is back. Running several
+  copies is a later step in the plan.
+
+## What it offers
+
+| Address | For |
+| --- | --- |
+| `POST /v1/chat/completions`, `POST /v1/completions`, `GET /v1/models` | AI apps |
+| `POST /ebb/event` with `minutes` and either `watts` or `cut` | Starting an event, or replacing one |
+| `DELETE /ebb/event` | Ending it early |
+| `GET /ebb/status` | Power, target, shortfall, held requests, and the state of every server |
+| `GET /metrics` | Prometheus |
+| `GET /healthz` | Load balancers: 200 if at least one server is awake |
+
+The `/ebb` addresses need the operator key, and are closed if none is configured.
+
+## A test in real time
+
+The run is in progress. Its numbers will be added here.

@@ -1,0 +1,78 @@
+"""Starts stand-in servers and a gateway on free local ports."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import socket
+import time
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
+from typing import Any
+
+import aiohttp
+import uvicorn
+from ebb.gateway import stand_in
+from ebb.gateway.app import Gateway, create_app
+from ebb.gateway.config import Config, ServerConfig
+from openai import AsyncOpenAI
+
+OPERATOR = "operator-key-for-tests"
+
+
+@contextlib.asynccontextmanager
+async def serving(app: Any) -> AsyncIterator[str]:
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        config = uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=1)
+        server = uvicorn.Server(config)
+        task = asyncio.create_task(server.serve(sockets=[listener]))
+        while not server.started:
+            await asyncio.sleep(0.01)
+        try:
+            yield f"http://127.0.0.1:{listener.getsockname()[1]}"
+        finally:
+            server.should_exit = True
+            await task
+
+
+@dataclass
+class Rig:
+    gateway: Gateway
+    url: str
+    servers: str
+    http: aiohttp.ClientSession
+
+    def client(self, key: str = "none") -> AsyncOpenAI:
+        return AsyncOpenAI(base_url=f"{self.url}/v1", api_key=key, max_retries=0)
+
+    async def operate(self, method: str, path: str, **options: Any) -> tuple[int, Any]:
+        headers = {"Authorization": f"Bearer {OPERATOR}"}
+        async with self.http.request(method, self.url + path, headers=headers, **options) as reply:
+            return reply.status, await reply.json()
+
+
+@contextlib.asynccontextmanager
+async def rig(servers: int = 4, speed: float = 1.0, **options: Any) -> AsyncIterator[Rig]:
+    async with serving(stand_in.create_app(servers, speed)) as backend:
+        config = Config(
+            servers=tuple(
+                ServerConfig(f"{backend}/{i}", f"{backend}/{i}/agent") for i in range(servers)
+            ),
+            operator_key=OPERATOR,
+            speed=speed,
+            **options,
+        )
+        app = create_app(config)
+        async with serving(app) as url, aiohttp.ClientSession() as http:
+            found = Rig(app.state.gateway, url, backend, http)
+            await until(lambda: len(found.gateway.fleet.working) == servers)
+            yield found
+
+
+async def until(ready: Callable[[], bool], seconds: float = 10) -> None:
+    end = time.monotonic() + seconds
+    while not ready():
+        if time.monotonic() > end:
+            raise TimeoutError("it never happened")
+        await asyncio.sleep(0.01)

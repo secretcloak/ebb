@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install ruff mypy numpy pytest cryptography
+      - run: pip install ruff mypy numpy pytest cryptography aiohttp fastapi prometheus-client uvicorn
       - run: ruff format --check python tests experiments checker
       - run: ruff check python tests experiments checker
       - run: mypy

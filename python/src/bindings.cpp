@@ -1,6 +1,8 @@
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
 #include <nanobind/stl/array.h>
+#include <nanobind/stl/optional.h>
+#include <nanobind/stl/pair.h>
 #include <nanobind/stl/shared_ptr.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
@@ -17,6 +19,7 @@
 #include "ebb/random.hpp"
 #include "ebb/replay.hpp"
 #include "ebb/server.hpp"
+#include "ebb/settings.hpp"
 
 namespace nb = nanobind;
 using namespace nb::literals;
@@ -191,6 +194,101 @@ NB_MODULE(_engine, m) {
       .value("STANDARD", ebb::Priority::kStandard)
       .value("FLEXIBLE", ebb::Priority::kFlexible);
 
+  nb::enum_<ebb::Server::State>(m, "ServerState")
+      .value("AWAKE", ebb::Server::State::kAwake)
+      .value("SLEEPING", ebb::Server::State::kSleeping)
+      .value("WAKING", ebb::Server::State::kWaking)
+      .value("BROKEN", ebb::Server::State::kBroken);
+
+  nb::class_<ebb::Server>(m, "Server", "One simulated AI server.")
+      .def(
+          "__init__",
+          [](ebb::Server* self, const ebb::Hardware& hardware, const ebb::ServingLimits& limits) {
+            new (self) ebb::Server(std::make_shared<const ebb::Hardware>(hardware), limits);
+          },
+          "hardware"_a, "limits"_a)
+      .def(
+          "submit",
+          [](ebb::Server& server, double arrival, std::uint16_t prompt, std::uint16_t answer,
+             ebb::Priority priority) { server.submit({arrival, prompt, answer, priority, 0}); },
+          "arrival"_a, "prompt_tokens"_a, "answer_tokens"_a, "priority"_a)
+      .def(
+          "advance",
+          [](ebb::Server& server, double until) {
+            std::vector<ebb::Completion> done;
+            const double joules = server.advance(until, done);
+            std::vector<double> arrivals;
+            for (const auto& c : done) arrivals.push_back(c.request.arrival);
+            return std::pair(joules, arrivals);
+          },
+          "until"_a, "Run until `until`. Returns the joules used and the arrivals now answered.")
+      .def(
+          "progress",
+          [](const ebb::Server& server) {
+            std::vector<ebb::Progress> progress;
+            server.progress(progress);
+            std::vector<std::pair<double, int>> out;
+            for (const auto& p : progress) out.emplace_back(p.request.arrival, p.tokens);
+            return out;
+          },
+          "The arrival of every request being answered, and how many tokens it has so far.")
+      .def("set_clock", &ebb::Server::set_clock, "share"_a)
+      .def("sleep_when_empty", &ebb::Server::sleep_when_empty)
+      .def("wake", &ebb::Server::wake)
+      .def_prop_ro("now", &ebb::Server::now)
+      .def_prop_ro("clock", &ebb::Server::clock)
+      .def_prop_ro("state", &ebb::Server::state)
+      .def_prop_ro("empty", &ebb::Server::empty)
+      .def_prop_ro("running", &ebb::Server::running)
+      .def_prop_ro("waiting", &ebb::Server::waiting);
+
+  nb::class_<ebb::Settings>(m, "Settings", "How a fleet is run. The default is a normal day.")
+      .def(nb::init<>())
+      .def_rw("pooled", &ebb::Settings::pooled)
+      .def_rw("urgent_servers", &ebb::Settings::urgent_servers)
+      .def_rw("standard_servers", &ebb::Settings::standard_servers)
+      .def_rw("flexible_servers", &ebb::Settings::flexible_servers)
+      .def_rw("standard_clock", &ebb::Settings::standard_clock)
+      .def_rw("flexible_clock", &ebb::Settings::flexible_clock)
+      .def_rw("draining_clock", &ebb::Settings::draining_clock)
+      .def_rw("sleeping_servers", &ebb::Settings::sleeping_servers)
+      .def_rw("flexible_per_second", &ebb::Settings::flexible_per_second);
+
+  m.def("fit", &ebb::fit, "settings"_a, "servers"_a,
+        "The same settings for a fleet that now has this many working servers.");
+
+  nb::class_<ebb::Duty>(m, "Duty", "What the settings mean for one server.")
+      .def_ro("takes", &ebb::Duty::takes)
+      .def_ro("clock", &ebb::Duty::clock)
+      .def_ro("sleeps", &ebb::Duty::sleeps);
+  m.def("duties", &ebb::duties, "settings"_a, "resting"_a,
+        "The duty of every working server. `resting` says which sleep or are about to.");
+
+  nb::class_<ebb::Totals>(m, "Totals", "Work that has arrived since the start.")
+      .def(
+          "__init__",
+          [](ebb::Totals* self, std::uint64_t requests, std::uint64_t prompt_tokens,
+             std::uint64_t finished, std::uint64_t finished_answer_tokens) {
+            new (self) ebb::Totals{requests, prompt_tokens, finished, finished_answer_tokens};
+          },
+          "requests"_a = 0, "prompt_tokens"_a = 0, "finished"_a = 0, "finished_answer_tokens"_a = 0)
+      .def_rw("requests", &ebb::Totals::requests)
+      .def_rw("prompt_tokens", &ebb::Totals::prompt_tokens)
+      .def_rw("finished", &ebb::Totals::finished)
+      .def_rw("finished_answer_tokens", &ebb::Totals::finished_answer_tokens);
+
+  nb::class_<ebb::Observation>(m, "Observation", "Everything the controller gets to see.")
+      .def(
+          "__init__",
+          [](ebb::Observation* self, double now, double seconds, double watts, int working,
+             int asleep, std::int64_t held, const ebb::Settings& settings,
+             const std::array<ebb::Totals, ebb::kPriorities>& totals) {
+            new (self)
+                ebb::Observation{now, seconds, watts, working, asleep, held, settings, totals};
+          },
+          "now"_a, "seconds"_a, "watts"_a, "working"_a, "asleep"_a, "held"_a, "settings"_a,
+          "totals"_a);
+
   nb::class_<ebb::Histogram>(m, "Histogram", "Percentiles of a stream of durations.")
       .def_prop_ro("count", &ebb::Histogram::count)
       .def("mean", &ebb::Histogram::mean)
@@ -289,9 +387,16 @@ NB_MODULE(_engine, m) {
 
   nb::class_<ebb::Controller>(m, "Controller", "Runs a fleet through a grid event.")
       .def(nb::init<const ebb::ControllerConfig&, const ebb::FleetConfig&>(), "config"_a, "fleet"_a)
-      .def("start_event", &ebb::Controller::start_event, "fleet"_a, "watts"_a, "seconds"_a)
+      .def("start_event",
+           nb::overload_cast<const ebb::Fleet&, double, double>(&ebb::Controller::start_event),
+           "fleet"_a, "watts"_a, "seconds"_a)
+      .def("start_event", nb::overload_cast<double, double, double>(&ebb::Controller::start_event),
+           "now"_a, "watts"_a, "seconds"_a)
       .def("end_event", &ebb::Controller::end_event)
-      .def("step", &ebb::Controller::step, "fleet"_a, "watts"_a)
+      .def("step", nb::overload_cast<ebb::Fleet&, double>(&ebb::Controller::step), "fleet"_a,
+           "watts"_a)
+      .def("step", nb::overload_cast<const ebb::Observation&>(&ebb::Controller::step), "seen"_a,
+           "Say how the servers should run from now on, or None if they may stay as they are.")
       .def_prop_ro("phase", &ebb::Controller::phase)
       .def_prop_ro("plan", &ebb::Controller::plan)
       .def_prop_ro("target_watts", &ebb::Controller::target_watts)

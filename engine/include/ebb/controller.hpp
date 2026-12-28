@@ -3,9 +3,11 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 #include "ebb/fleet.hpp"
 #include "ebb/planner.hpp"
+#include "ebb/settings.hpp"
 
 namespace ebb {
 
@@ -28,15 +30,24 @@ class Controller {
  public:
   Controller(const ControllerConfig& config, const FleetConfig& fleet);
 
-  // Asks for at most `watts` from now until `seconds` from now.
-  void start_event(const Fleet& fleet, double watts, double seconds);
+  // Asks for at most `watts` from `now` until `seconds` later.
+  void start_event(double now, double watts, double seconds);
 
   // Ends the event early.
   void end_event();
 
-  // Looks at the fleet, which used `watts` on average since the last call, and changes how it runs.
-  // Call it once every period.
-  void step(Fleet& fleet, double watts);
+  // Looks at the fleet and says how it should run from now on, or nothing if it may stay as it is.
+  // Call it about once every period.
+  std::optional<Settings> step(const Observation& seen);
+
+  // The same for a simulated fleet, which used `watts` on average since the last call.
+  void start_event(const Fleet& fleet, double watts, double seconds) {
+    start_event(fleet.now(), watts, seconds);
+  }
+  void step(Fleet& fleet, double watts) {
+    if (const std::optional<Settings> settings = step(fleet.observe(config_.period_seconds, watts)))
+      fleet.apply(*settings);
+  }
 
   Phase phase() const { return phase_; }
   const Plan& plan() const { return plan_; }
@@ -52,10 +63,10 @@ class Controller {
   const std::array<Demand, kPriorities>& demand() const { return demand_; }
 
  private:
-  void measure(const Fleet& fleet, double watts);
-  void run_event(Fleet& fleet);
-  void run_recovery(Fleet& fleet);
-  void use(Fleet& fleet, const Plan& plan);
+  void measure(const Observation& seen);
+  Settings run_event(const Observation& seen);
+  Settings run_recovery(const Observation& seen);
+  Settings use(const Observation& seen, const Plan& plan);
 
   ControllerConfig config_;
   Planner planner_;
@@ -64,7 +75,7 @@ class Controller {
   Plan plan_;
 
   std::array<Demand, kPriorities> demand_{};
-  std::array<Fleet::Totals, kPriorities> last_totals_{};
+  std::array<Totals, kPriorities> last_totals_{};
   std::array<double, kPriorities> answer_length_{};
   double seen_seconds_ = 0;
   double minute_watts_ = 0;
