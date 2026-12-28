@@ -1,0 +1,12 @@
+{
+  "name": "ebb-checker",
+  "version": "0.1.0",
+  "description": "Checks an Ebb receipt: was the promised power cut kept?",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": "./check.js",
+  "bin": { "ebb-check": "cli.js" },
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test tests/*.test.js" }
+}

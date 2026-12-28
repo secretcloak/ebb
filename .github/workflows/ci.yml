@@ -20,9 +20,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install ruff mypy numpy pytest
-      - run: ruff format --check python tests experiments
-      - run: ruff check python tests experiments
+      - run: pip install ruff mypy numpy pytest cryptography
+      - run: ruff format --check python tests experiments checker
+      - run: ruff check python tests experiments checker
       - run: mypy
       - name: Check C++ formatting
         run: git ls-files 'engine/include/*.hpp' 'engine/src/*' 'engine/tests/*.cpp' 'python/src/*' | xargs clang-format-18 --dry-run -Werror
@@ -65,3 +65,13 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install '.[dev]'
       - run: pytest
+
+  checker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - run: npm test
+        working-directory: checker
