@@ -17,6 +17,7 @@ from ebb.events import EventResult, run_event
 
 matplotlib.use("svg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle
 
 INK, QUIET, GRID, SURFACE = "#191919", "#666666", "#e4e4e4", "#ffffff"
 REQUESTS, TRAINING, BUILDING, BATTERY = "#2a78d6", "#1baf7a", "#eda100", "#e87ba4"
@@ -102,7 +103,7 @@ def main() -> None:
             axes.text(2, result.target / 1e3 + 25, "Limit from the grid", color=INK, va="bottom")
     both[0].set_ylabel("Power of a simulated site, kW", color=QUIET)
     handles = [
-        plt.Rectangle((0, 0), 1, 1, color=c) for c in (REQUESTS, TRAINING, BUILDING, BATTERY)
+        Rectangle((0, 0), 1, 1, color=c) for c in (REQUESTS, TRAINING, BUILDING, BATTERY)
     ]
     figure.legend(
         handles,
