@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import fcntl
 import itertools
 import json
 import time
@@ -272,18 +273,24 @@ class FakeGpus:
         self._stand_in = stand_in
         self._folder = folder
         self._gpus = Hardware().gpus
+        self._counted = 0  # Of this stand-in's energy, in millijoules for each GPU.
         folder.mkdir(parents=True, exist_ok=True)
-        # An energy counter lives as long as the machine, not only as long as the server.
-        self._before = 0.0
-        with contextlib.suppress(OSError, ValueError):
-            self._before = float((folder / "gpu0.energy").read_text())
 
     def advance(self) -> None:
-        millijoules = round(self._before + self._stand_in.joules * 1e3 / self._gpus)
-        for number in range(self._gpus):
-            new = self._folder / f"gpu{number}.energy.new"
-            new.write_text(f"{millijoules}\n")
-            new.replace(self._folder / f"gpu{number}.energy")
+        used = round(self._stand_in.joules * 1e3 / self._gpus)
+        # The counters live as long as the machine and only ever rise. When a server is replaced,
+        # the old one and the new one may both run for a moment, so they take turns to add.
+        with (self._folder / "lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            for number in range(self._gpus):
+                counter = self._folder / f"gpu{number}.energy"
+                before = 0
+                with contextlib.suppress(OSError, ValueError):
+                    before = int(counter.read_text())
+                new = self._folder / f"gpu{number}.energy.new"
+                new.write_text(f"{before + used - self._counted}\n")
+                new.replace(counter)
+        self._counted = used
         # All GPUs work on every answer, so the slowest one sets the pace.
         megahertz = [_FULL_CLOCK]
         for number in range(self._gpus):

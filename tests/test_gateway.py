@@ -4,6 +4,7 @@ import http.client
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import Any
 
 import openai
@@ -12,6 +13,7 @@ from ebb._engine import Priority, Settings
 from ebb.gateway import app, servers
 from ebb.gateway.config import Client, parse
 from ebb.gateway.servers import State
+from ebb.gateway.stand_in import FakeGpus, StandIn
 from gateway_rig import OPERATOR, Rig, free_port, rig, until
 
 HELLO: Any = [{"role": "user", "content": "How do tides work? " * 20}]
@@ -341,3 +343,18 @@ def test_an_idle_connection_stays_open() -> None:
     finally:
         process.terminate()
         process.wait()
+
+
+def test_two_servers_on_one_machine_add_to_the_same_counters(tmp_path: Path) -> None:
+    old, new = StandIn(), StandIn()
+    both = [FakeGpus(old, tmp_path), FakeGpus(new, tmp_path)]
+    last = 0
+    for _ in range(20):
+        for stand_in, gpus in zip((old, new), both, strict=True):
+            time.sleep(0.005)
+            stand_in.advance()
+            gpus.advance()
+            shown = int((tmp_path / "gpu3.energy").read_text())
+            assert shown >= last
+            last = shown
+    assert 4 * last / 1e3 == pytest.approx(old.joules + new.joules, rel=1e-4)

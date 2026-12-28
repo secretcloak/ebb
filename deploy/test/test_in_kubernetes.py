@@ -157,6 +157,8 @@ def test_a_grid_event_during_which_a_server_dies(gateway: str) -> None:
             await asyncio.sleep(STEP + 15)
             second = watcher.average(begins + STEP, begins + 2 * STEP)
             print(f"usual {usual:.0f} W, limit {limit:.0f} W, second half {second:.0f} W")
+            if second > limit * 1.01:
+                print([(round(at - begins), status["watts"]) for at, status in watcher.seen])
             assert second <= limit * 1.01
             assert watcher.seen[-1][1]["phase"] != "event"
             assert len(watcher.seen[-1][1]["servers"]) == SERVERS  # Kubernetes sent a new one.
