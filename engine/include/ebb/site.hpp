@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <vector>
 
@@ -21,15 +22,20 @@ struct SiteConfig {
 // Average power, in watts.
 struct SitePower {
   double serving = 0;
-  double training = 0;
+  std::vector<double> training;  // Of each job.
 
-  double total() const { return serving + training; }
+  double total() const { return std::accumulate(training.begin(), training.end(), serving); }
+};
+
+struct TrainingSeen {
+  double watts = 0;
+  bool listens = true;  // False if the job does not run, or does not do what it is told.
 };
 
 // Everything the controller of a site gets to see.
 struct SiteObservation {
   Observation serving;  // Its power is that of the servers that answer requests.
-  double training_watts = 0;
+  std::vector<TrainingSeen> training;
 };
 
 // What the controller wants to change.
@@ -55,9 +61,7 @@ class Site {
   double now() const { return fleet_.now(); }
 
   // What a controller gets to see, given the average power in the last `seconds`.
-  SiteObservation observe(double seconds, const SitePower& power) const {
-    return {fleet_.observe(seconds, power.serving), power.training};
-  }
+  SiteObservation observe(double seconds, const SitePower& power) const;
 
  private:
   Fleet fleet_;

@@ -37,20 +37,22 @@ func Handler(meter *Meter, clocks *Clocks, key string) http.Handler {
 			"seconds": reading.Seconds,
 			"joules":  reading.Joules,
 			"clock":   clocks.Share(),
+			"limit":   clocks.Watts(),
 		})
 	}))
 
 	mux.HandleFunc("POST /clock", guarded(func(w http.ResponseWriter, r *http.Request) {
 		var wanted struct {
 			Share *float64 `json:"share"`
+			Watts float64  `json:"watts"` // For each GPU. Without it, their power is left alone.
 			Term  uint64   `json:"term"`
 		}
 		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&wanted)
-		if err != nil || wanted.Share == nil || *wanted.Share < 0.1 || *wanted.Share > 1 {
-			http.Error(w, "share has to be between 0.1 and 1", http.StatusBadRequest)
+		if err != nil || wanted.Share == nil || *wanted.Share < 0.1 || *wanted.Share > 1 || wanted.Watts < 0 {
+			http.Error(w, "share has to be between 0.1 and 1, and watts cannot be negative", http.StatusBadRequest)
 			return
 		}
-		err = clocks.Set(*wanted.Share, wanted.Term)
+		err = clocks.Set(*wanted.Share, wanted.Watts, wanted.Term)
 		if errors.Is(err, ErrOldTerm) {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return
@@ -60,7 +62,7 @@ func Handler(meter *Meter, clocks *Clocks, key string) http.Handler {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		answer(w, map[string]float64{"clock": clocks.Share()})
+		answer(w, map[string]float64{"clock": clocks.Share(), "limit": clocks.Watts()})
 	}))
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -87,6 +89,8 @@ func Handler(meter *Meter, clocks *Clocks, key string) http.Handler {
 			"# TYPE ebb_agent_meter_working gauge\nebb_agent_meter_working %d\n", working)
 		fmt.Fprintf(w, "# HELP ebb_agent_clock_share Highest GPU clock allowed, as a share.\n"+
 			"# TYPE ebb_agent_clock_share gauge\nebb_agent_clock_share %g\n", clocks.Share())
+		fmt.Fprintf(w, "# HELP ebb_agent_limit_watts Highest power allowed for each GPU, or 0.\n"+
+			"# TYPE ebb_agent_limit_watts gauge\nebb_agent_limit_watts %g\n", clocks.Watts())
 	})
 	return mux
 }

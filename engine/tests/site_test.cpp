@@ -130,6 +130,59 @@ TEST_CASE("a job that does not listen is made up for by the rest of the site") {
   for (std::size_t i = 60; i + 300 <= during.size(); i += 60) CHECK(mean(during, i, 300) <= target);
 }
 
+TEST_CASE("a job that does not run, or cannot be told anything, counts as it is") {
+  SiteConfig config = half_training();
+  config.training[0].servers = 1000;  // It would not fit if it ran.
+  SiteController controller{{}, config};
+  ebb::SiteObservation seen;
+  seen.serving.working = config.fleet.servers;
+  seen.serving.watts = 80'000;
+  seen.training = {{1'000, false}, {8 * 7920.0, true}};
+  for (seen.serving.now = 1; seen.serving.now < 100; ++seen.serving.now) controller.step(seen);
+  controller.start_event(seen.serving.now, 150'000, 600);
+  controller.step(seen);
+  CHECK(controller.training_level() == 0);
+  CHECK(controller.serving().target_watts() == doctest::Approx(150'000 - 1'000 - 8 * 7920));
+  CHECK_THROWS_AS(controller.step({seen.serving, {}}), std::invalid_argument);
+}
+
+TEST_CASE("a job whose GPUs cannot be slowed is stopped at once") {
+  SiteConfig config = half_training();
+  for (ebb::TrainingJobConfig& job : config.training) job.can_slow = false;
+  Trial trial{config};
+  const double usual = mean(trial.run(600), 300, 300);
+  trial.controller.start_event(trial.site.now(), 0.75 * usual, 1200);
+  const std::vector<double> during = trial.run(600);
+  CHECK(mean(during, 60, 540) <= 0.75 * usual);
+  CHECK(trial.site.training()[0].order() == ebb::TrainingOrder{});
+  CHECK(trial.site.training()[1].state() == TrainingJob::State::kPaused);
+}
+
+TEST_CASE("another controller of a site carries on in the middle of an event") {
+  Trial trial{half_training()};
+  const double usual = mean(trial.run(600), 300, 300);
+  trial.controller.start_event(trial.site.now(), 0.6 * usual, 1200);
+  trial.run(300);
+  constexpr double kShift = 5e8;
+  SiteController second{{}, trial.config};
+  second.restore(trial.controller.save(), kShift);
+  CHECK(second.training_level() == trial.controller.training_level());
+  bool same = true;
+  for (int i = 0; i < 2000; ++i) {
+    ebb::SiteObservation seen = trial.site.observe(1, trial.site.advance(1));
+    const ebb::SiteOrders orders = trial.controller.step(seen);
+    trial.site.apply(orders);
+    seen.serving.now += kShift;
+    const ebb::SiteOrders others = second.step(seen);
+    same = same && others.serving == orders.serving && others.training == orders.training;
+  }
+  CHECK(same);
+  std::vector<double> saved = second.save();
+  saved[saved.size() - 4] = 99;
+  CHECK_THROWS_AS(second.restore(saved, 0), std::invalid_argument);
+  CHECK_THROWS_AS(second.restore({}, 0), std::invalid_argument);
+}
+
 TEST_CASE("without training a site runs exactly like its fleet") {
   SiteConfig config = half_training();
   config.training.clear();

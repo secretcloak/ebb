@@ -1,10 +1,10 @@
 """Measures grid events at a site that answers requests and trains models at the same time.
 
-    python experiments/training_events.py data/replays/azure-2024.ebbr data/results/training-events.csv
+    python experiments/training_events.py data/replays/azure-2024.ebbr build/training-events.csv
 
 1,000 GPUs answer recorded traffic, and two training jobs with 256 GPUs each run beside them. Every
-cut is for the whole site, lasts an hour, and is asked for at ten hours of five days. ``ebb`` may slow
-or pause training. ``requests`` leaves it alone, so that requests have to give up all of the power.
+cut is for the whole site, lasts an hour, and is asked for at ten hours of five days. ``ebb`` may
+slow or pause training. ``requests`` leaves it alone, so requests have to give up all of the power.
 """
 
 from __future__ import annotations

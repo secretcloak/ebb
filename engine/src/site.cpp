@@ -18,8 +18,17 @@ Site::Site(const SiteConfig& config, std::shared_ptr<const Replay> replay, std::
 SitePower Site::advance(double seconds) {
   SitePower power;
   power.serving = fleet_.advance(seconds);
-  for (TrainingJob& job : training_) power.training += job.advance(seconds) / seconds;
+  for (TrainingJob& job : training_) {
+    power.training.push_back(job.advance(seconds) / seconds);
+  }
   return power;
+}
+
+SiteObservation Site::observe(double seconds, const SitePower& power) const {
+  SiteObservation seen;
+  seen.serving = fleet_.observe(seconds, power.serving);
+  for (const double watts : power.training) seen.training.push_back({watts, true});
+  return seen;
 }
 
 void Site::apply(const SiteOrders& orders) {

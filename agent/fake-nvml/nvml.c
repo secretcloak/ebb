@@ -3,12 +3,13 @@
 // The agent opens it in place of libnvidia-ml.so.1 and cannot tell the difference. Its GPUs live in
 // the folder $EBB_FAKE_GPUS, one file each: `gpu0.energy` holds the energy counter in millijoules,
 // and `gpu0.clock` appears with a clock in MHz while the clock is limited. `ebb stand-ins` keeps the
-// first up to date and obeys the second.
+// first up to date and obeys the second. `gpu0.limit` holds the power limit in milliwatts, once it was set.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 enum { SUCCESS = 0, INVALID_ARGUMENT = 2, INSUFFICIENT_SIZE = 7, GPU_IS_LOST = 15, UNKNOWN = 999 };
+enum { USUAL_LIMIT = 700000, LEAST_LIMIT = 200000, MOST_LIMIT = 700000 };
 enum { MOST_GPUS = 16, CLOCK_STEP = 15, LOWEST_CLOCK = 210, HIGHEST_CLOCK = 1980, MEMORY_CLOCK = 2619 };
 
 typedef struct gpu {
@@ -88,16 +89,43 @@ int nvmlDeviceGetSupportedGraphicsClocks(gpu* device, unsigned int memory, unsig
   return SUCCESS;
 }
 
-int nvmlDeviceSetGpuLockedClocks(gpu* device, unsigned int lowest, unsigned int highest) {
-  if (lowest > highest) return INVALID_ARGUMENT;
+static int keep(int index, const char* kind, unsigned int number) {
   char name[4096], next[4100];
-  path(name, sizeof name, device->index, "clock");
+  path(name, sizeof name, index, kind);
   snprintf(next, sizeof next, "%s.new", name);
   FILE* file = fopen(next, "w");
   if (!file) return UNKNOWN;
-  fprintf(file, "%u\n", highest);
+  fprintf(file, "%u\n", number);
   if (fclose(file) != 0 || rename(next, name) != 0) return UNKNOWN;
   return SUCCESS;
+}
+
+int nvmlDeviceSetGpuLockedClocks(gpu* device, unsigned int lowest, unsigned int highest) {
+  return lowest > highest ? INVALID_ARGUMENT : keep(device->index, "clock", highest);
+}
+
+int nvmlDeviceGetPowerManagementLimit(gpu* device, unsigned int* milliwatts) {
+  char name[4096];
+  path(name, sizeof name, device->index, "limit");
+  *milliwatts = USUAL_LIMIT;
+  FILE* file = fopen(name, "r");
+  if (!file) return SUCCESS;
+  int found = fscanf(file, "%u", milliwatts);
+  fclose(file);
+  return found == 1 ? SUCCESS : UNKNOWN;
+}
+
+int nvmlDeviceGetPowerManagementLimitConstraints(gpu* device, unsigned int* least,
+                                                 unsigned int* most) {
+  (void)device;
+  *least = LEAST_LIMIT;
+  *most = MOST_LIMIT;
+  return SUCCESS;
+}
+
+int nvmlDeviceSetPowerManagementLimit(gpu* device, unsigned int milliwatts) {
+  if (milliwatts < LEAST_LIMIT || milliwatts > MOST_LIMIT) return INVALID_ARGUMENT;
+  return keep(device->index, "limit", milliwatts);
 }
 
 int nvmlDeviceResetGpuLockedClocks(gpu* device) {

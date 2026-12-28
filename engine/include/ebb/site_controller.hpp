@@ -32,6 +32,7 @@ class SiteController {
   void end_event() { serving_.end_event(); }
 
   // Looks at the site and says how it should run from now on. Call it about once every period.
+  // Throws std::invalid_argument if it is not told about every training job.
   SiteOrders step(const SiteObservation& seen);
 
   // The same for a simulated site, which used `power` on average since the last call.
@@ -49,17 +50,24 @@ class SiteController {
   std::size_t training_level() const { return level_; }
   std::size_t deepest_training_level() const { return levels_.size() - 1; }
 
+  // Like those of the controller of a fleet.
+  std::vector<double> save() const;
+  void restore(const std::vector<double>& saved, double shift);
+
   const Controller& serving() const { return serving_; }
 
  private:
   struct Level {
     std::vector<TrainingOrder> orders;
-    double watts = 0;  // Of all jobs together.
+    std::vector<double> watts;  // Of each job.
   };
 
+  // What all jobs will draw at this level. A job that does not listen just goes on as it is.
+  double watts_at(const Level& level, const SiteObservation& seen) const;
+
   // The gentlest level that asks for no more than `effort` of the requests.
-  std::size_t gentlest(const Observation& seen, double effort) const;
-  void choose_level(const Observation& seen);
+  std::size_t gentlest(const SiteObservation& seen, double effort) const;
+  void choose_level(const SiteObservation& seen);
 
   SiteControllerConfig config_;
   Controller serving_;

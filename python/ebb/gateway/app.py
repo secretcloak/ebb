@@ -13,7 +13,7 @@ import logging
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 import aiohttp
 from fastapi import Depends, FastAPI, Request
@@ -84,6 +84,16 @@ class EventRequest(BaseModel):
         return self
 
 
+class TrainingReport(BaseModel):
+    """What a training job says about itself once a second."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    state: Literal["training", "saving", "paused"]
+    steps: int = Field(ge=0)
+    saved_steps: int = Field(ge=0)
+
+
 class Metrics:
     def __init__(
         self, fleet: LiveFleet, operator: Operator, grid: GridLink | None, copies: Copies | None
@@ -109,6 +119,9 @@ class Metrics:
         )
         self._leading = gauge("ebb_leading", "1 if this copy of the gateway steers")
         self._takeovers = gauge("ebb_takeovers", "How often this copy has begun to steer")
+        self._training = gauge("ebb_training_watts", "Power of a training job", ("job",))
+        self._paused = gauge("ebb_training_paused", "1 if the job waits at a saved point", ("job",))
+        self._steps = gauge("ebb_training_steps", "Steps that the job has done", ("job",))
         self._started = time.monotonic()
         self.requests = Counter(
             "ebb_requests", "Requests answered", ("priority", "status"), registry=self.registry
@@ -147,6 +160,10 @@ class Metrics:
         for state in State:
             count = sum(server.state is state for server in self._fleet.servers)
             self._servers.labels(state.value).set(count)
+        for job in status["training"]:
+            self._training.labels(job["name"]).set(job["watts"])
+            self._paused.labels(job["name"]).set(job["state"] == "paused")
+            self._steps.labels(job["name"]).set(job["steps"])
         return generate_latest(self.registry)
 
 
@@ -206,6 +223,11 @@ class Gateway:
             raise ApiError(403, "No operator key is configured", "permission_error")
         if not _same(self.config.operator_key, _bearer(request)):
             raise ApiError(401, "Incorrect operator key", "invalid_api_key")
+
+    def check_trainer(self, request: Request) -> None:
+        key = self.config.training_key
+        if key is not None and not _same(key, _bearer(request)):
+            raise ApiError(401, "Incorrect training key", "invalid_api_key")
 
     async def ask_leader(self, request: Request) -> Response | None:
         """Pass a question about steering on to the copy that steers, unless this one does."""
@@ -651,6 +673,21 @@ def create_app(config: Config) -> FastAPI:
             raise ApiError(404, "There is no grid event", "not_found")
         operator.end_event()
         return operator.status()
+
+    @app.post("/ebb/training/{name}")
+    async def training(request: Request, name: str, report: TrainingReport) -> Any:
+        found = gateway(request)
+        found.check_trainer(request)
+        if (answer := await found.ask_leader(request)) is not None:
+            return answer
+        job = found.fleet.training.find(name)
+        if job is None:
+            raise ApiError(404, f"There is no training job {name!r} in the settings", "not_found")
+        job.hear(report.state, report.steps, report.saved_steps)
+        return {
+            "pause": job.order.pause,
+            "seconds_left": found.operator.seconds_left / found.operator.speed,
+        }
 
     # The grid operator's server may tell the gateway that something has changed. The message itself
     # is not trusted. It only makes the gateway look at once.

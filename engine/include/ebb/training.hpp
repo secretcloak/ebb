@@ -30,6 +30,7 @@ struct TrainingJobConfig {
   double save_seconds = 18;     // Writing a checkpoint. The job waits meanwhile.
   double save_every = 8000;     // Seconds between two checkpoints.
   double load_seconds = 1980;   // Starting again from a checkpoint.
+  bool can_slow = true;         // False if nothing can limit the power of its GPUs.
 };
 
 // What a job is told to do.

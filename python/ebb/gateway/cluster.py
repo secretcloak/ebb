@@ -236,8 +236,25 @@ class Cluster:
             kubernetes, config.agent_namespace, config.agents, self._look_at_agents
         )
 
+        self._job_pods = {
+            job: Pods(kubernetes, config.namespace, job.config.pods, self._look_at_jobs)
+            for job in fleet.training.all
+            if job.config.pods is not None
+        }
+
     async def run(self) -> None:
-        await asyncio.gather(self._server_pods.run(), self._agent_pods.run())
+        pods = (self._server_pods, self._agent_pods, *self._job_pods.values())
+        await asyncio.gather(*(kind.run() for kind in pods))
+
+    def _look_at_jobs(self) -> None:
+        """Find the agents on the machines of the training jobs."""
+        for job, pods in self._job_pods.items():
+            nodes = {
+                pod["spec"].get("nodeName")
+                for pod in (pods.found or {}).values()
+                if (pod.get("status") or {}).get("phase") == "Running"
+            }
+            job.agents = [self._agents[node] for node in sorted(nodes & set(self._agents))]
 
     def _look_at_servers(self) -> None:
         pods = self._server_pods.found or {}
@@ -278,3 +295,4 @@ class Cluster:
         for uid, server in self._servers.items():
             if uid in pods:
                 self._fleet.settle(server, self._agents.get(pods[uid]["spec"]["nodeName"]))
+        self._look_at_jobs()

@@ -435,7 +435,8 @@ NB_MODULE(_engine, m) {
       .def_rw("step_seconds", &ebb::TrainingJobConfig::step_seconds)
       .def_rw("save_seconds", &ebb::TrainingJobConfig::save_seconds)
       .def_rw("save_every", &ebb::TrainingJobConfig::save_every)
-      .def_rw("load_seconds", &ebb::TrainingJobConfig::load_seconds);
+      .def_rw("load_seconds", &ebb::TrainingJobConfig::load_seconds)
+      .def_rw("can_slow", &ebb::TrainingJobConfig::can_slow);
 
   nb::class_<ebb::TrainingOrder>(m, "TrainingOrder", "What a training job is told to do.")
       .def(
@@ -479,6 +480,18 @@ NB_MODULE(_engine, m) {
       .def_ro("training", &ebb::SitePower::training)
       .def_prop_ro("total", &ebb::SitePower::total);
 
+  nb::class_<ebb::TrainingSeen>(m, "TrainingSeen", "What the controller sees of a training job.")
+      .def(
+          "__init__",
+          [](ebb::TrainingSeen* self, double watts, bool listens) {
+            new (self) ebb::TrainingSeen{watts, listens};
+          },
+          "watts"_a, "listens"_a);
+
+  nb::class_<ebb::SiteOrders>(m, "SiteOrders", "What the controller of a site wants to change.")
+      .def_ro("serving", &ebb::SiteOrders::serving)
+      .def_ro("training", &ebb::SiteOrders::training);
+
   nb::class_<ebb::Site>(m, "Site", "A fleet that answers requests, and the training jobs beside it.")
       .def(
           "__init__",
@@ -518,6 +531,17 @@ NB_MODULE(_engine, m) {
       .def("end_event", &ebb::SiteController::end_event)
       .def("step", nb::overload_cast<ebb::Site&, const ebb::SitePower&>(&ebb::SiteController::step),
            "site"_a, "power"_a)
+      .def(
+          "step",
+          [](ebb::SiteController& self, const ebb::Observation& serving,
+             std::vector<ebb::TrainingSeen> training) {
+            return self.step(ebb::SiteObservation{serving, std::move(training)});
+          },
+          "serving"_a, "training"_a,
+          "Say how the servers and training jobs should run from now on.")
+      .def("save", &ebb::SiteController::save,
+           "Everything the controller remembers, so that another one can carry on.")
+      .def("restore", &ebb::SiteController::restore, "saved"_a, "shift"_a)
       .def_prop_ro("phase", &ebb::SiteController::phase)
       .def_prop_ro("target_watts", &ebb::SiteController::target_watts)
       .def_prop_ro("shortfall_watts", &ebb::SiteController::shortfall_watts)

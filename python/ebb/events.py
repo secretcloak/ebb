@@ -148,8 +148,8 @@ def run_event(
     twin_power = [twin.advance(1).total for _ in range(minutes * 60)]
 
     def slowdown(priority: Priority, what: str) -> float:
-        ours, usual = (getattr(f.quality(priority), what).quantile(0.99) for f in (fleet, twin.fleet))
-        return float(ours / usual)
+        ours, usual = fleet.quality(priority), twin.fleet.quality(priority)
+        return float(getattr(ours, what).quantile(0.99) / getattr(usual, what).quantile(0.99))
 
     urgent_first_token = slowdown(Priority.URGENT, "first_token")
     urgent_total = slowdown(Priority.URGENT, "total")
