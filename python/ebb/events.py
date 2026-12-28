@@ -62,6 +62,7 @@ class EventResult:
     power: npt.NDArray[np.float64]
     twin_power: npt.NDArray[np.float64]
     machines: npt.NDArray[np.float64]  # Without losses, cooling and battery.
+    training: npt.NDArray[np.float64]  # The part of the machines that train.
     battery: npt.NDArray[np.float64]  # What it adds, so less than zero while it helps.
 
     @property
@@ -145,12 +146,14 @@ def run_event(
     power: list[float] = []
     machines: list[float] = []
     from_battery: list[float] = []
+    for_training: list[float] = []
 
     def second() -> None:
         drawn = site.advance(1)
         power.append(drawn.total)
         machines.append(drawn.machines)
         from_battery.append(drawn.battery)
+        for_training.append(sum(drawn.training))
         controller.step(site, drawn)
 
     for _ in range(WARM_UP_SECONDS - BASELINE_SECONDS):
@@ -229,5 +232,6 @@ def run_event(
         power=drawn,
         twin_power=np.array(twin_power),
         machines=np.array(machines[WARM_UP_SECONDS:]),
+        training=np.array(for_training[WARM_UP_SECONDS:]),
         battery=np.array(from_battery[WARM_UP_SECONDS:]),
     )
