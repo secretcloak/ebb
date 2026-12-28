@@ -13,6 +13,8 @@ from ebb._engine import FleetConfig, Replay
 from ebb.forecast import STEP, recorded_load
 from ebb.promise import HOUR, PowerModel, PromiseEngine, Service, windows_needed
 
+CONFIDENCES = (0.5, 0.6, 0.7, 0.8, 0.9, 0.95)
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -60,6 +62,27 @@ def main() -> None:
             f"| {minutes} min | {made} | {np.nansum(kept):.0f} ({np.nanmean(kept):.1%}) "
             f"| {np.nanmean(bare):.0%} | {cut.mean() / 1e3:.0f} kW ({np.nanmean(share):.0%}) "
             f"| {cut.sum() / perfect.sum():.0%} |"
+        )
+
+    print("\nSize against safety, over the same promises of 30 and 60 minutes:\n")
+    print("| Asked for | Kept | Average cut | Share of perfect |")
+    print("| ---: " * 4 + "|")
+    for confidence in CONFIDENCES:
+        kept, cuts, best = [], [], []
+        for seconds in (1800, 3600):
+            for now in range(engine.first_forecast(), held_end - HOUR - seconds + 1, HOUR):
+                if len(engine.scores(now, seconds)) < windows_needed(max(CONFIDENCES)):
+                    continue
+                promise = engine.promise(now, seconds, confidence)
+                first = (now + HOUR - held_start) // STEP
+                before = usual[first : first + seconds // STEP].mean()
+                lowest = engine.lowest_level(now + HOUR, seconds)
+                kept.append(promise is not None and lowest <= promise.watts)
+                cuts.append(0.0 if promise is None else before - promise.watts)
+                best.append(before - lowest)
+        print(
+            f"| {confidence:.0%} | {np.mean(kept):.0%} | {np.mean(cuts) / 1e3:.0f} kW "
+            f"| {np.sum(cuts) / np.sum(best):.0%} |"
         )
 
 

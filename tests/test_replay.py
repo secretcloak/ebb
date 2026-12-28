@@ -1,10 +1,11 @@
 import random
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 from ebb._engine import Playback, Replay
-from ebb.replay import BIN_SECONDS, PriorityMix, Traffic, encode
+from ebb.replay import BIN_SECONDS, PriorityMix, Traffic, encode, with_mix
 
 START = 1_715_472_000  # A whole hour.
 
@@ -85,3 +86,12 @@ def test_the_committed_replay_loads_and_covers_five_days() -> None:
     assert [service.name for service in replay.services] == ["code", "conversation"]
     assert replay.common_end - replay.common_start == 5 * 86400
     assert sum(int(service.counts.sum()) for service in replay.services) == 16_803_695 + 27_303_999
+
+
+def test_priorities_can_be_changed_without_the_raw_traces() -> None:
+    first, second = traffic(), traffic("conversation")
+    other = PriorityMix(0.1, 0.2, 0.7)
+    changed = with_mix(encode([first, second]), {"conversation": other})
+    assert changed == encode([first, replace(second, mix=other)])
+    with pytest.raises(ValueError, match="no service named chat"):
+        with_mix(changed, {"chat": other})

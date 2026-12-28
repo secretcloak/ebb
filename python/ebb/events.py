@@ -85,18 +85,22 @@ def hold_lowest(
 def run_event(
     replay: Replay,
     start: int,
-    cut: float,
+    cut: float | None = None,
     minutes: int = 30,
     recovery_minutes: int = 60,
     config: FleetConfig | None = None,
     controller_config: ControllerConfig | None = None,
+    watts: float | None = None,
 ) -> EventResult:
     """Asks the simulated data center for a power cut and measures what happens.
 
-    ``start`` is the Unix time at which the event begins. ``cut`` is a share of the average power of
-    the five minutes before. The controller sees only what an operator could measure.
+    ``start`` is the Unix time at which the event begins. The target is either ``watts``,
+    or a ``cut`` as a share of the average power of the five minutes before. The controller sees
+    only what an operator could measure.
     """
-    if not 0 < cut < 1:
+    if (cut is None) == (watts is None):
+        raise ValueError("give either a cut or a level in watts")
+    if cut is not None and not 0 < cut < 1:
         raise ValueError(f"cut must be between 0 and 1, not {cut}")
     if minutes * 60 < RESPONSE_SECONDS + METERING_SECONDS:
         raise ValueError("an event must last at least 6 minutes")
@@ -112,7 +116,7 @@ def run_event(
     for _ in range(WARM_UP_SECONDS):
         second()
     baseline = float(np.mean(power[-BASELINE_SECONDS:]))
-    target = baseline * (1 - cut)
+    target = watts if watts is not None else baseline * (1 - (cut or 0.0))
     twin = fleet.twin()
     fleet.clear_quality()
     twin.clear_quality()
@@ -144,8 +148,8 @@ def run_event(
             recovered_after = i + 1
     twin_power += [twin.advance(1) for _ in range(recovery_minutes * 60)]
 
-    watts = np.array(power[WARM_UP_SECONDS:])
-    event, after = watts[: minutes * 60], watts[minutes * 60 :]
+    drawn = np.array(power[WARM_UP_SECONDS:])
+    event, after = drawn[: minutes * 60], drawn[minutes * 60 :]
     below = np.flatnonzero(event <= target)
     return EventResult(
         baseline=baseline,
@@ -165,6 +169,6 @@ def run_event(
         highest_minute_after_twin=(
             _highest_mean(np.array(twin_power[minutes * 60 :]), 60) if after.size else 0.0
         ),
-        power=watts,
+        power=drawn,
         twin_power=np.array(twin_power),
     )

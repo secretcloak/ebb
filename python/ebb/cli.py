@@ -11,7 +11,7 @@ from pathlib import Path
 from ebb import __version__
 from ebb._engine import Replay
 from ebb.events import run_event
-from ebb.replay import encode, load_azure
+from ebb.replay import PriorityMix, encode, load_azure, with_mix
 from ebb.sources import SOURCES, ChecksumError, data_dir, fetch
 
 
@@ -53,6 +53,19 @@ def _replay_build(args: argparse.Namespace) -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(content)
     print(f"{args.output}: {len(content) / 1e3:,.0f} kB")
+    return 0
+
+
+def _mix(value: str) -> tuple[str, PriorityMix]:
+    match = re.fullmatch(r"(\w+)=(\d+)/(\d+)/(\d+)", value)
+    if match is None or sum(shares := [int(part) for part in match.groups()[1:]]) != 100:
+        raise argparse.ArgumentTypeError(f"{value!r} is not like code=60/25/15, adding up to 100")
+    return match[1], PriorityMix(*(share / 100 for share in shares))
+
+
+def _replay_mix(args: argparse.Namespace) -> int:
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_bytes(with_mix(args.input.read_bytes(), dict(args.mixes)))
     return 0
 
 
@@ -101,6 +114,18 @@ def _parser() -> argparse.ArgumentParser:
     build.add_argument("output", type=Path, help="the .ebbr file to write")
     build.add_argument("--folder", type=Path, help="where the raw files are (default: data/raw)")
     build.set_defaults(run=_replay_build)
+
+    mix = actions.add_parser("mix", help="copy a replay file with other request priorities")
+    mix.add_argument("input", type=Path)
+    mix.add_argument("output", type=Path)
+    mix.add_argument(
+        "mixes",
+        nargs="+",
+        type=_mix,
+        metavar="service=urgent/standard/flexible",
+        help="shares in percent, such as code=60/25/15",
+    )
+    mix.set_defaults(run=_replay_mix)
 
     event = commands.add_parser("event", help="simulate a grid event (exit code 3: not kept)")
     event.add_argument("--cut", type=_percent, default=0.25, help="how much power (default: 25%%)")

@@ -34,6 +34,12 @@ The [promise engine](docs/promises.md) turns that into a power level it can stan
 In simulation it kept 275 of 285 promises, and offered 82% to 86% of the cut that perfect foresight
 would have. Trusting the forecast alone kept 82% to 90%.
 
+Then came the [test that matters](docs/events.md): 198 simulated grid events, each promised an hour
+ahead and carried out by the controller. Ebb kept 191 of them, or 96.5%. The slowest 1% of urgent
+requests never took more than 1.2 times as long as usual.
+
+![Promised and measured power of 73 simulated grid events](docs/promises.svg)
+
 | Stage | What it adds | State |
 | --- | --- | --- |
 | 1. Show it | Traffic replay, GPU fleet simulator, first controller, browser demo | In progress |
