@@ -128,3 +128,36 @@ in [`training.hpp`](../engine/include/ebb/training.hpp).
 - A GPU that trains draws exactly its limit, and the rest of the machine draws the same as before.
 - A step takes 5 seconds, and all GPUs wait while a checkpoint is saved. Ebb can only pause a job between
   two steps, so longer steps delay the cut.
+
+## Power losses and cooling
+
+The numbers are in [`building.hpp`](../engine/include/ebb/building.hpp), and
+[this page](cooling.md) explains what they do. With them, the site draws about 1.3 times the power of its
+machines.
+
+**From published measurements and models.**
+
+- *The delay.* At the Summit supercomputer, cooling started to follow a change in power [after about a
+  minute](https://www.osti.gov/biblio/1833956). In [field tests with grid
+  events](https://eta-publications.lbl.gov/sites/default/files/LBNL-5763E.pdf) at an older data center,
+  cooling needed 15 minutes to an hour.
+- *Why it matters.* A model of a real system in which cooling always took the same share of the power was
+  wrong by 96 kW on average. With water that stores heat it was [wrong by 24
+  kW](https://arxiv.org/abs/2607.28962).
+- *A chiller moves 5.5 W of heat with 1 W*, as in [this model of a data
+  center](https://arxiv.org/abs/2610.33148).
+- *Losses.* Power conversion at the Frontier supercomputer [lost 6.7% on
+  average](https://arxiv.org/abs/2410.05133). Here it is 2% of rated power at all times and 4% of what the
+  machines draw.
+- *The total.* Summit drew 1.11 times the power of its machines over a year, 1.22 times in summer, and
+  about 1.3 times when only chillers cooled it.
+
+**Assumed.**
+
+- The water stores as much heat as 20 kg for each kilowatt of rated power, and is 5 degrees warmer at full
+  load than at none.
+- Chillers go from full to no power in two minutes. Pumps and fans always draw 3% of rated power.
+- During an event the water may get 4 degrees warmer than usual. The operator of a real site has to allow
+  that.
+- Cooling follows less power as fast as more. At Summit it was slower to go down.
+- The weather stays the same.
