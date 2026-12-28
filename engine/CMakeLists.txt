@@ -1,0 +1,23 @@
+add_library(ebb_engine STATIC
+  src/math.cpp
+  src/random.cpp
+)
+target_include_directories(ebb_engine PUBLIC include)
+target_link_libraries(ebb_engine PRIVATE ebb_options)
+target_compile_definitions(ebb_engine PUBLIC EBB_VERSION="${PROJECT_VERSION}")
+
+if(EBB_BUILD_TESTS)
+  enable_testing()
+  add_executable(ebb_tests
+    tests/main.cpp
+  tests/math_test.cpp
+    tests/random_test.cpp
+  )
+  target_include_directories(ebb_tests SYSTEM PRIVATE third_party)
+  target_link_libraries(ebb_tests PRIVATE ebb_engine ebb_options)
+  if(EMSCRIPTEN)
+    target_compile_options(ebb_tests PRIVATE -fexceptions)
+    target_link_options(ebb_tests PRIVATE -fexceptions -sALLOW_MEMORY_GROWTH -sEXIT_RUNTIME)
+  endif()
+  add_test(NAME engine COMMAND ebb_tests)
+endif()

@@ -1,0 +1,3 @@
+__version__: str
+
+def mix64(value: int) -> int: ...

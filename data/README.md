@@ -1,0 +1,23 @@
+# Data
+
+`ebb data fetch` downloads the raw files into `data/raw`, which git ignores. Each file is checked
+against a fixed SHA-256, so results always start from the same bytes. The checksums are in
+[`python/ebb/sources.py`](../python/ebb/sources.py).
+
+| Name | What it is | Size | Licence |
+| --- | --- | --- | --- |
+| `azure-code` | 16.8 million coding requests to Azure's AI service, 10 to 16 May 2024 | 692 MB | CC-BY 4.0 |
+| `azure-conversation` | 27.3 million chat requests to Azure's AI service, 12 to 18 May 2024 | 1,135 MB | CC-BY 4.0 |
+| `burstgpt-2` | ChatGPT and GPT-4 requests from a university campus, second period | 145 MB | CC-BY 4.0 |
+| `burstgpt-3` | The same service, third period, 110 days | 232 MB | CC-BY 4.0 |
+
+None of them contain any text. They hold only the time of each request and its size in tokens.
+
+## Credit
+
+- Azure traces: J. Stojkovic, C. Zhang, Í. Goiri, J. Torrellas and E. Choukse,
+  [DynamoLLM: Designing LLM Inference Clusters for Performance and Energy Efficiency](https://arxiv.org/abs/2408.00741),
+  HPCA 2025. Published in [AzurePublicDataset](https://github.com/Azure/AzurePublicDataset).
+- BurstGPT: Y. Wang and others,
+  [BurstGPT: A Real-world Workload Dataset to Optimize LLM Serving Systems](https://arxiv.org/abs/2401.17644).
+  Published in [HPMLL/BurstGPT](https://github.com/HPMLL/BurstGPT).
