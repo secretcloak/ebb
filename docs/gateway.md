@@ -87,12 +87,13 @@ fails after its wait, the error is in the body.
 | `GET /ebb/status` | Power, target, shortfall, held requests, and the state of every server |
 | `POST /ebb/training/{name}` | [Training jobs](training.md), which report here and learn when to pause |
 | `POST /ebb/building` | [The building management system](cooling.md), which reports what cooling draws |
+| `POST /ebb/battery` | [The battery](battery.md), which reports here and learns when to help |
 | `GET /metrics` | Prometheus |
 | `GET /openadr/notify`, `POST /openadr/notify` | Messages from the [grid operator's server](openadr.md) |
 | `GET /healthz` | Load balancers: 200 if at least one server is awake |
 
-The `/ebb` addresses need the operator key, and are closed if none is configured. Training jobs and
-the building management system have keys of their own.
+The `/ebb` addresses need the operator key, and are closed if none is configured. Training jobs, the
+building management system and the battery have keys of their own.
 
 ## A test in real time
 

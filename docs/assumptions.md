@@ -161,3 +161,20 @@ machines.
   that.
 - Cooling follows less power as fast as more. At Summit it was slower to go down.
 - The weather stays the same.
+
+## Battery
+
+The numbers are in [`battery.hpp`](../engine/include/ebb/battery.hpp).
+
+**From published measurements.** A lithium-ion battery of a power company in the state of Washington gave
+back [88% to 91% of what it was charged with](https://pnnldoc.pnnl.gov/main/publications/external/technical_reports/PNNL-27237.pdf)
+at half its power or more, without what its own cooling and controls used. Here it is 91%. Those took
+15 to 24 kW on average while it was charging, about 1% of its power. Here it is 2% at all times.
+
+**Assumed.**
+
+- It follows the meter of the whole site within a second. The report above only says that it answered in less
+  than ten seconds, because nobody wrote down more often than that.
+- It is used between 10% and 90% of its capacity and charged at half its power at most, so that it lasts
+  longer.
+- It is full when an event begins.

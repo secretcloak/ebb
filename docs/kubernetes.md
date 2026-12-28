@@ -71,7 +71,8 @@ agent: { image: { repository: registry.example.com/ebb-agent } }
 
 If the cluster also trains models, list the jobs under `training`, and Ebb can [slow or pause
 them](training.md) before any request has to wait. If the limit of the grid counts for cooling and power
-losses too, fill in [`building`](cooling.md#in-a-real-data-center).
+losses too, fill in [`building`](cooling.md#in-a-real-data-center). [`battery`](battery.md#in-a-real-data-center)
+is for a battery next to the machines.
 
 Run one AI server on each machine if you can. If two share a machine, the agent cannot slow or measure
 one without the other, so the machine is only as slow as the more urgent of the two allows.
