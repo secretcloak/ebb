@@ -38,3 +38,69 @@ requests at random, in these shares:
 wait until the event is over, like summaries, evaluations and other batch work. The size of a power
 cut depends directly on these shares, so any result that uses them has to be read together with
 them.
+
+## Speed and power of a server
+
+The simulated unit is one server with four NVIDIA H100 SXM GPUs that share one copy of a
+70-billion-parameter model. All its numbers are in
+[`hardware.hpp`](../engine/include/ebb/hardware.hpp).
+
+**Measured.** [Vercellino and others](https://arxiv.org/abs/2604.07345) (2026, CC BY 4.0) measured such
+a server running Llama 3 70B. The points in [`data/measurements`](../data/measurements) were read
+from that paper's vector figures 9, 11 and 12, so they are exact to about the width of a line.
+Speed was fitted to these runs. Power was fitted only to the *offline* runs, where all prompts are
+sent at once. The *online* runs, where prompts arrive over time, then test the power model on
+something it has not seen:
+
+| Simulated against measured | Settings | Average error | Worst error |
+| --- | ---: | ---: | ---: |
+| Power, offline (fitted) | 40 | 0.8% | 2.5% |
+| **Power, online (not fitted)** | 57 | **4.6%** | **8.6%** |
+| Throughput, online (partly fitted) | 114 | 6.0% | 14.1% |
+| Average response time, online (partly fitted) | 114 | 10.0% | 22.8% |
+
+A second check uses different software from a different source: the throughput that NVIDIA
+[published](https://github.com/NVIDIA/TensorRT-LLM/blob/v0.20.0/docs/source/performance/perf-overview.md)
+for TensorRT-LLM on four H100 GPUs. Only the time to read a prompt token (50 millionths of a second)
+was taken from it, from the rows with 2,048 and 5,000 prompt tokens.
+
+| Prompt, answer tokens | Measured, tokens/s | Simulated | Error |
+| --- | ---: | ---: | ---: |
+| 128, 2,048 | 11,465 | 13,008 | 13.5% |
+| 500, 2,000 | 9,904 | 10,884 | 9.9% |
+| 1,000, 1,000 | 7,436 | 8,069 | 8.5% |
+| 2,048, 128 | 1,213 | 1,132 | -6.7% |
+| 5,000, 500 | 1,553 | 1,615 | 4.0% |
+| 20,000, 2,000 | 904 | 1,211 | 34.0% |
+
+The last row shows a limit of the model: very long prompts slow a real server more than they slow
+the simulated one. No request in the traffic is longer than 8,000 tokens.
+
+`python experiments/calibrate.py` reproduces both tables, and a test fails if the online power error
+ever passes 10%.
+
+**From other measurements.**
+
+- *An idle server draws 640 W with the model loaded and 420 W without.* The second number is from
+  Vercellino and others. The first adds the 52 W per GPU that
+  [Vadari](https://arxiv.org/abs/2605.23918) measured for a loaded server with four H100s. That
+  paper also shows that the running process causes the extra power, not the model's memory. So a
+  server saves it only if the process ends, and starting it again takes time.
+- *Slowing the GPU clock.* [PowerSlider](https://arxiv.org/abs/2608.21719) measured Llama 70B on four
+  A100 GPUs: writing answers slows down only below 57% of full clock speed when few requests run,
+  and that threshold rises to full speed at about 128 running requests. About 40% of power does not
+  depend on the clock.
+
+**Assumed, until stage 2 measures them on a rented H100.**
+
+- The clock figures above carry over from the A100 to the H100. With them, a lightly loaded GPU
+  falls to about 330 W at 57% clock. That agrees with
+  [Splitwise](https://arxiv.org/abs/2311.18677), which found almost no slowdown in writing answers on
+  an H100 capped at 350 W.
+- The part of the power that depends on the clock is half proportional to it and half to its cube.
+- Restarting a stopped server takes 90 seconds.
+
+**Known disagreement.** Published measurements of the same chip differ. Figures based on the
+[ML.ENERGY benchmark](https://arxiv.org/abs/2505.06371) suggest roughly 300 W per GPU for a similar
+model under heavy load, about half of what is used here. The simulator follows the source that gives
+power, speed and load together. The rented GPU in stage 2 will show which is closer.
