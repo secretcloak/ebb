@@ -132,11 +132,11 @@ def _gateway(args: argparse.Namespace) -> int:
 def _stand_ins(args: argparse.Namespace) -> int:
     from ebb.gateway.stand_in import create_app
 
-    print(
-        f"{args.servers} simulated servers: http://{args.host}:{args.port}/0 to "
-        f"/{args.servers - 1}",
-        file=sys.stderr,
-    )
+    address = f"http://{args.host}:{args.port}"
+    if args.gpus is not None:
+        print(f"a simulated server: {address}", file=sys.stderr)
+        return _serve(create_app(1, prefix="", gpus=args.gpus), args.host, args.port)
+    print(f"{args.servers} simulated servers: {address}/0 to /{args.servers - 1}", file=sys.stderr)
     return _serve(create_app(args.servers), args.host, args.port)
 
 
@@ -279,6 +279,12 @@ def _parser() -> argparse.ArgumentParser:
 
     stand_ins = commands.add_parser("stand-ins", help="play AI servers with simulated GPUs")
     stand_ins.add_argument("--servers", type=int, default=8)
+    stand_ins.add_argument(
+        "--gpus",
+        type=Path,
+        metavar="FOLDER",
+        help="play one server, and show its GPUs to agent/fake-nvml through this folder",
+    )
     address(stand_ins, 9000)
     stand_ins.set_defaults(run=_stand_ins)
 

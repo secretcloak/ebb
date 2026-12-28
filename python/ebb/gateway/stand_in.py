@@ -10,11 +10,13 @@ One process can play many servers: server 3 lives under ``/3``.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import itertools
 import json
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
@@ -24,6 +26,7 @@ from ebb._engine import Hardware, Priority, Server, ServerState, ServingLimits
 
 MODEL = "ebb/stand-in-70b"
 _TICK = 0.025  # Real seconds between two looks at the simulated servers.
+_FULL_CLOCK = 1980.0  # In MHz, as on an H100.
 _TEXT = """No GPU was warmed up to write this . It comes from a stand-in server , which takes as
 long and draws as much power as the simulator says a real one would ."""
 _WORDS = _TEXT.split()
@@ -258,14 +261,55 @@ def _routes(stand_in: StandIn) -> APIRouter:
     return router
 
 
-def create_app(count: int, speed: float = 1.0) -> FastAPI:
-    """An app that plays ``count`` servers, under ``/0``, ``/1`` and so on."""
+class FakeGpus:
+    """Shows a stand-in's energy to `agent/fake-nvml`, and obeys the clock that is set there.
+
+    That way Ebb's own agent can measure and slow a stand-in, as it would a machine with GPUs. The
+    GPUs share the energy of the whole server equally.
+    """
+
+    def __init__(self, stand_in: StandIn, folder: Path) -> None:
+        self._stand_in = stand_in
+        self._folder = folder
+        self._gpus = Hardware().gpus
+        folder.mkdir(parents=True, exist_ok=True)
+        # An energy counter lives as long as the machine, not only as long as the server.
+        self._before = 0.0
+        with contextlib.suppress(OSError, ValueError):
+            self._before = float((folder / "gpu0.energy").read_text())
+
+    def advance(self) -> None:
+        millijoules = round(self._before + self._stand_in.joules * 1e3 / self._gpus)
+        for number in range(self._gpus):
+            new = self._folder / f"gpu{number}.energy.new"
+            new.write_text(f"{millijoules}\n")
+            new.replace(self._folder / f"gpu{number}.energy")
+        # All GPUs work on every answer, so the slowest one sets the pace.
+        megahertz = [_FULL_CLOCK]
+        for number in range(self._gpus):
+            with contextlib.suppress(OSError, ValueError):
+                megahertz.append(float((self._folder / f"gpu{number}.clock").read_text()))
+        share = min(megahertz) / _FULL_CLOCK
+        if abs(share - self._stand_in.clock) > 0.005:
+            self._stand_in.set_clock(share)
+
+
+def create_app(
+    count: int, speed: float = 1.0, prefix: str = "/{number}", gpus: Path | None = None
+) -> FastAPI:
+    """An app that plays ``count`` servers, under ``/0``, ``/1`` and so on.
+
+    ``gpus`` is a folder through which `agent/fake-nvml` can see the GPUs of the first server.
+    """
     servers = [StandIn(speed=speed) for _ in range(count)]
+    shown = None if gpus is None else FakeGpus(servers[0], gpus)
 
     async def tick() -> None:
         while True:
             for server in servers:
                 server.advance()
+            if shown is not None:
+                shown.advance()
             await asyncio.sleep(_TICK)
 
     @asynccontextmanager
@@ -275,6 +319,7 @@ def create_app(count: int, speed: float = 1.0) -> FastAPI:
         ticking.cancel()
 
     app = FastAPI(title="Ebb stand-in servers", lifespan=lifespan)
+    app.state.servers = servers
     for number, server in enumerate(servers):
-        app.include_router(_routes(server), prefix=f"/{number}")
+        app.include_router(_routes(server), prefix=prefix.format(number=number))
     return app

@@ -71,7 +71,7 @@ class Operator:
         self.speed = config.speed
         self._period = ControllerConfig().period_seconds
         simulated = FleetConfig()
-        simulated.servers = len(fleet.servers)
+        simulated.servers = max(2, len(fleet.servers))  # It adapts when there are more or fewer.
         self._controller = Controller(ControllerConfig(), simulated)
         self._recent: deque[float] = deque(maxlen=round(_BASELINE_SECONDS / self._period))
         self._ends = 0.0
@@ -115,12 +115,8 @@ class Operator:
 
     async def step(self, seconds: float) -> None:
         fleet = self._fleet
-        readings = await asyncio.gather(*(server.read_watts() for server in fleet.servers))
-        self.metered = sum(reading is not None for reading in readings)
-        self.watts = sum(
-            server.estimate_watts(fleet.hardware) if reading is None else reading
-            for server, reading in zip(fleet.servers, readings, strict=True)
-        )
+        self.watts, estimated = await fleet.read_watts()
+        self.metered = len(fleet.servers) - estimated
         self.log.add(self.unix_time, seconds, self.watts)
         self.working = working = len(fleet.working)
         if working == 0:

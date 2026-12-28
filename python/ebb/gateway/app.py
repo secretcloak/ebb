@@ -23,6 +23,7 @@ from prometheus_client.exposition import generate_latest
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ebb._engine import Phase, Priority
+from ebb.gateway.cluster import Cluster
 from ebb.gateway.config import Config, parse_priority
 from ebb.gateway.control import NotReady, Operator
 from ebb.gateway.grid_link import GridLink
@@ -138,6 +139,11 @@ class Gateway:
         self.fleet = LiveFleet(config, session)
         self.operator = Operator(config, self.fleet)
         self.metrics = Metrics(self.fleet, self.operator)
+        self.cluster = (
+            Cluster(config.cluster, self.fleet, session, config.agent_key)
+            if config.cluster
+            else None
+        )
         self.grid = GridLink(config.grid, self.operator, session) if config.grid else None
         self._characters_per_token = 4.0
 
@@ -470,8 +476,10 @@ def create_app(config: Config) -> FastAPI:
         async with aiohttp.ClientSession(connector=connector) as session:
             gateway = Gateway(config, session)
             app.state.gateway = gateway
-            tasks = [asyncio.ensure_future(task) for task in gateway.fleet.tasks()]
-            tasks.append(asyncio.ensure_future(gateway.operator.run()))
+            gateway.fleet.start()
+            tasks = [asyncio.ensure_future(gateway.operator.run())]
+            if gateway.cluster is not None:
+                tasks.append(asyncio.ensure_future(gateway.cluster.run()))
             if gateway.grid is not None:
                 tasks.append(asyncio.ensure_future(gateway.grid.run()))
             try:
@@ -480,6 +488,7 @@ def create_app(config: Config) -> FastAPI:
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
+                await gateway.fleet.stop()
 
     app = FastAPI(title="Ebb gateway", lifespan=lifespan)
 

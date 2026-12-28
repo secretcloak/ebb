@@ -46,17 +46,33 @@ class GridConfig:
 
 
 @dataclass(frozen=True)
+class ClusterConfig:
+    """How to find the AI servers in the Kubernetes cluster in which the gateway runs."""
+
+    servers: str  # The labels of their pods, such as "app=vllm".
+    namespace: str
+    agent_namespace: str
+    api: str
+    agents: str = "app.kubernetes.io/name=ebb,app.kubernetes.io/component=agent"
+    server_port: int = 8000
+    agent_port: int = 9101
+    credentials: Path = Path("/var/run/secrets/kubernetes.io/serviceaccount")
+
+
+@dataclass(frozen=True)
 class Config:
-    servers: tuple[ServerConfig, ...]
+    servers: tuple[ServerConfig, ...] = ()
     clients: tuple[Client, ...] = ()  # If there are none, anyone may send requests.
     operator_key: str | None = None  # Without it, nobody can start a grid event over HTTP.
     server_key: str | None = None  # Sent to the AI servers.
+    agent_key: str | None = None  # Sent to the agents.
     default_priority: Priority = Priority.URGENT
     grid: GridConfig | None = None
+    cluster: ClusterConfig | None = None  # Look for servers in Kubernetes.
     speed: float = 1.0  # Faster than real time, for simulated servers only.
 
     def __post_init__(self) -> None:
-        if len(self.servers) < 2:
+        if self.cluster is None and len(self.servers) < 2:
             raise ValueError("the gateway needs at least two servers to have any choice")
         if len({server.url for server in self.servers}) < len(self.servers):
             raise ValueError("two servers have the same url")
@@ -95,8 +111,10 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
             "clients",
             "operator_key_env",
             "server_key_env",
+            "agent_key_env",
             "default_priority",
             "openadr",
+            "kubernetes",
         },
         "configuration",
     )
@@ -132,13 +150,32 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
             poll_seconds=float(entry.get("poll_seconds", 10)),
             callback_url=entry.get("callback_url"),
         )
+    cluster = None
+    if (entry := table.get("kubernetes")) is not None:
+        names = {"servers", "namespace", "server_port", "agents", "agent_port", "agent_namespace"}
+        _known(entry, names, "kubernetes")
+        cluster = _cluster(entry, environment)
     return Config(
         servers=tuple(servers),
         clients=tuple(clients),
         operator_key=secret(table["operator_key_env"]) if "operator_key_env" in table else None,
         server_key=secret(table["server_key_env"]) if "server_key_env" in table else None,
+        agent_key=secret(table["agent_key_env"]) if "agent_key_env" in table else None,
         default_priority=parse_priority(table.get("default_priority", "urgent")),
         grid=grid,
+        cluster=cluster,
+    )
+
+
+def _cluster(entry: dict[str, Any], environment: Mapping[str, str]) -> ClusterConfig:
+    if "KUBERNETES_SERVICE_HOST" not in environment:
+        raise ValueError("kubernetes: the gateway does not run inside a cluster")
+    host = environment["KUBERNETES_SERVICE_HOST"]
+    own = (ClusterConfig.credentials / "namespace").read_text().strip()
+    port = environment.get("KUBERNETES_SERVICE_PORT", "443")
+    return ClusterConfig(
+        api=f"https://{f'[{host}]' if ':' in host else host}:{port}",
+        **{"namespace": own, "agent_namespace": own, **entry},
     )
 
 
