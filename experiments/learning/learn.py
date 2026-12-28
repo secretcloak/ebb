@@ -2,10 +2,10 @@
 
     python experiments/learning/learn.py data/replays/azure-2024.ebbr build/learned.pt
 
-Thousands of simulated events run side by side. The policy sees what an operator sees, and the traffic
-forecast. Every minute it chooses how many training jobs stand still, how much the battery gives, how
-warm the water may get and how many flexible requests wait. It is rewarded for GPU time that is not
-lost. Hours near those of the final comparison are never used.
+Thousands of simulated events run side by side. The policy sees what an operator sees, and the
+traffic forecast. Every minute it chooses how many training jobs stand still, how much the battery
+gives, how warm the water may get and how many flexible requests wait. It is rewarded for GPU time
+that is not lost. Hours near those of the final comparison are never used.
 """
 
 from __future__ import annotations

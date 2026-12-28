@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -113,6 +113,7 @@ def run_event(
     believed: SiteConfig | None = None,
     plan_ahead: bool = False,
     traffic: Sequence[float] = (),
+    adviser: Callable[[SiteController, int], None] | None = None,
 ) -> EventResult:
     """Asks the simulated data center for a power cut and measures what happens.
 
@@ -125,7 +126,8 @@ def run_event(
     for what is ``believed``. If it does not know about a building, it gets the target of the
     machines, as if the building always took the same share. With ``plan_ahead`` it plans the whole
     event, and otherwise it goes through a list of levels. For its plan it expects as much
-    ``traffic`` as this says, minute by minute from ``start`` on in any unit, or as much as now.
+    ``traffic`` as this says, minute by minute from ``start`` on in any unit, or as much as now. An
+    ``adviser`` is called in every minute of the event, and may propose something else.
     """
     if (cut is None) == (watts is None):
         raise ValueError("give either a cut or a level in watts")
@@ -171,8 +173,10 @@ def run_event(
     held = 0
     longest_hold = 0.0
     waiting = 0.0
-    for _ in range(minutes * 60):
+    for i in range(minutes * 60):
         second()
+        if adviser is not None and i % 60 == 0:
+            adviser(controller, i // 60)
         shortfalls.append(controller.shortfall_watts)
         held = max(held, fleet.held)
         waiting += controller.waiting_gpus

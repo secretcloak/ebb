@@ -265,9 +265,13 @@ double SitePlanner::shortfall_after(const Outlook& outlook, const Course& course
         std::max(0.0, full * (outlook.water_kelvin - course.warmer_kelvin) / building.band_kelvin);
     const double most = full * steps.seconds / building.unload_seconds;
     const double removed = before + std::clamp(wanted - before, -most, most);
-    const double heat = std::max(least, course.machines) * (1 + building.loss_share) + losses;
     next.cooling = pumps + removed * per_heat;
     drawn += next.cooling + outlook.building_scale * (building.loss_share * least + losses);
+    // The limit does not let the machines draw more than this, whatever the course says.
+    const double allowed =
+        least + (outlook.target - drawn) / (1 + outlook.building_scale * building.loss_share);
+    const double machines = std::max(least, std::min(course.machines, allowed));
+    const double heat = machines * (1 + building.loss_share) + losses;
     next.water_kelvin += (heat - removed) * steps.seconds /
                          (building.water_joules_per_kelvin * building.rated_watts);
   }
