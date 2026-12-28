@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -15,6 +16,11 @@ from ebb._engine import (
     Phase,
     Priority,
     Replay,
+    Site,
+    SiteConfig,
+    SiteController,
+    SiteControllerConfig,
+    TrainingJobConfig,
 )
 
 WARM_UP_SECONDS = 600
@@ -27,7 +33,9 @@ METERING_SECONDS = 300
 class EventResult:
     """What one event did. Power is in watts and time in seconds.
 
-    The slowdowns compare the slowest 1% of requests with the twin: 1.1 means 10% slower.
+    The slowdowns compare the slowest 1% of requests with the twin: 1.1 means 10% slower. For every
+    training job, ``training_delay`` is how far it is behind the twin at the end, and
+    ``repeated_steps`` how much work it had to do twice.
     """
 
     baseline: float
@@ -45,6 +53,8 @@ class EventResult:
     highest_minute_before: float
     highest_minute_after: float
     highest_minute_after_twin: float
+    training_delay: list[float]
+    repeated_steps: list[int]
     power: npt.NDArray[np.float64]
     twin_power: npt.NDArray[np.float64]
 
@@ -91,12 +101,13 @@ def run_event(
     config: FleetConfig | None = None,
     controller_config: ControllerConfig | None = None,
     watts: float | None = None,
+    training: Sequence[TrainingJobConfig] = (),
 ) -> EventResult:
     """Asks the simulated data center for a power cut and measures what happens.
 
     ``start`` is the Unix time at which the event begins. The target is either ``watts``,
-    or a ``cut`` as a share of the average power of the five minutes before. The controller sees
-    only what an operator could measure.
+    or a ``cut`` as a share of the average power of the five minutes before, and counts for requests
+    and ``training`` jobs together. The controller sees only what an operator could measure.
     """
     if (cut is None) == (watts is None):
         raise ValueError("give either a cut or a level in watts")
@@ -104,24 +115,28 @@ def run_event(
         raise ValueError(f"cut must be between 0 and 1, not {cut}")
     if minutes * 60 < RESPONSE_SECONDS + METERING_SECONDS:
         raise ValueError("an event must last at least 6 minutes")
-    config = config or FleetConfig()
-    fleet = Fleet(config, replay, start - WARM_UP_SECONDS)
-    controller = Controller(controller_config or ControllerConfig(), config)
+    whole = SiteConfig(config or FleetConfig(), list(training))
+    settings = SiteControllerConfig()
+    settings.serving = controller_config or ControllerConfig()
+    site = Site(whole, replay, start - WARM_UP_SECONDS)
+    fleet = site.fleet
+    controller = SiteController(settings, whole)
     power: list[float] = []
 
     def second() -> None:
-        power.append(fleet.advance(1))
-        controller.step(fleet, power[-1])
+        drawn = site.advance(1)
+        power.append(drawn.total)
+        controller.step(site, drawn)
 
     for _ in range(WARM_UP_SECONDS):
         second()
     baseline = float(np.mean(power[-BASELINE_SECONDS:]))
     target = watts if watts is not None else baseline * (1 - (cut or 0.0))
-    twin = fleet.twin()
+    twin = site.twin()
     fleet.clear_quality()
-    twin.clear_quality()
+    twin.fleet.clear_quality()
 
-    controller.start_event(fleet, target, minutes * 60)
+    controller.start_event(site.now, target, minutes * 60)
     shortfalls = []
     held = 0
     longest_hold = 0.0
@@ -130,11 +145,11 @@ def run_event(
         shortfalls.append(controller.shortfall_watts)
         held = max(held, fleet.held)
         longest_hold = max(longest_hold, fleet.longest_hold)
-    twin_power = [twin.advance(1) for _ in range(minutes * 60)]
+    twin_power = [twin.advance(1).total for _ in range(minutes * 60)]
 
     def slowdown(priority: Priority, what: str) -> float:
-        ours, usual = (getattr(f.quality(priority), what).quantile(0.99) for f in (fleet, twin))
-        return float(ours / usual)
+        ours, usual = fleet.quality(priority), twin.fleet.quality(priority)
+        return float(getattr(ours, what).quantile(0.99) / getattr(usual, what).quantile(0.99))
 
     urgent_first_token = slowdown(Priority.URGENT, "first_token")
     urgent_total = slowdown(Priority.URGENT, "total")
@@ -146,7 +161,7 @@ def run_event(
         longest_hold = max(longest_hold, fleet.longest_hold)
         if recovered_after is None and controller.phase == Phase.NORMAL:
             recovered_after = i + 1
-    twin_power += [twin.advance(1) for _ in range(recovery_minutes * 60)]
+    twin_power += [twin.advance(1).total for _ in range(recovery_minutes * 60)]
 
     drawn = np.array(power[WARM_UP_SECONDS:])
     event, after = drawn[: minutes * 60], drawn[minutes * 60 :]
@@ -169,6 +184,11 @@ def run_event(
         highest_minute_after_twin=(
             _highest_mean(np.array(twin_power[minutes * 60 :]), 60) if after.size else 0.0
         ),
+        training_delay=[
+            (usual.steps - job.steps) * kind.step_seconds
+            for job, usual, kind in zip(site.training, twin.training, training, strict=True)
+        ],
+        repeated_steps=[job.repeated_steps for job in site.training],
         power=drawn,
         twin_power=np.array(twin_power),
     )

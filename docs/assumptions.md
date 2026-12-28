@@ -104,3 +104,27 @@ ever passes 10%.
 [ML.ENERGY benchmark](https://arxiv.org/abs/2505.06371) suggest roughly 300 W per GPU for a similar
 model under heavy load, about half of what is used here. The simulator follows the source that gives
 power, speed and load together. The rented GPU in stage 2 will show which is closer.
+
+## Training jobs
+
+The simulated unit is one machine with eight H100 GPUs. A job runs on many of them in step. The numbers are
+in [`training.hpp`](../engine/include/ebb/training.hpp).
+
+**From published measurements.**
+
+- *A machine draws 7,920 W while it trains.* That is the middle value of
+  [Latif and others](https://arxiv.org/abs/2412.08602) for Llama 2 13B. Idle it drew 1,860 W.
+- *A machine whose job waits draws 2,276 W*: the idle machine and the 52 W per GPU
+  [of a loaded model](https://arxiv.org/abs/2605.23918).
+- *Speed under a power limit.* An H100 that trains Llama 3 8B does 97% of its work at 600 W, 92% at 500 W,
+  82% at 400 W, 59% at 300 W and 32% at 200 W, according to [Table 4 of this
+  study](https://arxiv.org/abs/2603.16164). Ebb therefore pauses a job rather than go below 400 W.
+- *Checkpoints.* A [training run on 504 GPUs](https://arxiv.org/abs/2605.09370) saved every 2.2 hours, which
+  took 18 seconds, and needed 33 minutes to start again after a failure. A pause avoids that restart,
+  because the model stays loaded.
+
+**Assumed.**
+
+- A GPU that trains draws exactly its limit, and the rest of the machine draws the same as before.
+- A step takes 5 seconds, and all GPUs wait while a checkpoint is saved. Ebb can only pause a job between
+  two steps, so longer steps delay the cut.

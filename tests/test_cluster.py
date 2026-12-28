@@ -6,8 +6,8 @@ from pathlib import Path
 import aiohttp
 import pytest
 from cluster_rig import world
-from ebb._engine import Settings
-from ebb.gateway.config import parse
+from ebb._engine import Settings, TrainingOrder
+from ebb.gateway.config import TrainingConfig, parse
 from ebb.gateway.servers import State
 from gateway_rig import Rig, until
 
@@ -131,6 +131,30 @@ def test_two_servers_on_one_machine_are_counted_once(tmp_path: Path) -> None:
             await asyncio.sleep(0.5)
             # The urgent server needs its speed, so the machine stays fast.
             assert w.machines["vllm-1"].clock == 1
+
+    asyncio.run(main())
+
+
+def test_the_machines_of_a_training_job_are_found(tmp_path: Path) -> None:
+    async def main() -> None:
+        config = TrainingConfig("writer", machines=2, pods="job=writer")
+        async with world(tmp_path, 2, training=(config,)) as w:
+            job = w.gateway.fleet.training.all[0]
+            await w.start_agent(3)
+            w.api.run("writer-0", "job=writer", "10.0.0.3", "node-3")
+            await until(lambda: len(job.agents) == 1)
+            assert not job.metered  # The other half of the job is missing.
+            await w.start_agent(4)
+            w.api.run("writer-1", "job=writer", "10.0.0.4", "node-4")
+            await until(lambda: job.metered)
+            assert job.watts == pytest.approx(2 * 640, rel=0.01)
+            assert w.working == 2
+
+            await w.gateway.fleet.training.apply([TrainingOrder(500, False)], 0)
+            limits = {name: agent.state.limit for name, agent in w.agents.items()}
+            assert limits == {"vllm-1": 0, "vllm-2": 0, "agent-3": 500, "agent-4": 500}
+            w.api.delete("writer-1")
+            await until(lambda: len(job.agents) == 1)
 
     asyncio.run(main())
 

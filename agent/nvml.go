@@ -14,6 +14,9 @@ type nvidia struct {
 	name    string
 	lowest  uint32 // In MHz.
 	highest uint32
+
+	// In milliwatts: the limit when the agent started, and what the card accepts.
+	usual, least, most uint32
 }
 
 func openNVML(path string) (gpus []GPU, stop func(), err error) {
@@ -73,6 +76,12 @@ func openGPU(library nvml.Interface, index int) (*nvidia, error) {
 		return nil, fmt.Errorf("no list of clocks: %w", code)
 	}
 	gpu.lowest = slices.Min(clocks)
+	if gpu.usual, code = device.GetPowerManagementLimit(); code != nvml.SUCCESS {
+		return nil, fmt.Errorf("no power limit: %w", code)
+	}
+	if gpu.least, gpu.most, code = device.GetPowerManagementLimitConstraints(); code != nvml.SUCCESS {
+		return nil, fmt.Errorf("no range for the power limit: %w", code)
+	}
 	return gpu, nil
 }
 
@@ -96,6 +105,17 @@ func (g *nvidia) LimitClock(share float64) error {
 		code = g.device.SetGpuLockedClocks(g.lowest, most)
 	}
 	if code != nvml.SUCCESS {
+		return code
+	}
+	return nil
+}
+
+func (g *nvidia) LimitPower(watts float64) error {
+	wanted := g.usual
+	if watts != 0 {
+		wanted = uint32(min(max(watts*1e3, float64(g.least)), float64(g.most)))
+	}
+	if code := g.device.SetPowerManagementLimit(wanted); code != nvml.SUCCESS {
 		return code
 	}
 	return nil

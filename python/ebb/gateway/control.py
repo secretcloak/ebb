@@ -13,11 +13,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from ebb._engine import (
-    Controller,
     ControllerConfig,
     FleetConfig,
     Observation,
     Phase,
+    SiteConfig,
+    SiteController,
+    SiteControllerConfig,
+    TrainingOrder,
 )
 from ebb.gateway.config import Config
 from ebb.gateway.servers import LiveFleet
@@ -92,14 +95,17 @@ class Operator:
         self._period = ControllerConfig().period_seconds
         simulated = FleetConfig()
         simulated.servers = max(2, len(fleet.servers))  # It adapts when there are more or fewer.
-        self._controller = Controller(ControllerConfig(), simulated)
+        training = [job.simulated() for job in fleet.training.all]
+        self._controller = SiteController(SiteControllerConfig(), SiteConfig(simulated, training))
+        self._passing_on: asyncio.Future[None] | None = None
         self._recent: deque[float] = deque(maxlen=round(_BASELINE_SECONDS / self._period))
         self._ends = 0.0
         self._offset = time.time() - self.now
         self._stepped = self.now  # When the controller last looked, here or at another copy.
         self._told_watts: float | None = None
         self.log = PowerLog()
-        self.watts = 0.0
+        self.watts = 0.0  # Of the whole site.
+        self._serving_watts = 0.0
         self.working = 0
         self.metered = 0  # Servers whose power is measured rather than estimated.
 
@@ -143,7 +149,8 @@ class Operator:
             "now": self.now,
             "stepped": self._stepped,
             "ends": self._ends,
-            "watts": self.watts,
+            "watts": self._serving_watts,
+            "training": self._fleet.training.memory(),
             "recent": list(self._recent),
             "controller": self._controller.save(),
         }
@@ -155,6 +162,7 @@ class Operator:
         self._stepped = memory["stepped"] + shift
         self._ends = memory["ends"] + shift
         self._told_watts = memory["watts"]
+        self._fleet.training.recall(memory["training"])
         self._recent.clear()
         self._recent.extend(memory["recent"])
 
@@ -165,8 +173,9 @@ class Operator:
         self.working = len(fleet.working)
         if estimated and not fleet.others.leading and self._told_watts is not None:
             watts = self._told_watts
-        self.watts = watts
-        self.log.add(self.unix_time, seconds, watts)
+        self._serving_watts = watts
+        self.watts = watts + fleet.training.watts
+        self.log.add(self.unix_time, seconds, self.watts)
 
     async def watch(self, seconds: float) -> None:
         """What a copy does once a second while another one leads."""
@@ -184,24 +193,36 @@ class Operator:
         before = self.phase
         now = self.now
         since, self._stepped = max(seconds, now - self._stepped), now
-        settings = self._controller.step(
+        orders = self._controller.step(
             Observation(
                 now=now,
                 seconds=since,
-                watts=self.watts,
+                watts=self._serving_watts,
                 working=working,
                 asleep=fleet.asleep,
                 held=fleet.others.held(fleet.held),
                 settings=fleet.settings,
                 totals=fleet.others.totals(fleet.totals),
-            )
+            ),
+            fleet.training.seen(),
         )
-        if settings is not None:
-            fleet.apply(settings)
+        if orders.serving is not None:
+            fleet.apply(orders.serving)
+        if fleet.training.all and (self._passing_on is None or self._passing_on.done()):
+            # An agent that does not answer must not hold up the next step.
+            self._passing_on = asyncio.ensure_future(self._tell_jobs(orders.training))
         fleet.release(seconds)
         if self.phase is not before:
             log.info("%s is over, now %s", before.name.lower(), self.phase.name.lower())
         fleet.others.tell()
+
+    async def _tell_jobs(self, orders: list[TrainingOrder]) -> None:
+        others = self._fleet.others
+        term = others.term
+        if not others.may_steer():
+            return
+        if not await self._fleet.training.apply(orders, term) and term == others.term:
+            others.overruled()
 
     async def run(self) -> None:
         last = self.now
@@ -218,6 +239,7 @@ class Operator:
 
     def status(self) -> dict[str, Any]:
         controller = self._controller
+        serving = controller.serving
         event = self.phase is Phase.EVENT
         return {
             "phase": self.phase.name.lower(),
@@ -226,8 +248,9 @@ class Operator:
             "target_watts": round(controller.target_watts) if event else None,
             "seconds_left": round(self.seconds_left) if event else None,
             "shortfall_watts": round(controller.shortfall_watts),
-            "ceiling_watts": round(controller.ceiling_watts),
-            "effort": round(controller.plan.effort, 2),
+            "ceiling_watts": round(serving.ceiling_watts),
+            "effort": round(serving.plan.effort, 2),
+            "training": self._fleet.training.status(),
             "held_requests": self._fleet.others.held(self._fleet.held),
             "servers": [
                 {

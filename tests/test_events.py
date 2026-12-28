@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from ebb._engine import Replay
+from ebb._engine import Replay, TrainingJobConfig
 from ebb.cli import main
 from ebb.events import hold_lowest, run_event
 
@@ -48,3 +48,22 @@ def test_the_target_can_be_a_promised_level() -> None:
         run_event(replay, start, 0.2, watts=480_000)
     with pytest.raises(ValueError, match="either a cut or a level"):
         run_event(replay, start)
+
+
+def test_training_jobs_make_a_deep_cut_possible_and_lose_no_work() -> None:
+    replay = Replay.parse(REPLAY.read_bytes())
+    start = replay.common_start + 62 * 3600 + 1800  # Requests alone cannot give up 25% here.
+    result = run_event(replay, start, 0.4, 10, 5, training=[TrainingJobConfig()] * 2)
+    assert result.kept
+    assert result.shortfall == 0
+    assert result.urgent_total <= 1.1
+    assert all(570 <= delay <= 660 for delay in result.training_delay)
+    assert result.repeated_steps == [0, 0]
+
+
+def test_the_command_says_what_an_event_costs_training(capsys: pytest.CaptureFixture[str]) -> None:
+    command = ["event", "--cut", "30%", "--minutes", "6", "--training", "1", "--replay"]
+    assert main([*command, str(REPLAY)]) == 0
+    printed = capsys.readouterr().out
+    assert "1,000 GPUs that answer and 512 that train" in printed
+    assert "training is behind by" in printed

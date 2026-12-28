@@ -20,6 +20,9 @@
 #include "ebb/replay.hpp"
 #include "ebb/server.hpp"
 #include "ebb/settings.hpp"
+#include "ebb/site.hpp"
+#include "ebb/site_controller.hpp"
+#include "ebb/training.hpp"
 
 namespace nb = nanobind;
 using namespace nb::literals;
@@ -414,4 +417,136 @@ NB_MODULE(_engine, m) {
       .def_prop_ro("shortfall_watts", &ebb::Controller::shortfall_watts)
       .def_prop_ro("ceiling_watts", &ebb::Controller::ceiling_watts)
       .def_prop_ro("demand", &ebb::Controller::demand);
+
+  nb::class_<ebb::TrainingHardware>(m, "TrainingHardware", "One server with eight GPUs that train.")
+      .def(nb::init<>())
+      .def_rw("gpus", &ebb::TrainingHardware::gpus)
+      .def_rw("full_cap", &ebb::TrainingHardware::full_cap)
+      .def_rw("lowest_cap", &ebb::TrainingHardware::lowest_cap)
+      .def_rw("training_watts", &ebb::TrainingHardware::training_watts)
+      .def_rw("holding_watts", &ebb::TrainingHardware::holding_watts)
+      .def("watts", &ebb::TrainingHardware::watts, "cap"_a)
+      .def("speed", &ebb::TrainingHardware::speed, "cap"_a);
+
+  nb::class_<ebb::TrainingJobConfig>(m, "TrainingJobConfig")
+      .def(nb::init<>())
+      .def_rw("hardware", &ebb::TrainingJobConfig::hardware)
+      .def_rw("servers", &ebb::TrainingJobConfig::servers)
+      .def_rw("step_seconds", &ebb::TrainingJobConfig::step_seconds)
+      .def_rw("save_seconds", &ebb::TrainingJobConfig::save_seconds)
+      .def_rw("save_every", &ebb::TrainingJobConfig::save_every)
+      .def_rw("load_seconds", &ebb::TrainingJobConfig::load_seconds)
+      .def_rw("can_slow", &ebb::TrainingJobConfig::can_slow);
+
+  nb::class_<ebb::TrainingOrder>(m, "TrainingOrder", "What a training job is told to do.")
+      .def(
+          "__init__",
+          [](ebb::TrainingOrder* self, double cap, bool pause) {
+            new (self) ebb::TrainingOrder{cap, pause};
+          },
+          "cap"_a = 700.0, "pause"_a = false)
+      .def_ro("cap", &ebb::TrainingOrder::cap)
+      .def_ro("pause", &ebb::TrainingOrder::pause);
+
+  nb::enum_<ebb::TrainingJob::State>(m, "TrainingState")
+      .value("TRAINING", ebb::TrainingJob::State::kTraining)
+      .value("SAVING", ebb::TrainingJob::State::kSaving)
+      .value("PAUSED", ebb::TrainingJob::State::kPaused)
+      .value("LOADING", ebb::TrainingJob::State::kLoading);
+
+  nb::class_<ebb::TrainingJob>(m, "TrainingJob", "Many servers that train one model in step.")
+      .def("obey", &ebb::TrainingJob::obey, "order"_a)
+      .def("crash", &ebb::TrainingJob::crash)
+      .def_prop_ro("order", &ebb::TrainingJob::order)
+      .def_prop_ro("state", &ebb::TrainingJob::state)
+      .def_prop_ro("watts", &ebb::TrainingJob::watts)
+      .def_prop_ro("steps", &ebb::TrainingJob::steps)
+      .def_prop_ro("saved_steps", &ebb::TrainingJob::saved_steps)
+      .def_prop_ro("repeated_steps", &ebb::TrainingJob::repeated_steps);
+
+  nb::class_<ebb::SiteConfig>(m, "SiteConfig")
+      .def(
+          "__init__",
+          [](ebb::SiteConfig* self, const ebb::FleetConfig& fleet,
+             std::vector<ebb::TrainingJobConfig> training) {
+            new (self) ebb::SiteConfig{fleet, std::move(training)};
+          },
+          "fleet"_a = ebb::FleetConfig{}, "training"_a = std::vector<ebb::TrainingJobConfig>{})
+      .def_rw("fleet", &ebb::SiteConfig::fleet)
+      .def_rw("training", &ebb::SiteConfig::training);
+
+  nb::class_<ebb::SitePower>(m, "SitePower", "Average power, in watts.")
+      .def_ro("serving", &ebb::SitePower::serving)
+      .def_ro("training", &ebb::SitePower::training)
+      .def_prop_ro("total", &ebb::SitePower::total);
+
+  nb::class_<ebb::TrainingSeen>(m, "TrainingSeen", "What the controller sees of a training job.")
+      .def(
+          "__init__",
+          [](ebb::TrainingSeen* self, double watts, bool listens) {
+            new (self) ebb::TrainingSeen{watts, listens};
+          },
+          "watts"_a, "listens"_a);
+
+  nb::class_<ebb::SiteOrders>(m, "SiteOrders", "What the controller of a site wants to change.")
+      .def_ro("serving", &ebb::SiteOrders::serving)
+      .def_ro("training", &ebb::SiteOrders::training);
+
+  nb::class_<ebb::Site>(m, "Site",
+                        "A fleet that answers requests, and the training jobs beside it.")
+      .def(
+          "__init__",
+          [](ebb::Site* self, const ebb::SiteConfig& config, std::shared_ptr<ebb::Replay> replay,
+             std::int64_t start) { new (self) ebb::Site(config, std::move(replay), start); },
+          "config"_a, "replay"_a, "start"_a)
+      .def("advance", &ebb::Site::advance, "seconds"_a, nb::call_guard<nb::gil_scoped_release>(),
+           "Run for `seconds` and return the average power.")
+      .def(
+          "twin", [](const ebb::Site& site) { return ebb::Site(site); },
+          "Return a copy that will receive exactly the same requests.")
+      .def_prop_ro("now", &ebb::Site::now)
+      .def_prop_ro(
+          "fleet", [](ebb::Site& site) -> ebb::Fleet& { return site.fleet(); },
+          nb::rv_policy::reference_internal)
+      .def_prop_ro(
+          "training",
+          [](nb::handle self) {
+            nb::list jobs;
+            for (ebb::TrainingJob& job : nb::cast<ebb::Site&>(self).training()) {
+              jobs.append(nb::cast(&job, nb::rv_policy::reference_internal, self));
+            }
+            return jobs;
+          },
+          nb::sig("def training(self) -> list[TrainingJob]"));
+
+  nb::class_<ebb::SiteControllerConfig>(m, "SiteControllerConfig")
+      .def(nb::init<>())
+      .def_rw("serving", &ebb::SiteControllerConfig::serving)
+      .def_rw("most_serving_effort", &ebb::SiteControllerConfig::most_serving_effort)
+      .def_rw("ease_seconds", &ebb::SiteControllerConfig::ease_seconds);
+
+  nb::class_<ebb::SiteController>(m, "SiteController", "Runs a whole site through a grid event.")
+      .def(nb::init<const ebb::SiteControllerConfig&, const ebb::SiteConfig&>(), "config"_a,
+           "site"_a)
+      .def("start_event", &ebb::SiteController::start_event, "now"_a, "watts"_a, "seconds"_a)
+      .def("end_event", &ebb::SiteController::end_event)
+      .def("step", nb::overload_cast<ebb::Site&, const ebb::SitePower&>(&ebb::SiteController::step),
+           "site"_a, "power"_a)
+      .def(
+          "step",
+          [](ebb::SiteController& self, const ebb::Observation& serving,
+             std::vector<ebb::TrainingSeen> training) {
+            return self.step(ebb::SiteObservation{serving, std::move(training)});
+          },
+          "serving"_a, "training"_a,
+          "Say how the servers and training jobs should run from now on.")
+      .def("save", &ebb::SiteController::save,
+           "Everything the controller remembers, so that another one can carry on.")
+      .def("restore", &ebb::SiteController::restore, "saved"_a, "shift"_a)
+      .def_prop_ro("phase", &ebb::SiteController::phase)
+      .def_prop_ro("target_watts", &ebb::SiteController::target_watts)
+      .def_prop_ro("shortfall_watts", &ebb::SiteController::shortfall_watts)
+      .def_prop_ro("training_level", &ebb::SiteController::training_level)
+      .def_prop_ro("deepest_training_level", &ebb::SiteController::deepest_training_level)
+      .def_prop_ro("serving", &ebb::SiteController::serving, nb::rv_policy::reference_internal);
 }

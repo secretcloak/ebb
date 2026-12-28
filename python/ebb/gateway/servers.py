@@ -19,6 +19,7 @@ import aiohttp
 from ebb._engine import Duty, Hardware, Priority, Settings, Totals, duties, fit
 from ebb.gateway.config import Config
 from ebb.gateway.machines import Agent
+from ebb.gateway.training_jobs import TrainingJobs
 
 log = logging.getLogger("ebb.gateway")
 
@@ -240,6 +241,8 @@ class LiveFleet:
     def __init__(self, config: Config, session: aiohttp.ClientSession) -> None:
         self.servers: list[LiveServer] = []
         self.agents: list[Agent] = []  # One for each machine, also for those without a server.
+        self.training = TrainingJobs(config, session)
+        self.agents += self.training.agents
         self.settings = Settings()
         self.totals = [Totals(), Totals(), Totals()]
         self.hardware = Hardware()
@@ -307,9 +310,13 @@ class LiveFleet:
         return [server for server in self.servers if server.state not in _USELESS]
 
     async def read_watts(self) -> tuple[float, int]:
-        """Average power since the last call, and how many servers it had to be estimated for."""
+        """Average power since the last call, and how many servers it had to be estimated for.
+
+        Machines that train are read too, but not counted.
+        """
         await asyncio.gather(*(agent.read() for agent in self.agents))
-        watts = sum(agent.watts for agent in self.agents if agent.watts is not None)
+        apart = set(self.training.agents)
+        watts = sum(a.watts for a in self.agents if a.watts is not None and a not in apart)
         blind = [s for s in self.servers if s.agent is None or s.agent.watts is None]
         return watts + sum(s.estimate_watts(self.hardware) for s in blind), len(blind)
 

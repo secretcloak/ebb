@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <type_traits>
 
@@ -50,6 +51,12 @@ void Controller::end_event() {
   phase_ = Phase::kRecovery;
   shortfall_ = 0;
   correction_ = kFirstGuess * ceiling_;
+}
+
+double Controller::effort_within(double watts, int asleep) const {
+  const double limit = watts * (1.0 - config_.safety_margin) - correction_;
+  const Plan plan = planner_.within(demand_, limit, asleep);
+  return plan.watts <= limit ? plan.effort : std::numeric_limits<double>::infinity();
 }
 
 void Controller::measure(const Observation& seen) {

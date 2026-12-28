@@ -74,14 +74,19 @@ What if something else breaks in the middle of an event? In nine [failure drills
 servers to a silent grid operator, Ebb kept its promise every time. One drill first failed, on power meters
 that got stuck, and led to a fix.
 
+[Training jobs](docs/training.md) step back first, because nobody waits for them. In simulation, a site that
+also trains models kept all 40 cuts of 10% to 40%, and the slowest 1% of urgent requests took 2% longer at
+most. Without touching training, it would have kept 16. A real PyTorch job that was paused and then killed
+during a live grid event finished with the same weights as an undisturbed one, bit for bit.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |
 | --- | --- | --- |
-| 1. Show it | Traffic replay, GPU fleet simulator, first controller, browser demo | In progress |
-| 2. Trust it | Forecasts, calibrated promises, signed evidence, a check against a real GPU | In progress |
-| 3. Run it | A gateway for live AI requests, Kubernetes, failover | In progress |
-| 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | Planned |
+| 1. Show it | Traffic replay, GPU fleet simulator, first controller, browser demo | Done |
+| 2. Trust it | Forecasts, calibrated promises, signed evidence, a check against a real GPU | Done, except for the real GPU |
+| 3. Run it | A gateway for live AI requests, Kubernetes, failover | Done |
+| 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | In progress |
 | 5. Connect it | A power network, several sites, a market | Planned |
 | 6. Open it | Private proofs, a public benchmark, comparison with other systems | Planned |
 
@@ -90,8 +95,8 @@ real server with four H100 GPUs, then tested on 57 runs that it had not seen. Th
 4.6% and the worst was 8.6%. [The details](docs/assumptions.md#speed-and-power-of-a-server) also list
 what is still assumed.
 
-Everything here is a simulation until stage 2 checks it against a rented GPU and stage 3 connects it
-to live ones. Results will say so wherever they appear.
+No result here comes from a real GPU yet. The gateway, the agents and the cluster are real, and the GPUs behind
+them are simulated. Results say so wherever they appear.
 
 ## Try it
 

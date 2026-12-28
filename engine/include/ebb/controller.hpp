@@ -34,8 +34,16 @@ class Controller {
   // Asks for at most `watts` from `now` until `seconds` later.
   void start_event(double now, double watts, double seconds);
 
+  // Changes how much power the event leaves. The controller of a whole site does this when other
+  // parts of the site need more or less.
+  void set_target(double watts) { target_ = watts; }
+
   // Ends the event early.
   void end_event();
+
+  // How much requests would have to give up, from 0 to 3, to stay at or below `watts` now. More
+  // than 3 if that is not possible.
+  double effort_within(double watts, int asleep) const;
 
   // Looks at the fleet and says how it should run from now on, or nothing if it may stay as it is.
   // Call it about once every period.

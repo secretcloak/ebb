@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ebb import __version__
-from ebb._engine import Priority, Replay
+from ebb._engine import Priority, Replay, TrainingJobConfig
 from ebb.events import run_event
 from ebb.replay import PriorityMix, encode, load_azure, with_mix
 from ebb.sources import SOURCES, ChecksumError, data_dir, fetch
@@ -89,9 +89,14 @@ def _percent(value: str) -> float:
 def _event(args: argparse.Namespace) -> int:
     replay = Replay.parse(args.replay.read_bytes())
     start = replay.common_start + round(args.hour * 3600)
-    result = run_event(replay, start, args.cut, args.minutes, recovery_minutes=0)
+    job = TrainingJobConfig()
+    training = [job] * args.training
+    result = run_event(replay, start, args.cut, args.minutes, recovery_minutes=0, training=training)
     reached = "never" if result.reached_after is None else f"after {result.reached_after} s"
-    print(f"Simulated: 1,000 GPUs, a {args.cut:.0%} cut for {args.minutes} minutes")
+    gpus = "1,000 GPUs"
+    if training:
+        gpus += f" that answer and {job.servers * job.hardware.gpus * len(training):,} that train"
+    print(f"Simulated: {gpus}, a {args.cut:.0%} cut for {args.minutes} minutes")
     print(f"  power before               {result.baseline / 1e3:7.0f} kW")
     print(f"  target                     {result.target / 1e3:7.0f} kW, reached {reached}")
     print(f"  average during the event   {result.average / 1e3:7.0f} kW")
@@ -101,6 +106,10 @@ def _event(args: argparse.Namespace) -> int:
     print(f"  slowest 1% of urgent       {result.urgent_total:7.2f} x a normal day")
     print(f"  slowest 1% of standard     {result.standard_total:7.2f} x a normal day")
     print(f"  most flexible work waiting {result.held:7,} requests")
+    if training:
+        delay = sum(result.training_delay) / len(training) / 60
+        print(f"  training is behind by      {delay:7.1f} minutes")
+        print(f"  training steps done twice  {sum(result.repeated_steps):7,}")
     print("  kept" if result.kept else "  not kept")
     return 0 if result.kept else 3
 
@@ -301,6 +310,9 @@ def _parser() -> argparse.ArgumentParser:
     event.add_argument("--cut", type=_percent, default=0.25, help="how much power (default: 25%%)")
     event.add_argument("--hour", type=float, default=14.5, help="hours into the recording")
     event.add_argument("--minutes", type=int, default=30, help="how long it lasts")
+    event.add_argument(
+        "--training", type=int, default=0, help="training jobs with 512 GPUs each (default: none)"
+    )
     event.add_argument("--replay", type=Path, default=Path("data/replays/azure-2024.ebbr"))
     event.set_defaults(run=_event)
 

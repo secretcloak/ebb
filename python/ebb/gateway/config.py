@@ -6,7 +6,7 @@ import os
 import socket
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -69,6 +69,27 @@ class ClusterConfig:
 
 
 @dataclass(frozen=True)
+class TrainingConfig:
+    """A training job on machines of its own, that `ebb.training` connects to the gateway."""
+
+    name: str
+    machines: int
+    agents: tuple[str, ...] = ()  # Without them, its power is estimated and it cannot be slowed.
+    pods: str | None = None  # In Kubernetes: the labels of its pods, instead of agents.
+    gpus: int = 8  # Of each machine.
+    gpu_watts: float = 700.0  # What a GPU may draw on a normal day.
+    watts: float = 7920.0  # Of a machine that trains.
+    holding_watts: float = 2276.0  # Of a machine whose job is paused.
+    step_seconds: float = 5.0
+
+    def __post_init__(self) -> None:
+        if self.machines < 1 or self.step_seconds <= 0:
+            raise ValueError(f"training: {self.name} needs a machine, and steps take some time")
+        if not 0 < self.holding_watts < self.watts:
+            raise ValueError(f"training: {self.name} has to use less power while it is paused")
+
+
+@dataclass(frozen=True)
 class Config:
     servers: tuple[ServerConfig, ...] = ()
     clients: tuple[Client, ...] = ()  # If there are none, anyone may send requests.
@@ -76,6 +97,8 @@ class Config:
     server_key: str | None = None  # Sent to the AI servers.
     agent_key: str | None = None  # Sent to the agents.
     copies_key: str | None = None  # Copies of the gateway know each other by it.
+    training: tuple[TrainingConfig, ...] = ()  # The most important job first.
+    training_key: str | None = None  # Training jobs identify themselves with it.
     default_priority: Priority = Priority.URGENT
     grid: GridConfig | None = None
     cluster: ClusterConfig | None = None  # Look for servers in Kubernetes.
@@ -88,6 +111,10 @@ class Config:
             raise ValueError("two servers have the same url")
         if len({client.key for client in self.clients}) < len(self.clients):
             raise ValueError("two clients have the same key")
+        if len({job.name for job in self.training}) < len(self.training):
+            raise ValueError("two training jobs have the same name")
+        if self.cluster is None and any(job.pods is not None for job in self.training):
+            raise ValueError("training: pods can only be found in Kubernetes")
         if self.cluster is not None and self.cluster.lease is not None and not self.copies_key:
             raise ValueError("several copies of the gateway need a copies_key")
 
@@ -125,6 +152,8 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
             "server_key_env",
             "agent_key_env",
             "copies_key_env",
+            "training",
+            "training_key_env",
             "default_priority",
             "openadr",
             "kubernetes",
@@ -164,6 +193,11 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
             callback_url=entry.get("callback_url"),
             ca_file=Path(entry["ca_file"]) if "ca_file" in entry else None,
         )
+    training = []
+    for entry in table.get("training", []):
+        _known(entry, {field.name for field in fields(TrainingConfig)}, "training")
+        agents = tuple(url.rstrip("/") for url in entry.get("agents", []))
+        training.append(TrainingConfig(**{**entry, "agents": agents}))
     cluster = None
     if (entry := table.get("kubernetes")) is not None:
         names = {"servers", "namespace", "server_port", "agents", "agent_port", "agent_namespace"}
@@ -176,6 +210,8 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
         server_key=secret(table["server_key_env"]) if "server_key_env" in table else None,
         agent_key=secret(table["agent_key_env"]) if "agent_key_env" in table else None,
         copies_key=secret(table["copies_key_env"]) if "copies_key_env" in table else None,
+        training=tuple(training),
+        training_key=secret(table["training_key_env"]) if "training_key_env" in table else None,
         default_priority=parse_priority(table.get("default_priority", "urgent")),
         grid=grid,
         cluster=cluster,

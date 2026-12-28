@@ -29,6 +29,7 @@ class Agent:
         self.servers: set[LiveServer] = set()  # The AI servers on this machine.
         self.clock = math.nan  # What the agent last said, or NaN if that is not known.
         self.watts: float | None = None  # Since the last reading, or None if it is unknown.
+        self.cap = math.nan  # What it last said that each GPU may draw, in watts.
         self._session = session
         self._headers = {"Authorization": f"Bearer {key}"} if key else {}
         self._last: tuple[float, float] | None = None
@@ -55,8 +56,9 @@ class Agent:
                 found: dict[str, Any] = await reply.json()
             seconds, joules = float(found["seconds"]), float(found["joules"])
             self.clock = float(found["clock"])
+            self.cap = float(found.get("limit", math.nan))
         except _FAILURES as error:
-            self.clock = math.nan
+            self.clock = self.cap = math.nan
             self._note(error)
             return
         self._note(None)
@@ -83,10 +85,23 @@ class Agent:
         again = clock < 1 and time.monotonic() - self._said > _REPEAT
         if abs(clock - self.clock) < 1e-6 and not again:
             return True
+        return await self._set({"share": clock, "term": term})
+
+    async def limit(self, cap: float, usual: float, term: int = 0) -> bool:
+        """Let no GPU of this machine draw more than ``cap`` watts. Its clock is left alone.
+
+        The answer means the same as that of `obey`.
+        """
+        again = cap < usual and time.monotonic() - self._said > _REPEAT
+        if abs(cap - self.cap) < 0.5 and not again:
+            return True
+        return await self._set({"share": 1, "watts": cap, "term": term})
+
+    async def _set(self, order: dict[str, float]) -> bool:
         try:
             async with self._session.post(
                 f"{self.url}/clock",
-                json={"share": clock, "term": term},
+                json=order,
                 headers=self._headers,
                 timeout=_SET,
             ) as reply:
@@ -97,6 +112,7 @@ class Agent:
             # The server itself may well work. Without the agent it just stays as fast as it is.
             self._note(error)
             return True
-        self.clock = clock
+        self.clock = order["share"]
+        self.cap = order.get("watts", 0.0)
         self._said = time.monotonic()
         return True

@@ -20,6 +20,8 @@ type fake struct {
 	joules  float64
 	wraps   float64
 	share   float64
+	watts   float64
+	limits  int // How often its power was limited or released.
 	failure error
 }
 
@@ -28,6 +30,14 @@ func (f *fake) Joules() (float64, float64, error) { return f.joules, f.wraps, f.
 func (f *fake) LimitClock(share float64) error {
 	if f.failure == nil {
 		f.share = share
+	}
+	return f.failure
+}
+
+func (f *fake) LimitPower(watts float64) error {
+	if f.failure == nil {
+		f.watts = watts
+		f.limits++
 	}
 	return f.failure
 }
@@ -106,7 +116,7 @@ func TestClocksReturnToFullSpeedWhenTheGatewayFallsSilent(t *testing.T) {
 	defer stop()
 	go c.Run(ctx, 5*time.Millisecond)
 	for range 10 { // As long as it repeats itself, the limit stays.
-		if err := c.Set(0.6, 0); err != nil {
+		if err := c.Set(0.6, 0, 0); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -123,7 +133,7 @@ func TestClocksReturnToFullSpeedWhenTheGatewayFallsSilent(t *testing.T) {
 func TestOneBrokenGPUDoesNotKeepTheOthersFast(t *testing.T) {
 	bad, good := &fake{failure: errors.New("gone")}, &fake{share: 1}
 	c := NewClocks([]GPU{bad, good}, time.Minute)
-	if err := c.Set(0.5, 0); err == nil {
+	if err := c.Set(0.5, 0, 0); err == nil {
 		t.Error("the failure was hidden")
 	}
 	if good.share != 0.5 {
@@ -155,6 +165,41 @@ func TestAReplacedGatewayIsRefused(t *testing.T) {
 	time.Sleep(60 * time.Millisecond)
 	if got := ask(h, "POST", "/clock", "", `{"share": 0.9, "term": 1}`).Code; got != 200 {
 		t.Errorf("after a silence a gateway that counts from 1 was answered with %d", got)
+	}
+}
+
+func TestPowerIsLimitedOnlyIfTheGatewayAsks(t *testing.T) {
+	gpu := &fake{}
+	c := NewClocks([]GPU{gpu}, time.Minute)
+	if err := errors.Join(c.Release(), c.Set(0.6, 0, 1), c.Release()); err != nil {
+		t.Fatal(err)
+	}
+	if gpu.limits != 0 {
+		t.Error("a limit that the owner may have set was changed")
+	}
+	h := Handler(NewMeter(nil, 0), c, "")
+	for _, step := range []struct {
+		body  string
+		code  int
+		watts float64
+	}{
+		{`{"share": 1, "watts": 400, "term": 1}`, 200, 400},
+		{`{"share": 1, "watts": 400, "term": 1}`, 200, 400},
+		{`{"share": 1, "watts": -5, "term": 1}`, 400, 400},
+		{`{"share": 1, "watts": 700, "term": 0}`, 409, 400},
+		{`{"share": 1, "watts": 700, "term": 1}`, 200, 700},
+	} {
+		if got := ask(h, "POST", "/clock", "", step.body).Code; got != step.code || gpu.watts != step.watts {
+			t.Errorf("%s: %d and %v W, want %d and %v W", step.body, got, gpu.watts, step.code, step.watts)
+		}
+	}
+	if gpu.limits != 2 {
+		t.Errorf("the limit was set %d times", gpu.limits)
+	}
+	c.ends = time.Now().Add(-time.Second)
+	c.expire()
+	if gpu.watts != 0 || c.Watts() != 0 {
+		t.Error("the limit stayed when the gateway fell silent")
 	}
 }
 
@@ -300,6 +345,18 @@ func TestGPUsBehindNVIDIAsLibrary(t *testing.T) {
 	}
 	if _, err := os.Stat(limit); !os.IsNotExist(err) {
 		t.Error("the limit is still there")
+	}
+	power := filepath.Join(folder, "gpu0.limit")
+	for _, step := range []struct {
+		watts float64
+		want  string
+	}{{400, "400000\n"}, {50, "200000\n"}, {0, "700000\n"}} {
+		if err := gpus[0].LimitPower(step.watts); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := os.ReadFile(power); string(got) != step.want {
+			t.Errorf("a limit of %v W became %q mW", step.watts, got)
+		}
 	}
 	if err := os.Remove(filepath.Join(folder, "gpu0.energy")); err != nil {
 		t.Fatal(err)

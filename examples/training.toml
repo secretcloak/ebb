@@ -1,0 +1,27 @@
+# ebb gateway --config examples/training.toml
+# Four simulated servers from `ebb stand-ins`, and the training job of examples/train.py.
+
+default_priority = "standard"
+operator_key_env = "EBB_OPERATOR_KEY"
+
+[[servers]]
+url = "http://127.0.0.1:9000/0"
+agent = "http://127.0.0.1:9000/0/agent"
+
+[[servers]]
+url = "http://127.0.0.1:9000/1"
+agent = "http://127.0.0.1:9000/1/agent"
+
+[[servers]]
+url = "http://127.0.0.1:9000/2"
+agent = "http://127.0.0.1:9000/2/agent"
+
+[[servers]]
+url = "http://127.0.0.1:9000/3"
+agent = "http://127.0.0.1:9000/3/agent"
+
+# It really trains, on this computer's processor. Its power is that of a machine with 8 GPUs.
+[[training]]
+name = "writer"
+machines = 1
+step_seconds = 0.1
