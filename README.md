@@ -52,13 +52,19 @@ Ebb also [scores each event](docs/settlement.md) the way PJM, the largest US gri
 simulations PJM's rule was wrong by 21% for the average event. The method that its market monitor
 proposes was wrong by 2%.
 
+The controller also runs outside the simulation. A [gateway](docs/gateway.md) puts it in front of live AI
+servers, and apps that speak OpenAI's protocol connect by changing one address. It is made for vLLM. So
+far it has been tested with stand-ins, in which only the GPU is simulated. In a
+[test in real time](docs/gateway.md#a-test-in-real-time) it cut the power of 16 servers by 20% within 9
+seconds and held it for half an hour, and urgent requests took no longer than without it.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |
 | --- | --- | --- |
 | 1. Show it | Traffic replay, GPU fleet simulator, first controller, browser demo | In progress |
 | 2. Trust it | Forecasts, calibrated promises, signed evidence, a check against a real GPU | In progress |
-| 3. Run it | A gateway for live AI requests, Kubernetes, failover | Planned |
+| 3. Run it | A gateway for live AI requests, Kubernetes, failover | In progress |
 | 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | Planned |
 | 5. Connect it | A power network, several sites, a market | Planned |
 | 6. Open it | Private proofs, a public benchmark, comparison with other systems | Planned |
@@ -85,6 +91,15 @@ Simulate a grid emergency:
 
 ```sh
 ebb event --cut 25%
+```
+
+Put a live gateway in front of eight simulated servers, and send it recorded traffic:
+
+```sh
+pip install -e '.[gateway]'
+ebb stand-ins &
+ebb gateway --stand-ins http://127.0.0.1:9000 &
+ebb traffic http://127.0.0.1:8080
 ```
 
 Make receipts for simulated events, and check one:

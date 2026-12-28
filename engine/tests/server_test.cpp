@@ -3,6 +3,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 
 #include "ebb/random.hpp"
@@ -140,4 +141,33 @@ TEST_CASE("a server finishes its work before it sleeps, and takes time to wake")
   server.advance(75 + kHardware.wake_seconds, done);
   REQUIRE(done.size() == 2);
   CHECK(done[1].first_token > 70 + kHardware.wake_seconds);
+}
+
+TEST_CASE("a server reports how far each answer has come") {
+  Server server(kShared, {});
+  server.submit(request(0.0, 100, 50));
+  server.submit(request(0.1, 100, 400));
+  std::vector<ebb::Progress> progress;
+  std::vector<Completion> done;
+  std::array<int, 2> before{};
+  int seen_first = 0;
+  while (done.size() < 2) {
+    server.advance(server.now() + 0.05, done);
+    progress.clear();
+    server.progress(progress);
+    for (const ebb::Progress& p : progress) {
+      const std::size_t i = p.request.generated_tokens == 50 ? 0 : 1;
+      CHECK(p.tokens >= before[i]);
+      CHECK(p.tokens >= 1);
+      CHECK(p.tokens < p.request.generated_tokens);
+      before[i] = p.tokens;
+      seen_first += i == 0;
+    }
+  }
+  CHECK(seen_first > 5);
+  CHECK(before[0] >= 45);
+  CHECK(before[1] >= 390);
+  progress.clear();
+  server.progress(progress);
+  CHECK(progress.empty());
 }

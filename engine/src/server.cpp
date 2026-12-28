@@ -150,6 +150,14 @@ void Server::finish_round(std::vector<Completion>& done) {
   }
 }
 
+void Server::progress(std::vector<Progress>& out) const {
+  const std::uint64_t finished_rounds = in_round_ ? round_ - 1 : round_;
+  for (const Running& r : running_) {
+    const auto left = static_cast<int>(r.last_round - finished_rounds);
+    out.push_back({r.request, r.request.generated_tokens - left});
+  }
+}
+
 double Server::advance(double until, std::vector<Completion>& done) {
   double joules = 0;
   const auto pass_time = [&](double to, double watts) {

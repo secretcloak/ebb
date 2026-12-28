@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "test_replay.hpp"
@@ -148,4 +149,59 @@ TEST_CASE("pools that do not fit are refused") {
   settings.urgent_servers = 40;
   settings.standard_servers = 20;
   CHECK_THROWS(trial.fleet.apply(settings));
+}
+
+TEST_CASE("live servers can be controlled from observations alone") {
+  FleetConfig config;
+  config.servers = 40;
+  Controller controller{{}, config};
+  ebb::Observation seen;
+  seen.working = config.servers;
+  seen.seconds = 1;
+  seen.watts = 80'000;
+  const auto second = [&] {
+    seen.now += 1;
+    for (ebb::Totals& t : seen.totals) {
+      t.requests += 10;
+      t.prompt_tokens += 10 * 1000;
+      t.finished += 10;
+      t.finished_answer_tokens += 10 * 200;
+    }
+    return controller.step(seen);
+  };
+  for (int i = 0; i < 300; ++i) CHECK_FALSE(second().has_value());
+  CHECK(controller.demand()[0].requests == doctest::Approx(10).epsilon(0.01));
+  CHECK(controller.demand()[0].answer_tokens == doctest::Approx(2000).epsilon(0.01));
+
+  controller.start_event(seen.now, 60'000, 1200);
+  const std::optional<ebb::Settings> orders = second();
+  REQUIRE(orders.has_value());
+  CHECK(orders->pooled);
+  CHECK(orders->sleeping_servers > 0);
+  CHECK(controller.plan().watts <= 60'000);
+
+  // Nothing is waiting any more when the event ends, so the fleet goes straight back to normal.
+  seen.settings = *orders;
+  controller.end_event();
+  CHECK(second() == ebb::Settings{});
+  CHECK(controller.phase() == Phase::kNormal);
+  CHECK_FALSE(second().has_value());
+}
+
+TEST_CASE("with one server left, an event holds flexible work and reports the shortfall") {
+  FleetConfig config;
+  config.servers = 4;
+  Controller controller{{}, config};
+  ebb::Observation seen;
+  seen.working = 4;
+  seen.watts = 8'000;
+  for (seen.now = 1; seen.now < 120; ++seen.now) controller.step(seen);
+  controller.start_event(seen.now, 1'000, 600);
+  seen.working = 1;
+  seen.watts = 2'100;
+  const std::optional<ebb::Settings> orders = controller.step(seen);
+  REQUIRE(orders.has_value());
+  CHECK_FALSE(orders->pooled);
+  CHECK(orders->flexible_per_second == 0);
+  CHECK(controller.shortfall_watts() == doctest::Approx(1'100));
 }

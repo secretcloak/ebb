@@ -1,0 +1,23 @@
+# ebb gateway --config examples/gateway.toml
+# Keys never go in this file. It names the environment variables that hold them.
+
+default_priority = "standard"        # For requests that do not say.
+operator_key_env = "EBB_OPERATOR_KEY" # Who has it may start and end grid events.
+
+[[servers]]
+url = "http://10.0.0.11:8000"   # vLLM, started with --enable-sleep-mode and VLLM_SERVER_DEV_MODE=1.
+agent = "http://10.0.0.11:9101" # Reads the power of this machine and sets its GPU clocks.
+
+[[servers]]
+url = "http://10.0.0.12:8000"
+agent = "http://10.0.0.12:9101"
+
+[[clients]]
+name = "support-chat"
+key_env = "EBB_KEY_SUPPORT_CHAT"
+priority = "urgent"
+
+[[clients]]
+name = "nightly-reports"
+key_env = "EBB_KEY_REPORTS"
+priority = "flexible"

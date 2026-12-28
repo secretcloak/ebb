@@ -12,6 +12,7 @@
 #include "ebb/random.hpp"
 #include "ebb/replay.hpp"
 #include "ebb/server.hpp"
+#include "ebb/settings.hpp"
 
 namespace ebb {
 
@@ -21,25 +22,6 @@ struct FleetConfig {
   ServingLimits limits;
   double traffic_scale = 10.0;
   std::uint64_t seed = 1;
-};
-
-// How the fleet is run. The default is a normal day.
-struct Settings {
-  // Without pools every server takes every request. With pools, of the servers that work the first
-  // `urgent_servers` take urgent requests and the last `standard_servers` take standard ones. Next
-  // to those come the `flexible_servers`; if there are none, standard servers take flexible work
-  // too. The servers left in between take nothing.
-  bool pooled = false;
-  int urgent_servers = 0;
-  int standard_servers = 0;
-  int flexible_servers = 0;
-  double standard_clock = 1.0;
-  double flexible_clock = 1.0;
-  double draining_clock = 1.0;  // For servers that only finish what they had started.
-  int sleeping_servers = 0;     // How many of the unused servers may sleep.
-
-  // Flexible requests to start per second. The others wait in a line. Negative means all of them.
-  double flexible_per_second = -1.0;
 };
 
 // What happened to the requests of one priority since the numbers were last cleared.
@@ -88,31 +70,19 @@ class Fleet {
   std::int64_t held() const { return static_cast<std::int64_t>(held_.size()); }
   double longest_hold() const { return held_.empty() ? 0.0 : now() - held_.front().arrival; }
 
-  // Work that has arrived since the start, by priority. Prompt tokens are known on arrival, answer
-  // tokens only once a request is finished.
-  struct Totals {
-    std::uint64_t requests = 0;
-    std::uint64_t prompt_tokens = 0;
-    std::uint64_t finished = 0;
-    std::uint64_t finished_answer_tokens = 0;
-  };
   const Totals& totals(Priority priority) const {
     return totals_[static_cast<std::size_t>(priority)];
   }
 
   int asleep() const;
 
+  // What a controller gets to see, given the average power in the last `seconds`.
+  Observation observe(double seconds, double watts) const;
+
  private:
   // New requests are handed out every tenth of a second, on what the servers look like then.
   static constexpr double kTick = 0.1;
 
-  // Positions in `working_`.
-  struct Range {
-    std::size_t first = 0;
-    std::size_t count = 0;
-  };
-  Range pool(Priority priority) const;
-  std::vector<bool> choose_sleepers() const;
   void place(const Request& request);
   void tick();
   void list_working();

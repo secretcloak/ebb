@@ -30,11 +30,11 @@ Controller::Controller(const ControllerConfig& config, const FleetConfig& fleet)
       planner_(fleet.hardware, config.limits, fleet.servers),
       servers_(fleet.servers) {}
 
-void Controller::start_event(const Fleet& fleet, double watts, double seconds) {
+void Controller::start_event(double now, double watts, double seconds) {
   phase_ = Phase::kEvent;
   target_ = watts;
-  event_end_ = fleet.now() + seconds;
-  settled_at_ = fleet.now() + kSettleSeconds;
+  event_end_ = now + seconds;
+  settled_at_ = now + kSettleSeconds;
   // Start a little too deep. The first minute decides whether the cut comes in time, and measured
   // power soon shows how much of this is needed.
   correction_ = kFirstGuess * watts;
@@ -47,14 +47,14 @@ void Controller::end_event() {
   correction_ = kFirstGuess * ceiling_;
 }
 
-void Controller::measure(const Fleet& fleet, double watts) {
-  const double period = config_.period_seconds;
+void Controller::measure(const Observation& seen) {
+  const double period = seen.seconds;
   seen_seconds_ += period;
   // At the start there is little to average, so give new values more weight.
   const double w = std::max(weight(period, config_.demand_seconds), period / seen_seconds_);
   for (std::size_t p = 0; p < demand_.size(); ++p) {
-    const Fleet::Totals& now = fleet.totals(static_cast<Priority>(p));
-    const Fleet::Totals& last = last_totals_[p];
+    const Totals& now = seen.totals[p];
+    const Totals& last = last_totals_[p];
     const double finished = static_cast<double>(now.finished - last.finished);
     if (finished > 0) {
       const double before =
@@ -72,7 +72,8 @@ void Controller::measure(const Fleet& fleet, double watts) {
     last_totals_[p] = now;
   }
 
-  minute_watts_ += std::max(weight(period, 60.0), period / seen_seconds_) * (watts - minute_watts_);
+  minute_watts_ +=
+      std::max(weight(period, 60.0), period / seen_seconds_) * (seen.watts - minute_watts_);
   if (phase_ == Phase::kNormal && seen_seconds_ > 60.0) {
     // The highest recent minute, forgotten over a few hours.
     ceiling_ =
@@ -80,7 +81,7 @@ void Controller::measure(const Fleet& fleet, double watts) {
   }
 }
 
-void Controller::use(Fleet& fleet, const Plan& plan) {
+Settings Controller::use(const Observation& seen, const Plan& plan) {
   const auto pooled_servers = [](const auto& x) {
     return x.urgent_servers + x.standard_servers + x.flexible_servers;
   };
@@ -95,63 +96,68 @@ void Controller::use(Fleet& fleet, const Plan& plan) {
   settings.draining_clock = kDrainingClock;
   settings.flexible_per_second = plan.flexible_per_second;
   if (phase_ == Phase::kEvent) {
-    const bool worth_sleeping = event_end_ - fleet.now() >= config_.shortest_sleep;
+    const bool worth_sleeping = event_end_ - seen.now >= config_.shortest_sleep;
     const int spare = static_cast<int>(std::ceil(config_.spare_share * servers_));
-    settings.sleeping_servers = worth_sleeping
-                                    ? std::max(0, unused - spare)
-                                    : std::min(unused, fleet.settings().sleeping_servers);
+    settings.sleeping_servers = worth_sleeping ? std::max(0, unused - spare)
+                                               : std::min(unused, seen.settings.sleeping_servers);
   }
-  const int before = fleet.settings().pooled ? pooled_servers(fleet.settings()) : servers_;
+  const int before = seen.settings.pooled ? pooled_servers(seen.settings) : servers_;
   if (std::abs(before - pooled_servers(plan)) * 12 > servers_) {
-    settled_at_ = fleet.now() + kSettleSeconds;
+    settled_at_ = seen.now + kSettleSeconds;
   }
-  fleet.apply(settings);
   plan_ = plan;
+  return settings;
 }
 
-void Controller::run_event(Fleet& fleet) {
+Settings Controller::run_event(const Observation& seen) {
   const double limit = target_ * (1.0 - config_.safety_margin) - correction_;
-  const Plan plan = planner_.within(demand_, limit, fleet.asleep());
+  const Plan plan = planner_.within(demand_, limit, seen.asleep);
   shortfall_ = std::max(0.0, plan.watts + correction_ - target_);
-  use(fleet, plan);
+  return use(seen, plan);
 }
 
-void Controller::run_recovery(Fleet& fleet) {
-  if (fleet.held() == 0) {
+Settings Controller::run_recovery(const Observation& seen) {
+  if (seen.held == 0) {
     phase_ = Phase::kNormal;
     plan_ = planner_.normal(demand_);
-    fleet.apply({});
-    return;
+    return {};
   }
   const double limit = ceiling_ * (1.0 - config_.safety_margin) - correction_;
-  use(fleet, planner_.catch_up(demand_, limit, fleet.asleep()));
+  return use(seen, planner_.catch_up(demand_, limit, seen.asleep));
 }
 
-void Controller::step(Fleet& fleet, double watts) {
-  measure(fleet, watts);
-  if (fleet.working() != servers_) {
-    servers_ = fleet.working();
+std::optional<Settings> Controller::step(const Observation& seen) {
+  measure(seen);
+  if (seen.working != servers_) {
+    servers_ = seen.working;
     planner_.set_servers(servers_);
-    settled_at_ = fleet.now() + kSettleSeconds;
+    settled_at_ = seen.now + kSettleSeconds;
   }
-  if (phase_ != Phase::kNormal && fleet.now() > settled_at_) {
-    const double error = watts - plan_.watts;
-    correction_ += weight(config_.period_seconds, 20.0) * (error - correction_);
+  if (phase_ != Phase::kNormal && seen.now > settled_at_) {
+    const double error = seen.watts - plan_.watts;
+    correction_ += weight(seen.seconds, 20.0) * (error - correction_);
     const double most = 0.08 * (phase_ == Phase::kEvent ? target_ : ceiling_);
     correction_ = std::clamp(correction_, -most, most);
   }
-  if (phase_ == Phase::kEvent && fleet.now() >= event_end_) end_event();
+  if (phase_ == Phase::kEvent && seen.now >= event_end_) end_event();
+  if (phase_ == Phase::kEvent && servers_ < 2) {
+    // Nothing is left to pack together. Holding flexible work is all that can still be done.
+    shortfall_ = std::max(0.0, seen.watts - target_);
+    Settings settings;
+    settings.flexible_per_second = 0;
+    return settings;
+  }
+  if (phase_ == Phase::kRecovery && servers_ < 2) return Settings{};
   switch (phase_) {
-    case Phase::kNormal:
-      plan_ = planner_.normal(demand_);
-      break;
     case Phase::kEvent:
-      run_event(fleet);
-      break;
+      return run_event(seen);
     case Phase::kRecovery:
-      run_recovery(fleet);
+      return run_recovery(seen);
+    case Phase::kNormal:
       break;
   }
+  plan_ = planner_.normal(demand_);
+  return std::nullopt;
 }
 
 }  // namespace ebb
