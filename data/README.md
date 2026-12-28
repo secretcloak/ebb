@@ -39,4 +39,5 @@ of the replay. [`experiments/deepest_cut.py`](../experiments/deepest_cut.py) mak
 ([`experiments/usual_power.py`](../experiments/usual_power.py)).
 
 `results/grid-events.csv` and `results/grid-events-power.csv` hold the outcome of 198 simulated grid
-events ([`experiments/grid_events.py`](../experiments/grid_events.py)).
+events ([`experiments/grid_events.py`](../experiments/grid_events.py)). `results/settlement.csv` has the
+scores of the longer ones ([`experiments/settlement.py`](../experiments/settlement.py)).

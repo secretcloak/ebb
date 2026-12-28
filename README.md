@@ -43,6 +43,10 @@ program. It has to trust one thing: the grid operator's public key. In a test, a
 dishonest site tried 7,200 times to change, drop or swap readings and rebuild its records. The program
 noticed every time.
 
+Ebb also [scores each event](docs/settlement.md) the way PJM, the largest US grid, would. In these
+simulations PJM's rule was wrong by 21% for the average event. The method that its market monitor
+proposes was wrong by 2%.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |
