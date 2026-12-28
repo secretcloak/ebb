@@ -23,6 +23,7 @@
 #include <optional>
 #include <vector>
 
+#include "ebb/bids.hpp"
 #include "ebb/building.hpp"
 #include "ebb/controller.hpp"
 #include "ebb/site.hpp"
@@ -50,6 +51,13 @@ class SiteController {
   // Asks for at most `watts` from `now` until `seconds` later, for the whole site.
   void start_event(double now, double watts, double seconds);
 
+  // Changes the limit of an event that is going on.
+  void change_target(double watts);
+
+  // What the site would lose until the end of the event at `count` levels of power, from as much as
+  // it wants down to the least that it can keep. Only during an event, and with a plan.
+  std::vector<Bid> bids(int count) const;
+
   // How much work is expected, minute by minute from `now` on, in any unit. Without this, a plan
   // takes it that there will be as much as at the moment.
   void expect_traffic(double now, std::vector<double> minutes);
@@ -59,8 +67,9 @@ class SiteController {
   // plan stays. Either way the limit is kept every second. Returns whether it was taken.
   bool propose(const Course& course, double seconds);
 
-  // What a plan knows after the last step. Only during an event.
-  Outlook outlook() const;
+  // What a plan knows after the last step. Only during an event. If it is `settled`, all servers
+  // without work count as asleep already.
+  Outlook outlook(bool settled = false) const;
 
   // Ends the event early.
   void end_event() { serving_.end_event(); }

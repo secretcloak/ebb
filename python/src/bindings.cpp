@@ -656,6 +656,7 @@ NB_MODULE(_engine, m) {
       .def_rw("warmer_kelvin", &ebb::Course::warmer_kelvin)
       .def_rw("shortfall", &ebb::Course::shortfall)
       .def_rw("lost", &ebb::Course::lost)
+      .def_rw("postponed", &ebb::Course::postponed)
       .def_rw("tried", &ebb::Course::tried);
 
   nb::class_<ebb::SitePlanner>(m, "SitePlanner", "Plans the rest of a grid event for a whole site.")
@@ -677,10 +678,14 @@ NB_MODULE(_engine, m) {
       .def(nb::init<const ebb::SiteControllerConfig&, const ebb::SiteConfig&>(), "config"_a,
            "site"_a)
       .def("start_event", &ebb::SiteController::start_event, "now"_a, "watts"_a, "seconds"_a)
+      .def("bids", &ebb::SiteController::bids, "count"_a,
+           "What the site would lose until the end of the event at some levels of power.")
+      .def("change_target", &ebb::SiteController::change_target, "watts"_a)
       .def("end_event", &ebb::SiteController::end_event)
       .def("propose", &ebb::SiteController::propose, "course"_a, "seconds"_a,
            "Choose the course for the next `seconds`. Return whether it is safe and was taken.")
-      .def("outlook", &ebb::SiteController::outlook, "What a plan knows after the last step.")
+      .def("outlook", &ebb::SiteController::outlook, "settled"_a = false,
+           "What a plan knows after the last step.")
       .def_prop_ro("course", &ebb::SiteController::course, nb::rv_policy::copy)
       .def("expect_traffic", &ebb::SiteController::expect_traffic, "now"_a, "minutes"_a,
            "How much work is expected in every minute from `now` on, in any unit.")

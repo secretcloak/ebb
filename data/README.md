@@ -69,3 +69,7 @@ events with a [controller that learned by itself](../docs/learning.md).
 [power network](../docs/hosting.md) ([`experiments/hosting_capacity.py`](../experiments/hosting_capacity.py)), and
 `results/overload-events.csv` what happens there when each line fails
 ([`experiments/overload_events.py`](../experiments/overload_events.py)).
+
+`results/pool-promises.csv` holds what four sites [promise together](../docs/pooling.md) and separately, and
+`results/pool-events.csv` how some of these promises were carried out
+([`experiments/pool_events.py`](../experiments/pool_events.py)).

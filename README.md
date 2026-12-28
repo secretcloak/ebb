@@ -97,6 +97,10 @@ When several data centers work together, one of them can [answer requests for an
 use less power. In 100 simulated events with cuts of 10% to 50%, two sites kept every cut and lost 70% to 20% less
 work than without each other, while the slowest 1% of urgent requests took 10% longer at most.
 
+They can also make [one promise together](docs/pooling.md). In simulation four sites promised 16% more than
+separately, at the same 95% confidence, because their bad hours rarely come at the same time. If the promise leaves
+room for it, any one site may fail completely: the others made up for it in 11 of 11 events.
+
 **What is all this worth to the grid?** Power lines have to keep room for the moment when another one fails. In a
 [test network of Illinois](docs/hosting.md), a data center that can give up a fifth of its power needs less of that
 room. At 47 of 111 places it could be at least 10% larger, and 25% at the best. Then every line was made to fail
