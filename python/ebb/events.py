@@ -37,8 +37,8 @@ class EventResult:
 
     The slowdowns compare the slowest 1% of requests with the twin: 1.1 means 10% slower. For every
     training job, ``training_delay`` is how far it is behind the twin at the end, and
-    ``repeated_steps`` how much work it had to do twice. ``waiting_gpu_seconds`` is the GPU time that
-    flexible requests would have used if they had not waited.
+    ``repeated_steps`` how much work it had to do twice. ``waiting_gpu_seconds`` is the GPU time
+    that flexible requests would have used if they had not waited.
     """
 
     baseline: float
