@@ -45,14 +45,15 @@ class Controller {
   // than 3 if that is not possible.
   double effort_within(double watts, int asleep) const;
 
-  // The lowest target that asks for no more than this effort, from 0 to 3.
-  double target_for(double effort, int asleep) const;
+  // The lowest target that asks for no more than this effort, from 0 to 3, if there is `traffic`
+  // times as much work as now.
+  double target_for(double effort, int asleep, double traffic = 1) const;
 
   int working() const { return servers_; }
 
   // GPUs that flexible requests would keep busy if none had to wait, and those that they would
   // keep busy on top of now.
-  double flexible_gpus() const;
+  double flexible_gpus(double traffic = 1) const;
   double waiting_gpus() const;
 
   // Looks at the fleet and says how it should run from now on, or nothing if it may stay as it is.

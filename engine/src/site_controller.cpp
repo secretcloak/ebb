@@ -181,21 +181,44 @@ void SiteController::choose_level(const SiteObservation& seen) {
   }
 }
 
+void SiteController::expect_traffic(double now, std::vector<double> minutes) {
+  if (!std::all_of(minutes.begin(), minutes.end(),
+                   [](double work) { return std::isfinite(work) && work >= 0; })) {
+    throw std::invalid_argument("site controller: traffic cannot be less than zero");
+  }
+  traffic_ = std::move(minutes);
+  traffic_from_ = now;
+}
+
+double SiteController::traffic_at(double time) const {
+  if (traffic_.empty()) return 1;
+  const double minute =
+      std::clamp((time - traffic_from_) / 60 - 0.5, 0.0, static_cast<double>(traffic_.size() - 1));
+  const auto before = static_cast<std::size_t>(minute);
+  const std::size_t after = std::min(before + 1, traffic_.size() - 1);
+  const double part = minute - static_cast<double>(before);
+  return (1 - part) * traffic_[before] + part * traffic_[after];
+}
+
 void SiteController::plan_ahead(const SiteObservation& seen) {
   Outlook outlook;
   outlook.seconds = event_end_ - seen.serving.now;
   outlook.target = target_;
-  for (std::size_t effort = 0; effort < outlook.serving_now.size(); ++effort) {
-    const auto lowest = [&](double watts, const std::array<double, 4>& before) {
-      return effort == 0 ? watts : std::min(watts, before[effort - 1]);
-    };
-    const auto e = static_cast<double>(effort);
-    outlook.serving_now[effort] =
-        lowest(serving_.target_for(e, seen.serving.asleep), outlook.serving_now);
-    outlook.serving_later[effort] =
-        lowest(serving_.target_for(e, serving_.working()), outlook.serving_later);
+  const Steps steps(outlook.seconds);
+  const double traffic = traffic_at(seen.serving.now);
+  for (std::size_t k = 0; k < steps.count; ++k) {
+    const double time = seen.serving.now + (static_cast<double>(k) + 0.5) * steps.seconds;
+    const double busier = traffic > 0 ? traffic_at(time) / traffic : 1;
+    // By then all servers without work will be asleep.
+    const int asleep = k < 2 ? seen.serving.asleep : serving_.working();
+    ServingAhead ahead;
+    for (std::size_t effort = 0; effort < ahead.watts.size(); ++effort) {
+      const double watts = serving_.target_for(static_cast<double>(effort), asleep, busier);
+      ahead.watts[effort] = effort == 0 ? watts : std::min(watts, ahead.watts[effort - 1]);
+    }
+    ahead.flexible_gpus = serving_.flexible_gpus(busier);
+    outlook.serving.push_back(ahead);
   }
-  outlook.flexible_gpus = serving_.flexible_gpus();
   outlook.training = seen.training;
   outlook.paused = level_;
   outlook.building_scale = building_scale_;

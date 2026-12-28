@@ -56,19 +56,15 @@ SitePlanner::SitePlanner(const SiteConfig& site) : site_(site) {
   if (site_.building) site_.building = building_of(site);
 }
 
-std::size_t SitePlanner::step_count(const Outlook& outlook) const {
-  const auto steps = static_cast<std::size_t>(std::ceil(outlook.seconds / kStepSeconds));
-  return std::clamp<std::size_t>(steps, 1, kMostSteps);
-}
-
-double SitePlanner::step_seconds(const Outlook& outlook) const {
-  return std::max(kStepSeconds, outlook.seconds / static_cast<double>(kMostSteps));
-}
+Steps::Steps(double ahead)
+    : count(std::clamp<std::size_t>(static_cast<std::size_t>(std::ceil(ahead / kStepSeconds)), 1,
+                                    kMostSteps)),
+      seconds(std::max(kStepSeconds, ahead / static_cast<double>(kMostSteps))) {}
 
 // Seconds of a GPU that the jobs lose because they stand still.
 double SitePlanner::pause_cost(const Outlook& outlook, const Pauses& pauses) const {
   const std::size_t jobs = site_.training.size();
-  const double dt = step_seconds(outlook);
+  const Steps steps(outlook.seconds);
   double lost = 0;
   for (std::size_t j = 0; j < jobs; ++j) {
     if (!outlook.training[j].listens) continue;
@@ -76,9 +72,9 @@ double SitePlanner::pause_cost(const Outlook& outlook, const Pauses& pauses) con
     const auto stands = [&](std::size_t paused) { return j + paused >= jobs; };
     bool before = stands(outlook.paused);
     double seconds = 0;
-    for (std::size_t k = 0; k < step_count(outlook); ++k) {
+    for (std::size_t k = 0; k < steps.count; ++k) {
       const bool now = stands(pauses.at(k));
-      if (now) seconds += dt;
+      if (now) seconds += steps.seconds;
       if (now && !before) seconds += job.save_seconds;
       before = now;
     }
@@ -89,7 +85,8 @@ double SitePlanner::pause_cost(const Outlook& outlook, const Pauses& pauses) con
 
 SitePlanner::Problem SitePlanner::describe(const Outlook& outlook, const Pauses& pauses) const {
   const double unit = outlook.target;
-  const double dt = step_seconds(outlook);
+  const Steps steps(outlook.seconds);
+  const double dt = steps.seconds;
   const std::size_t jobs = site_.training.size();
 
   // The building in the units of the solver, or one that takes nothing.
@@ -115,7 +112,7 @@ SitePlanner::Problem SitePlanner::describe(const Outlook& outlook, const Pauses&
   Problem problem;
   problem.start[kStored] = outlook.battery_joules / (unit * dt);
   problem.start[kWater] = outlook.water_kelvin;
-  for (std::size_t k = 0; k < step_count(outlook); ++k) {
+  for (std::size_t k = 0; k < steps.count; ++k) {
     Step step;
     step.curvature.fill(kCurvature);
     step.a[kStored][kStored] = 1;
@@ -132,7 +129,7 @@ SitePlanner::Problem SitePlanner::describe(const Outlook& outlook, const Pauses&
 
     // What everything would draw that does not give up anything, and what it may give up.
     Row power;
-    const std::array<double, 4>& serving = k < 2 ? outlook.serving_now : outlook.serving_later;
+    const std::array<double, 4>& serving = outlook.serving.at(k).watts;
     double machines = serving[0];
     const auto give_up = [&](int input, double watts, double price) {
       if (watts <= 1e-4 * unit) return;
@@ -142,7 +139,7 @@ SitePlanner::Problem SitePlanner::describe(const Outlook& outlook, const Pauses&
       step.b[kWater][input] = -(1 + each);
     };
     const double held = serving[0] - serving[1];
-    give_up(kFlexible, held, kPerSpeed * 100 * outlook.flexible_gpus / held);
+    give_up(kFlexible, held, kPerSpeed * 100 * outlook.serving[k].flexible_gpus / held);
     give_up(kStandard, serving[1] - serving[2], kStandardPrice);
     give_up(kUrgent, serving[2] - serving[3], kUrgentPrice);
     std::array<double, 3> watts{};
@@ -232,8 +229,8 @@ SitePlanner::Problem SitePlanner::describe(const Outlook& outlook, const Pauses&
 
 Course SitePlanner::plan(const Outlook& outlook) const {
   const std::size_t jobs = site_.training.size();
-  const std::size_t steps = step_count(outlook);
-  const double dt = step_seconds(outlook);
+  const std::size_t steps = Steps(outlook.seconds).count;
+  const double dt = Steps(outlook.seconds).seconds;
   // One unit of cost is this much time of a GPU.
   const double worth = outlook.target * dt / (100 * kPerSpeed);
 
@@ -249,15 +246,14 @@ Course SitePlanner::plan(const Outlook& outlook) const {
     lowest = before + found.cost;
     const horizon::Input& now = found.inputs[0];
     const Step& step = problem.steps[0];
-    const auto share = [&](int input, const std::array<double, 4>& serving, int part) {
+    const auto share = [&](int input, int part) {
+      const std::array<double, 4>& serving = outlook.serving[0].watts;
       const double all = (serving[part] - serving[part + 1]) / outlook.target;
       return step.price[input] > 0 ? std::clamp(now[input] / all, 0.0, 1.0) : 0.0;
     };
     best.found = true;
     best.paused = pauses.at(0);
-    best.serving_effort = share(kFlexible, outlook.serving_now, 0) +
-                          share(kStandard, outlook.serving_now, 1) +
-                          share(kUrgent, outlook.serving_now, 2);
+    best.serving_effort = share(kFlexible, 0) + share(kStandard, 1) + share(kUrgent, 2);
     best.battery_watts = site_.battery ? std::max(0.0, now[kBattery]) * outlook.target : 0;
     best.machines = problem.machines;
     for (int i = kCap; i <= kUrgent; ++i) best.machines -= std::max(0.0, now[i]) * outlook.target;

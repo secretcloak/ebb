@@ -631,6 +631,8 @@ NB_MODULE(_engine, m) {
            "site"_a)
       .def("start_event", &ebb::SiteController::start_event, "now"_a, "watts"_a, "seconds"_a)
       .def("end_event", &ebb::SiteController::end_event)
+      .def("expect_traffic", &ebb::SiteController::expect_traffic, "now"_a, "minutes"_a,
+           "How much work is expected in every minute from `now` on, in any unit.")
       .def("step", nb::overload_cast<ebb::Site&, const ebb::SitePower&>(&ebb::SiteController::step),
            "site"_a, "power"_a)
       .def(

@@ -27,6 +27,11 @@ constexpr double kFirstGuess = 0.03;
 // Changes whenever the saved numbers get another meaning or order.
 constexpr double kSaveVersion = 1;
 
+std::array<Demand, kPriorities> scaled(std::array<Demand, kPriorities> demand, double traffic) {
+  for (Demand& work : demand) work = work * traffic;
+  return demand;
+}
+
 double weight(double step, double over) { return 1.0 - ebb::exp(-step / over); }
 
 }  // namespace
@@ -60,13 +65,13 @@ double Controller::effort_within(double watts, int asleep) const {
   return plan.watts <= limit ? plan.effort : std::numeric_limits<double>::infinity();
 }
 
-double Controller::target_for(double effort, int asleep) const {
-  return (planner_.at_effort(demand_, effort, asleep).watts + correction_) /
+double Controller::target_for(double effort, int asleep, double traffic) const {
+  return (planner_.at_effort(scaled(demand_, traffic), effort, asleep).watts + correction_) /
          (1.0 - config_.safety_margin);
 }
 
-double Controller::flexible_gpus() const {
-  return gpus_ * planner_.at_effort(demand_, 0, 0).flexible_servers;
+double Controller::flexible_gpus(double traffic) const {
+  return gpus_ * planner_.at_effort(scaled(demand_, traffic), 0, 0).flexible_servers;
 }
 
 double Controller::waiting_gpus() const {

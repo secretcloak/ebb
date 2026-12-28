@@ -45,6 +45,10 @@ class SiteController {
   // Asks for at most `watts` from `now` until `seconds` later, for the whole site.
   void start_event(double now, double watts, double seconds);
 
+  // How much work is expected, minute by minute from `now` on, in any unit. Without this, a plan
+  // takes it that there will be as much as at the moment.
+  void expect_traffic(double now, std::vector<double> minutes);
+
   // Ends the event early.
   void end_event() { serving_.end_event(); }
 
@@ -98,6 +102,7 @@ class SiteController {
 
   // The other way.
   void plan_ahead(const SiteObservation& seen);
+  double traffic_at(double time) const;
   double extra_watts(const SiteObservation& seen) const;
   void follow_plan(const SiteObservation& seen);
 
@@ -124,6 +129,8 @@ class SiteController {
   Course course_;
   double plan_again_at_ = 0;
   double event_end_ = 0;
+  std::vector<double> traffic_;  // Expected, for every minute from this moment on:
+  double traffic_from_ = 0;
   double cap_ = 0;  // Of the GPUs of all jobs that run, in watts.
   std::vector<TrainingOrder> told_;
 };

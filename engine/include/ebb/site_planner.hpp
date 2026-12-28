@@ -19,15 +19,27 @@
 
 namespace ebb {
 
+// Requests in one step of the time ahead.
+struct ServingAhead {
+  // Watts that they take if they give up nothing, if flexible ones wait, if standard ones are slow
+  // as well, and if everything that is allowed is done.
+  std::array<double, 4> watts{};
+  double flexible_gpus = 0;  // That flexible requests keep busy if none waits.
+};
+
+// How the time ahead is divided.
+struct Steps {
+  explicit Steps(double seconds);
+
+  std::size_t count;
+  double seconds;  // Of each step.
+};
+
 // What the planner has to know about this moment and the time ahead.
 struct Outlook {
-  double seconds = 0;  // Until the event ends.
-  double target = 0;   // For the whole site, in watts.
-  // What the requests take if they give up nothing, only flexible ones wait, standard ones are slow
-  // as well, or everything that is allowed is done. Now, and once unused servers are asleep.
-  std::array<double, 4> serving_now{};
-  std::array<double, 4> serving_later{};
-  double flexible_gpus = 0;  // That flexible requests keep busy if none waits.
+  double seconds = 0;                 // Until the event ends.
+  double target = 0;                  // For the whole site, in watts.
+  std::vector<ServingAhead> serving;  // For every step.
   std::vector<TrainingSeen> training;
   std::size_t paused = 0;  // Jobs that stand still now, from the last one on.
   double building_scale = 1;
@@ -71,8 +83,6 @@ class SitePlanner {
     double machines = 0;  // What all machines would draw in the first step if they gave up nothing.
   };
 
-  double step_seconds(const Outlook& outlook) const;
-  std::size_t step_count(const Outlook& outlook) const;
   double pause_cost(const Outlook& outlook, const Pauses& pauses) const;
   Problem describe(const Outlook& outlook, const Pauses& pauses) const;
 

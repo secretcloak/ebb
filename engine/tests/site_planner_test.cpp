@@ -27,9 +27,8 @@ Outlook hour(double target) {
   Outlook outlook;
   outlook.seconds = 3600;
   outlook.target = target;
-  outlook.serving_now = {kServing, kServing - 1e4, kServing - 2e4, kServing - 3e4};
-  outlook.serving_later = outlook.serving_now;
-  outlook.flexible_gpus = 12;  // 1.2 tenths of a GPU for every 100 watts.
+  // Flexible requests cost 1.2 tenths of a GPU for every 100 watts.
+  outlook.serving.assign(60, {{kServing, kServing - 1e4, kServing - 2e4, kServing - 3e4}, 12});
   outlook.training = {{kTraining, true}, {kTraining, true}};
   return outlook;
 }
@@ -68,7 +67,6 @@ TEST_CASE("a job stands still only for as long as it has to") {
   const double slow = kTraining - 64 * 300;
   const double one = kServing - 1e4 + slow + kHolding + 1000;
   Outlook outlook = hour(one);
-  outlook.serving_later = outlook.serving_now;
   const Course needed = planner.plan(outlook);
   REQUIRE(needed.found);
   CHECK(needed.paused == 1);
@@ -126,4 +124,21 @@ TEST_CASE("the plan says how far a target is out of reach") {
   CHECK(course.paused == 2);
   CHECK(course.serving_effort == doctest::Approx(3).epsilon(0.01));
   CHECK(course.shortfall == doctest::Approx(5000).epsilon(0.01));
+}
+
+TEST_CASE("the battery waits for the busiest time") {
+  SiteConfig site = two_jobs();
+  site.battery.emplace();
+  site.battery->most_watts = 2e4;
+  site.battery->capacity_joules = 1e9;
+  site.battery->own_share = 0;
+  Outlook outlook = hour(kServing + 2 * (kTraining - 64 * 200));
+  outlook.battery_joules = 2e4 * 1200;  // For a third of the time.
+  CHECK(SitePlanner(site).plan(outlook).battery_watts > 5e3);
+  for (std::size_t k = 40; k < 60; ++k) {
+    for (double& watts : outlook.serving[k].watts) watts += 2e4;
+  }
+  const Course course = SitePlanner(site).plan(outlook);
+  CHECK(course.battery_watts < 1e3);
+  CHECK(course.paused == 0);
 }
