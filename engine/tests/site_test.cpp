@@ -411,6 +411,30 @@ TEST_CASE("a careless proposal is refused, and a good one is followed") {
   CHECK(trial.controller.course().paused == 2);
 }
 
+TEST_CASE("nobody speeds up before a job really stands still") {
+  SiteConfig config = with_building();
+  config.battery.emplace();
+  config.battery->most_watts = 2e4;  // Too little to hide it.
+  config.battery->capacity_joules = 2e4 * 1800;
+  ebb::SiteControllerConfig settings;
+  settings.plan_ahead = true;
+  Trial trial{config, settings};
+  const double target = 0.74 * mean(trial.run(1200), 900, 300);
+  trial.controller.start_event(trial.site.now(), target, 1800);
+  trial.run(30);
+  ebb::Course course;
+  course.found = true;
+  course.machines = 1e12;
+  course.battery_watts = 2e4;
+  course.warmer_kelvin = 4;
+  REQUIRE(trial.controller.propose(course, 90));
+  trial.run(85);
+  course.paused = 1;
+  REQUIRE(trial.controller.propose(course, 90));
+  const std::vector<double> watts = trial.run(60);
+  CHECK(*std::max_element(watts.begin(), watts.end()) < 1.03 * target);
+}
+
 TEST_CASE("whatever somebody proposes, the limit is kept") {
   SiteConfig config = with_building();
   config.battery.emplace();

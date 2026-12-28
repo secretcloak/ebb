@@ -300,13 +300,13 @@ bool SiteController::propose(const Course& wanted, double seconds) {
 
 // What the jobs draw above what they were told to.
 double SiteController::extra_watts(const SiteObservation& seen) const {
-  if (seen.serving.now <= obeyed_at_) return 0;
   double extra = 0;
   for (std::size_t j = 0; j < jobs_.size(); ++j) {
     if (!seen.training[j].listens) continue;
     const TrainingHardware& hardware = jobs_[j].hardware;
     const double expected =
-        jobs_[j].servers * (told_[j].pause ? hardware.holding_watts : hardware.watts(told_[j].cap));
+        jobs_[j].servers *
+        (j + level_ >= jobs_.size() ? hardware.holding_watts : hardware.watts(told_[j].cap));
     extra += std::max(0.0, seen.training[j].watts - expected);
   }
   return extra;
@@ -315,7 +315,7 @@ double SiteController::extra_watts(const SiteObservation& seen) const {
 void SiteController::follow_plan(const SiteObservation& seen) {
   machines_target_ = machines_within_target(seen);
   // What the jobs draw at full power and what they can give up without standing still.
-  double full = extra_watts(seen);
+  double full = 0;
   double per_watt = 0;  // For each watt that a GPU may draw less.
   for (std::size_t j = 0; j < jobs_.size(); ++j) {
     const TrainingHardware& hardware = jobs_[j].hardware;
@@ -331,11 +331,24 @@ void SiteController::follow_plan(const SiteObservation& seen) {
   // Requests come first, except for those that can wait.
   const double effort = std::clamp(course_.serving_effort, 0.0, config_.most_serving_effort);
   const double left = machines_target_ - serving_.target_for(effort, seen.serving.asleep);
-  const double wanted = per_watt > 0 ? kCaps.front() - (full - left) / per_watt : kCaps.front();
-  const double cap =
-      std::clamp(kCapStep * std::floor(wanted / kCapStep), kCaps.back(), kCaps.front());
-  if (cap < cap_ || cap >= cap_ + kCapRoom || cap == kCaps.front()) cap_ = cap;
-  serving_.set_target(machines_target_ - (full - per_watt * (kCaps.front() - cap_)));
+  const auto cap_for = [&](double watts) {
+    const double wanted = per_watt > 0 ? kCaps.front() - (watts - left) / per_watt : kCaps.front();
+    return std::clamp(kCapStep * std::floor(wanted / kCapStep), kCaps.back(), kCaps.front());
+  };
+  // A job finishes its step before it obeys. Until then nobody has to give up more because of it,
+  // but nobody gets what it will leave either.
+  const double extra = extra_watts(seen);
+  const bool obeyed = seen.serving.now > obeyed_at_;
+  const double lowest = cap_for(full + extra);
+  const double highest = obeyed ? lowest : cap_for(full);
+  if (highest < cap_) {
+    cap_ = highest;
+  } else if (lowest >= cap_ + kCapRoom || lowest == kCaps.front()) {
+    cap_ = lowest;
+  }
+  const double others = machines_target_ - (full - per_watt * (kCaps.front() - cap_));
+  serving_.set_target(obeyed ? others - extra
+                             : std::clamp(serving_.target_watts(), others - extra, others));
 }
 
 SiteOrders SiteController::step(const SiteObservation& seen) {
