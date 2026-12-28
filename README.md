@@ -20,8 +20,12 @@ Ebb has three parts:
 ## Status
 
 Ebb is being built in the open, in six stages. Today the repository can
-replay 44 million real AI requests from a 0.9 MB file, and serve them with a simulated data center of
-1,000 GPUs, 800 times faster than real time.
+replay 44 million real AI requests from a 0.9 MB file, serve them with a simulated data center of
+1,000 GPUs, 800 times faster than real time, and cut its power when the grid asks.
+
+In simulation, the [first controller](docs/first-controller.md) kept all 20 cuts of 15% and 20%, each
+within a minute, and slowed the slowest 1% of urgent requests by 10% at most. At 25% it kept 7 of 10.
+In the other three it reported during the event how far it fell short.
 
 | Stage | What it adds | State |
 | --- | --- | --- |
@@ -48,6 +52,12 @@ You need Python 3.10 or later and a C++20 compiler.
 pip install -e '.[dev]'
 ebb data list                     # the public data sets, their sizes and licences
 ebb data fetch azure-code         # download one and check it
+```
+
+Simulate a grid emergency:
+
+```sh
+ebb event --cut 25%
 ```
 
 Run the tests:

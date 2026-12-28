@@ -1,8 +1,10 @@
 add_library(ebb_engine STATIC
+  src/controller.cpp
   src/fleet.cpp
   src/hardware.cpp
   src/histogram.cpp
   src/math.cpp
+  src/planner.cpp
   src/random.cpp
   src/replay.cpp
   src/server.cpp
@@ -14,9 +16,11 @@ target_compile_definitions(ebb_engine PUBLIC EBB_VERSION="${PROJECT_VERSION}")
 if(EBB_BUILD_TESTS)
   enable_testing()
   add_executable(ebb_tests
+    tests/controller_test.cpp
     tests/fleet_test.cpp
     tests/main.cpp
-  tests/math_test.cpp
+    tests/math_test.cpp
+    tests/planner_test.cpp
     tests/random_test.cpp
     tests/replay_test.cpp
     tests/server_test.cpp

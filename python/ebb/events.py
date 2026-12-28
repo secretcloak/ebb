@@ -1,0 +1,148 @@
+"""Runs one simulated grid event, next to a twin of the same data center without the event."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import numpy.typing as npt
+
+from ebb._engine import (
+    Controller,
+    ControllerConfig,
+    Fleet,
+    FleetConfig,
+    Phase,
+    Priority,
+    Replay,
+)
+
+WARM_UP_SECONDS = 600
+BASELINE_SECONDS = 300
+RESPONSE_SECONDS = 60
+METERING_SECONDS = 300
+
+
+@dataclass(frozen=True)
+class EventResult:
+    """What one event did. Power is in watts and time in seconds.
+
+    The slowdowns compare the slowest 1% of requests with the twin: 1.1 means 10% slower.
+    """
+
+    baseline: float
+    target: float
+    reached_after: int | None
+    average: float
+    highest_interval: float
+    shortfall: float
+    urgent_first_token: float
+    urgent_total: float
+    standard_total: float
+    held: int
+    longest_hold: float
+    recovered_after: int | None
+    highest_minute_before: float
+    highest_minute_after: float
+    highest_minute_after_twin: float
+    power: npt.NDArray[np.float64]
+    twin_power: npt.NDArray[np.float64]
+
+    @property
+    def kept(self) -> bool:
+        """At or below the target within a minute, and in every five minutes after that."""
+        in_time = self.reached_after is not None and self.reached_after <= RESPONSE_SECONDS
+        return in_time and self.highest_interval <= self.target
+
+
+def _highest_mean(values: npt.NDArray[np.float64], window: int) -> float:
+    sums = np.cumsum(np.concatenate([[0.0], values]))
+    return float(np.max(sums[window:] - sums[:-window]) / window)
+
+
+def run_event(
+    replay: Replay,
+    start: int,
+    cut: float,
+    minutes: int = 30,
+    recovery_minutes: int = 60,
+    config: FleetConfig | None = None,
+    controller_config: ControllerConfig | None = None,
+) -> EventResult:
+    """Asks the simulated data center for a power cut and measures what happens.
+
+    ``start`` is the Unix time at which the event begins. ``cut`` is a share of the average power of
+    the five minutes before. The controller sees only what an operator could measure.
+    """
+    if not 0 < cut < 1:
+        raise ValueError(f"cut must be between 0 and 1, not {cut}")
+    if minutes * 60 < RESPONSE_SECONDS + METERING_SECONDS:
+        raise ValueError("an event must last at least 6 minutes")
+    config = config or FleetConfig()
+    fleet = Fleet(config, replay, start - WARM_UP_SECONDS)
+    controller = Controller(controller_config or ControllerConfig(), config)
+    power: list[float] = []
+
+    def second() -> None:
+        power.append(fleet.advance(1))
+        controller.step(fleet, power[-1])
+
+    for _ in range(WARM_UP_SECONDS):
+        second()
+    baseline = float(np.mean(power[-BASELINE_SECONDS:]))
+    target = baseline * (1 - cut)
+    twin = fleet.twin()
+    fleet.clear_quality()
+    twin.clear_quality()
+
+    controller.start_event(fleet, target, minutes * 60)
+    shortfalls = []
+    held = 0
+    longest_hold = 0.0
+    for _ in range(minutes * 60):
+        second()
+        shortfalls.append(controller.shortfall_watts)
+        held = max(held, fleet.held)
+        longest_hold = max(longest_hold, fleet.longest_hold)
+    twin_power = [twin.advance(1) for _ in range(minutes * 60)]
+
+    def slowdown(priority: Priority, what: str) -> float:
+        ours, usual = (getattr(f.quality(priority), what).quantile(0.99) for f in (fleet, twin))
+        return float(ours / usual)
+
+    urgent_first_token = slowdown(Priority.URGENT, "first_token")
+    urgent_total = slowdown(Priority.URGENT, "total")
+    standard_total = slowdown(Priority.STANDARD, "total")
+
+    recovered_after = None
+    for i in range(recovery_minutes * 60):
+        second()
+        longest_hold = max(longest_hold, fleet.longest_hold)
+        if recovered_after is None and controller.phase == Phase.NORMAL:
+            recovered_after = i + 1
+    twin_power += [twin.advance(1) for _ in range(recovery_minutes * 60)]
+
+    watts = np.array(power[WARM_UP_SECONDS:])
+    event, after = watts[: minutes * 60], watts[minutes * 60 :]
+    below = np.flatnonzero(event <= target)
+    return EventResult(
+        baseline=baseline,
+        target=target,
+        reached_after=int(below[0]) + 1 if below.size else None,
+        average=float(event[RESPONSE_SECONDS:].mean()),
+        highest_interval=_highest_mean(event[RESPONSE_SECONDS:], METERING_SECONDS),
+        shortfall=float(np.mean(shortfalls[RESPONSE_SECONDS:-1])),
+        urgent_first_token=urgent_first_token,
+        urgent_total=urgent_total,
+        standard_total=standard_total,
+        held=held,
+        longest_hold=longest_hold,
+        recovered_after=recovered_after,
+        highest_minute_before=_highest_mean(np.array(power[:WARM_UP_SECONDS]), 60),
+        highest_minute_after=_highest_mean(after, 60) if after.size else 0.0,
+        highest_minute_after_twin=(
+            _highest_mean(np.array(twin_power[minutes * 60 :]), 60) if after.size else 0.0
+        ),
+        power=watts,
+        twin_power=np.array(twin_power),
+    )

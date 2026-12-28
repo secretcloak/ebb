@@ -27,6 +27,18 @@ void Server::submit(const Request& request) {
   waiting_prompt_tokens_ += request.context_tokens;
 }
 
+void Server::withdraw(unsigned priorities, std::vector<Request>& out) {
+  for (std::size_t p = 0; p < waiting_.size(); ++p) {
+    if ((priorities >> p & 1U) == 0) continue;
+    for (const Request& request : waiting_[p]) {
+      waiting_prompt_tokens_ -= request.context_tokens;
+      out.push_back(request);
+    }
+    waiting_count_ -= static_cast<int>(waiting_[p].size());
+    waiting_[p].clear();
+  }
+}
+
 void Server::set_clock(double share) { clock_ = std::clamp(share, hardware_->lowest_clock, 1.0); }
 
 void Server::sleep_when_empty() {

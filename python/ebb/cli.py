@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from ebb import __version__
+from ebb._engine import Replay
+from ebb.events import run_event
 from ebb.replay import encode, load_azure
 from ebb.sources import SOURCES, ChecksumError, data_dir, fetch
 
@@ -53,6 +56,32 @@ def _replay_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _percent(value: str) -> float:
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)%?", value)
+    if match is None or not 0 < float(match[1]) < 100:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a percentage between 0 and 100")
+    return float(match[1]) / 100
+
+
+def _event(args: argparse.Namespace) -> int:
+    replay = Replay.parse(args.replay.read_bytes())
+    start = replay.common_start + round(args.hour * 3600)
+    result = run_event(replay, start, args.cut, args.minutes, recovery_minutes=0)
+    reached = "never" if result.reached_after is None else f"after {result.reached_after} s"
+    print(f"Simulated: 1,000 GPUs, a {args.cut:.0%} cut for {args.minutes} minutes")
+    print(f"  power before               {result.baseline / 1e3:7.0f} kW")
+    print(f"  target                     {result.target / 1e3:7.0f} kW, reached {reached}")
+    print(f"  average during the event   {result.average / 1e3:7.0f} kW")
+    print(f"  highest five minutes       {result.highest_interval / 1e3:7.0f} kW")
+    if result.shortfall >= 500:
+        print(f"  reported as out of reach   {result.shortfall / 1e3:7.0f} kW")
+    print(f"  slowest 1% of urgent       {result.urgent_total:7.2f} x a normal day")
+    print(f"  slowest 1% of standard     {result.standard_total:7.2f} x a normal day")
+    print(f"  most flexible work waiting {result.held:7,} requests")
+    print("  kept" if result.kept else "  not kept")
+    return 0 if result.kept else 3
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ebb", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -72,6 +101,13 @@ def _parser() -> argparse.ArgumentParser:
     build.add_argument("output", type=Path, help="the .ebbr file to write")
     build.add_argument("--folder", type=Path, help="where the raw files are (default: data/raw)")
     build.set_defaults(run=_replay_build)
+
+    event = commands.add_parser("event", help="simulate a grid event (exit code 3: not kept)")
+    event.add_argument("--cut", type=_percent, default=0.25, help="how much power (default: 25%%)")
+    event.add_argument("--hour", type=float, default=14.5, help="hours into the recording")
+    event.add_argument("--minutes", type=int, default=30, help="how long it lasts")
+    event.add_argument("--replay", type=Path, default=Path("data/replays/azure-2024.ebbr"))
+    event.set_defaults(run=_event)
     return parser
 
 
@@ -79,7 +115,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return int(args.run(args))
-    except (ChecksumError, OSError) as error:
+    except (ChecksumError, OSError, ValueError) as error:
         print(f"ebb: {error}", file=sys.stderr)
         return 1
 
