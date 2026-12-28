@@ -115,7 +115,10 @@ class Kubernetes:
 
 
 def agent_app(stand_in: StandIn, key: str) -> FastAPI:
+    """An agent whose meter works, is silent, or is stuck, as ``app.state.meter`` says."""
     app = FastAPI()
+    app.state.meter = "works"
+    stuck_at = 0.0
     newest = 0
 
     def check(request: Request) -> None:
@@ -124,9 +127,14 @@ def agent_app(stand_in: StandIn, key: str) -> FastAPI:
 
     @app.get("/power")
     async def power(request: Request) -> dict[str, float]:
+        nonlocal stuck_at
         check(request)
         stand_in.advance()
-        return {"seconds": stand_in.now, "joules": stand_in.joules, "clock": stand_in.clock}
+        if app.state.meter == "silent":
+            raise HTTPException(503)
+        if app.state.meter == "works":
+            stuck_at = stand_in.joules
+        return {"seconds": stand_in.now, "joules": stuck_at, "clock": stand_in.clock}
 
     @app.post("/clock")
     async def clock(request: Request) -> None:
@@ -148,6 +156,7 @@ class Machines:
         self.api = api
         self._ports = ports
         self.all: dict[str, StandIn] = {}
+        self.agents: dict[str, FastAPI] = {}
         self._stack = contextlib.AsyncExitStack()
 
     async def start(self, number: int, agent: bool = True) -> str:
@@ -157,9 +166,8 @@ class Machines:
         name, ip = f"vllm-{number}", f"127.0.1.{number}"
         await self._stack.enter_async_context(serving(app, self._ports[0], ip))
         if agent:
-            await self._stack.enter_async_context(
-                serving(agent_app(stand_in, "agent-key"), self._ports[1], ip)
-            )
+            self.agents[name] = agent_app(stand_in, "agent-key")
+            await self._stack.enter_async_context(serving(self.agents[name], self._ports[1], ip))
             self.api.run(f"agent-{number}", AGENTS, ip, f"node-{number}")
         self.all[name] = stand_in
         self.api.run(name, SERVERS, ip, f"node-{number}")
@@ -179,6 +187,7 @@ class World:
         self._machines = Machines(api, ports)
         self.start = self._machines.start
         self.stop = self._machines.stop
+        self.agents = self._machines.agents
 
     @property
     def machines(self) -> dict[str, StandIn]:

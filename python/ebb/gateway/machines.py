@@ -32,6 +32,7 @@ class Agent:
         self._session = session
         self._headers = {"Authorization": f"Bearer {key}"} if key else {}
         self._last: tuple[float, float] | None = None
+        self._stuck = False
         self._said = -math.inf
         self._works = True
 
@@ -60,8 +61,13 @@ class Agent:
             return
         self._note(None)
         last, self._last = self._last, (seconds, joules)
-        # The counters begin again if the agent does.
-        if last is not None and seconds > last[0] and joules >= last[1]:
+        # The counters begin again if the agent does. One that does not move is stuck, because even
+        # an idle machine uses power. Taking it at its word would look like a cut. When it moves
+        # again, it jumps, so the step after that is the first to believe.
+        was_stuck, self._stuck = self._stuck, last is not None and joules == last[1]
+        if last is None or was_stuck or self._stuck:
+            return
+        if seconds > last[0] and joules > last[1]:
             self.watts = (joules - last[1]) / (seconds - last[0])
 
     async def obey(self, term: int = 0) -> bool:

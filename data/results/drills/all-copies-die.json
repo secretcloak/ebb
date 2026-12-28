@@ -1,0 +1,18 @@
+{
+  "drill": "all-copies-die",
+  "what": "All gateways are killed",
+  "usual_kw": 35.05,
+  "limit_kw": 28.04,
+  "average_kw": 27.83,
+  "after_the_fault_kw": 27.94,
+  "highest_half_minute_after_the_fault_kw": 31.83,
+  "seconds_until_back_below_the_limit": 33,
+  "seconds_to_target": 12.0,
+  "kept": true,
+  "requests": 16766,
+  "failed": 977,
+  "still_held_at_the_end": 1100,
+  "urgent_median": 0.62,
+  "urgent_slowest_1%": 14.12,
+  "reports": 1
+}

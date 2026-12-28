@@ -1,0 +1,18 @@
+{
+  "drill": "kubernetes-down",
+  "what": "Kubernetes does not answer any more",
+  "usual_kw": 35.05,
+  "limit_kw": 28.04,
+  "average_kw": 27.51,
+  "after_the_fault_kw": 27.54,
+  "highest_half_minute_after_the_fault_kw": 27.99,
+  "seconds_until_back_below_the_limit": 0,
+  "seconds_to_target": 14.9,
+  "kept": true,
+  "requests": 16766,
+  "failed": 0,
+  "still_held_at_the_end": 788,
+  "urgent_median": 0.62,
+  "urgent_slowest_1%": 14.3,
+  "reports": 1
+}

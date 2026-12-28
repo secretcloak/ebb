@@ -1,0 +1,18 @@
+{
+  "drill": "grid-silent",
+  "what": "The grid operator cannot be reached",
+  "usual_kw": 35.03,
+  "limit_kw": 28.03,
+  "average_kw": 27.5,
+  "after_the_fault_kw": 27.52,
+  "highest_half_minute_after_the_fault_kw": 28.14,
+  "seconds_until_back_below_the_limit": 0,
+  "seconds_to_target": 9.9,
+  "kept": true,
+  "requests": 16766,
+  "failed": 0,
+  "still_held_at_the_end": 763,
+  "urgent_median": 0.63,
+  "urgent_slowest_1%": 14.06,
+  "reports": 0
+}

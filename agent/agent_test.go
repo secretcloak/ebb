@@ -81,6 +81,24 @@ func TestMeterNeverLeavesOutABrokenPart(t *testing.T) {
 	}
 }
 
+func TestMeterDoesNotTrustACounterThatIsStuck(t *testing.T) {
+	good, stuck, absent := &fake{joules: 10}, &fake{joules: 10}, &fake{}
+	m := NewMeter([]Counter{good, stuck, absent}, 0)
+	m.patience = 20 * time.Millisecond
+	good.joules, stuck.joules = 20, 20
+	joules(t, m) // Some processors have a counter that always shows 0. That is fine.
+	time.Sleep(30 * time.Millisecond)
+	good.joules = 30
+	if _, err := m.Read(); err == nil {
+		t.Error("a machine that is switched on uses some power all the time")
+	}
+	stuck.joules = 50
+	good.joules = 50
+	if got := joules(t, m); got != 80 {
+		t.Errorf("got %v J, want 80", got)
+	}
+}
+
 func TestClocksReturnToFullSpeedWhenTheGatewayFallsSilent(t *testing.T) {
 	gpu := &fake{}
 	c := NewClocks([]GPU{gpu}, 40*time.Millisecond)

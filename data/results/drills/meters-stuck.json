@@ -1,0 +1,18 @@
+{
+  "drill": "meters-stuck",
+  "what": "4 of 16 meters are stuck, and show no use",
+  "usual_kw": 35.02,
+  "limit_kw": 28.02,
+  "average_kw": 27.91,
+  "after_the_fault_kw": 28.04,
+  "highest_half_minute_after_the_fault_kw": 28.37,
+  "seconds_until_back_below_the_limit": 97,
+  "seconds_to_target": 15.0,
+  "kept": true,
+  "requests": 16766,
+  "failed": 0,
+  "still_held_at_the_end": 653,
+  "urgent_median": 0.63,
+  "urgent_slowest_1%": 14.09,
+  "reports": 1
+}
