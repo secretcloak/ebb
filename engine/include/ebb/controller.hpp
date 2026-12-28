@@ -45,6 +45,11 @@ class Controller {
   // than 3 if that is not possible.
   double effort_within(double watts, int asleep) const;
 
+  // The lowest target that asks for no more than this effort, from 0 to 3.
+  double target_for(double effort, int asleep) const;
+
+  int working() const { return servers_; }
+
   // Looks at the fleet and says how it should run from now on, or nothing if it may stay as it is.
   // Call it about once every period.
   std::optional<Settings> step(const Observation& seen);

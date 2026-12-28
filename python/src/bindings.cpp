@@ -621,7 +621,9 @@ NB_MODULE(_engine, m) {
       .def_rw("serving", &ebb::SiteControllerConfig::serving)
       .def_rw("most_serving_effort", &ebb::SiteControllerConfig::most_serving_effort)
       .def_rw("ease_seconds", &ebb::SiteControllerConfig::ease_seconds)
-      .def_rw("cool_down_seconds", &ebb::SiteControllerConfig::cool_down_seconds);
+      .def_rw("cool_down_seconds", &ebb::SiteControllerConfig::cool_down_seconds)
+      .def_rw("plan_ahead", &ebb::SiteControllerConfig::plan_ahead)
+      .def_rw("replan_seconds", &ebb::SiteControllerConfig::replan_seconds);
 
   nb::class_<ebb::SiteController>(m, "SiteController", "Runs a whole site through a grid event.")
       .def(nb::init<const ebb::SiteControllerConfig&, const ebb::SiteConfig&>(), "config"_a,

@@ -478,6 +478,8 @@ class SiteControllerConfig:
     most_serving_effort: float
     ease_seconds: float
     cool_down_seconds: float
+    plan_ahead: bool
+    replan_seconds: float
     def __init__(self) -> None: ...
 
 class SiteController:

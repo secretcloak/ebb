@@ -109,6 +109,7 @@ def run_event(
     building: BuildingConfig | None = None,
     battery: BatteryConfig | None = None,
     believed: SiteConfig | None = None,
+    plan_ahead: bool = False,
 ) -> EventResult:
     """Asks the simulated data center for a power cut and measures what happens.
 
@@ -119,7 +120,8 @@ def run_event(
 
     The controller sees only what an operator could measure. It takes the site for what it is, or
     for what is ``believed``. If it does not know about a building, it gets the target of the
-    machines, as if the building always took the same share.
+    machines, as if the building always took the same share. With ``plan_ahead`` it plans the whole
+    event, and otherwise it goes through a list of levels.
     """
     if (cut is None) == (watts is None):
         raise ValueError("give either a cut or a level in watts")
@@ -129,6 +131,7 @@ def run_event(
         raise ValueError("an event must last at least 6 minutes")
     whole = SiteConfig(config or FleetConfig(), training, building, battery)
     settings = SiteControllerConfig()
+    settings.plan_ahead = plan_ahead
     settings.serving = controller_config or ControllerConfig()
     site = Site(whole, replay, start - WARM_UP_SECONDS)
     fleet = site.fleet

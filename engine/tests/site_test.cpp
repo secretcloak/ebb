@@ -38,11 +38,13 @@ SiteConfig with_building() {
 }
 
 struct Trial {
-  explicit Trial(const SiteConfig& c) : config(c) {}
+  explicit Trial(const SiteConfig& c, const ebb::SiteControllerConfig& s = {})
+      : config(c), settings(s) {}
 
   SiteConfig config;
+  ebb::SiteControllerConfig settings;
   Site site{config, steady_replay(120), kReplayStart};
-  SiteController controller{{}, config};
+  SiteController controller{settings, config};
 
   // Returns the power of every second.
   std::vector<double> run(int seconds) {
@@ -298,4 +300,53 @@ TEST_CASE("with a battery a cut is there in a second, and does not have to be de
     ++which;
   }
   CHECK(lowest[1] > lowest[0]);
+}
+
+TEST_CASE("planning ahead reaches the same cut and training loses less time") {
+  SiteConfig config = with_building();
+  config.battery.emplace();
+  config.battery->most_watts = 1e5;
+  config.battery->capacity_joules = 1e5 * 900;
+  for (const double cut : {0.15, 0.3, 0.4}) {
+    std::int64_t steps[2] = {};
+    for (const bool plan : {false, true}) {
+      ebb::SiteControllerConfig settings;
+      settings.plan_ahead = plan;
+      Trial trial{config, settings};
+      const std::vector<double> before = trial.run(2400);
+      const double target = (1 - cut) * mean(before, 2100, 300);
+      const auto done = [&] {
+        std::int64_t sum = 0;
+        for (const TrainingJob& job : trial.site.training()) sum += job.steps();
+        return sum;
+      };
+      const std::int64_t start = done();
+      trial.controller.start_event(trial.site.now(), target, 3600);
+      const std::vector<double> during = trial.run(3590);
+      steps[plan] = done() - start;
+      for (std::size_t i = 60; i + 300 <= during.size(); i += 60) {
+        CHECK(mean(during, i, 300) <= target);
+      }
+      const std::vector<double> after = trial.run(5400);
+      CHECK(highest_minute(after) <= 1.03 * highest_minute(before));
+    }
+    MESSAGE(cut << ": " << steps[0] << " and " << steps[1] << " steps");
+    CHECK(steps[1] > steps[0]);
+  }
+}
+
+TEST_CASE("another controller carries on with the plan of the first one") {
+  SiteConfig config = with_building();
+  ebb::SiteControllerConfig settings;
+  settings.plan_ahead = true;
+  Trial trial{config, settings};
+  const double target = 0.7 * mean(trial.run(1200), 900, 300);
+  trial.controller.start_event(trial.site.now(), target, 1800);
+  trial.run(600);
+  SiteController second{settings, config};
+  second.restore(trial.controller.save(), 0);
+  CHECK(second.training_level() == trial.controller.training_level());
+  trial.controller = second;
+  const std::vector<double> during = trial.run(1190);
+  for (std::size_t i = 0; i + 300 <= during.size(); i += 60) CHECK(mean(during, i, 300) <= target);
 }

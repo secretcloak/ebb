@@ -1,0 +1,81 @@
+// Plans the rest of a grid event for a whole site, so that AI work loses as little time as
+// possible.
+//
+// The site has two stores of energy, the battery and the cooling water, and work that can give up
+// power at different prices. The planner looks ahead to the end of the event and decides how many
+// training jobs stand still and when that changes, how much slower the others run, and when each
+// store is used. For a given number of paused jobs the rest is a smooth problem that `horizon.hpp`
+// solves exactly. So it tries the numbers and moments that make sense, and takes the best.
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <vector>
+
+#include "ebb/battery.hpp"
+#include "ebb/building.hpp"
+#include "ebb/horizon.hpp"
+#include "ebb/site.hpp"
+
+namespace ebb {
+
+// What the planner has to know about this moment and the time ahead.
+struct Outlook {
+  double seconds = 0;  // Until the event ends.
+  double target = 0;   // For the whole site, in watts.
+  // What the requests take if they give up nothing, only flexible ones wait, standard ones are slow
+  // as well, or everything that is allowed is done. Now, and once unused servers are asleep.
+  std::array<double, 4> serving_now{};
+  std::array<double, 4> serving_later{};
+  std::vector<TrainingSeen> training;
+  std::size_t paused = 0;  // Jobs that stand still now, from the last one on.
+  double building_scale = 1;
+  double cooling = 0;       // Power of the cooling now.
+  double water_kelvin = 0;  // How much warmer the water is than without any load.
+  double battery_joules = 0;
+};
+
+// The best course from now on. Everything but `paused` is about the first step.
+struct Course {
+  bool found = false;
+  std::size_t paused = 0;
+  double machines = 0;  // What all machines may draw.
+  double serving_effort = 0;
+  double battery_watts = 0;  // What the battery gives.
+  double warmer_kelvin = 0;  // How much warmer than usual the water may get.
+  double shortfall = 0;      // How far the target is out of reach at the worst moment.
+  double lost = 0;           // GPU time that training is expected to lose, in seconds.
+  int tried = 0;             // Problems that were solved for this.
+};
+
+class SitePlanner {
+ public:
+  explicit SitePlanner(const SiteConfig& site);
+
+  Course plan(const Outlook& outlook) const;
+
+ private:
+  // The same number of paused jobs until `change`, and another one from then on.
+  struct Pauses {
+    std::size_t first = 0;
+    std::size_t then = 0;
+    std::size_t change = 0;  // A step.
+
+    std::size_t at(std::size_t step) const { return step < change ? first : then; }
+  };
+
+  struct Problem {
+    std::vector<horizon::Step> steps;
+    horizon::State start{};
+    double machines = 0;  // What all machines would draw in the first step if they gave up nothing.
+  };
+
+  double step_seconds(const Outlook& outlook) const;
+  std::size_t step_count(const Outlook& outlook) const;
+  double pause_cost(const Outlook& outlook, const Pauses& pauses) const;
+  Problem describe(const Outlook& outlook, const Pauses& pauses) const;
+
+  SiteConfig site_;
+};
+
+}  // namespace ebb

@@ -59,6 +59,11 @@ double Controller::effort_within(double watts, int asleep) const {
   return plan.watts <= limit ? plan.effort : std::numeric_limits<double>::infinity();
 }
 
+double Controller::target_for(double effort, int asleep) const {
+  return (planner_.at_effort(demand_, effort, asleep).watts + correction_) /
+         (1.0 - config_.safety_margin);
+}
+
 void Controller::measure(const Observation& seen) {
   const double period = seen.seconds;
   seen_seconds_ += period;

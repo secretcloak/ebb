@@ -12,6 +12,10 @@
 // A battery covers whatever is above the limit in the same second. The machines still go all the
 // way down, so it only has to last until they are there. It is charged again after the event, where
 // there is room below the earlier peak.
+//
+// There are two ways to decide. The simple one goes through a fixed list of levels. The other one
+// plans the rest of the event every half a minute and then follows that plan every second, with the
+// power limit of the training GPUs to make up for what turned out differently.
 #pragma once
 
 #include <cstddef>
@@ -20,6 +24,7 @@
 
 #include "ebb/controller.hpp"
 #include "ebb/site.hpp"
+#include "ebb/site_planner.hpp"
 #include "ebb/training.hpp"
 
 namespace ebb {
@@ -29,6 +34,8 @@ struct SiteControllerConfig {
   double most_serving_effort = 1.0;  // What requests give up before training gives up more.
   double ease_seconds = 300;         // Training gets power back only if it will last.
   double cool_down_seconds = 1800;   // In which the cooling water gets back to normal afterwards.
+  bool plan_ahead = false;
+  double replan_seconds = 30;
 };
 
 class SiteController {
@@ -56,9 +63,13 @@ class SiteController {
   // How far the deepest allowed cut would still be above the target.
   double shortfall_watts() const;
 
-  // How much training gives up: 0 is nothing, and at the last level every job is stopped.
+  // How much training gives up: 0 is nothing, and at the last level every job is stopped. With a
+  // plan it is the number of stopped jobs.
   std::size_t training_level() const { return level_; }
-  std::size_t deepest_training_level() const { return levels_.size() - 1; }
+  std::size_t deepest_training_level() const {
+    return config_.plan_ahead ? jobs_.size() : levels_.size() - 1;
+  }
+  const Course& course() const { return course_; }
 
   // Like those of the controller of a fleet.
   std::vector<double> save() const;
@@ -84,6 +95,11 @@ class SiteController {
   std::size_t gentlest(const SiteObservation& seen, double effort) const;
   void choose_level(const SiteObservation& seen);
 
+  // The other way.
+  void plan_ahead(const SiteObservation& seen);
+  double extra_watts(const SiteObservation& seen) const;
+  void follow_plan(const SiteObservation& seen);
+
   SiteControllerConfig config_;
   Controller serving_;
   std::vector<Level> levels_;
@@ -101,6 +117,14 @@ class SiteController {
   double longest_step_ = 0;  // Of any job, in seconds.
   double obeyed_at_ = 0;     // When the jobs will have done what they were told.
   double tight_until_ = 0;   // Until then a gentler level would not last.
+
+  SitePlanner planner_;
+  std::vector<TrainingJobConfig> jobs_;
+  Course course_;
+  double plan_again_at_ = 0;
+  double event_end_ = 0;
+  double cap_ = 0;  // Of the GPUs of all jobs that run, in watts.
+  std::vector<TrainingOrder> told_;
 };
 
 }  // namespace ebb

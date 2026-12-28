@@ -107,6 +107,7 @@ def _event(args: argparse.Namespace) -> int:
         training=training,
         building=building,
         battery=battery,
+        plan_ahead=args.plan,
     )
     reached = "never" if result.reached_after is None else f"after {result.reached_after} s"
     gpus = "1,000 GPUs"
@@ -342,6 +343,7 @@ def _parser() -> argparse.ArgumentParser:
     event.add_argument(
         "--battery", type=float, metavar="KW", help="a battery that gives this for 15 minutes"
     )
+    event.add_argument("--plan", action="store_true", help="plan the whole event ahead")
     event.add_argument("--replay", type=Path, default=Path("data/replays/azure-2024.ebbr"))
     event.set_defaults(run=_event)
 
