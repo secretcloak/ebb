@@ -76,7 +76,8 @@ def main() -> None:
     for i, cut in enumerate(CUTS):
         print(
             f"| {cut:.0%} | {np.median(sizes[:, i]):.0f} MW | {sizes[:, i].sum():.0f} MW "
-            f"| {np.median(more[:, i]):.0%} | {np.count_nonzero(more[:, i] >= 0.1)} of {len(more)} |"
+            f"| {np.median(more[:, i]):.0%} "
+            f"| {np.count_nonzero(more[:, i] >= 0.1)} of {len(more)} |"
         )
 
 
