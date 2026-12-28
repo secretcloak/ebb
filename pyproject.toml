@@ -22,7 +22,7 @@ gateway = [
   "tomli>=2; python_version < '3.11'",
   "uvicorn>=0.30",
 ]
-dev = ["ebb-grid[data,gateway]", "openai>=1.50", "pytest>=8", "ruff>=0.8", "mypy>=1.13"]
+dev = ["ebb-grid[data,gateway]", "openai>=1.50", "openapi-schema-validator>=0.6", "pyyaml>=6", "pytest>=8", "ruff>=0.8", "mypy>=1.13"]
 
 [project.scripts]
 ebb = "ebb.cli:main"

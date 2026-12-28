@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from ebb._engine import Phase, Priority
 from ebb.gateway.config import Config, parse_priority
 from ebb.gateway.control import NotReady, Operator
+from ebb.gateway.grid_link import GridLink
 from ebb.gateway.servers import Job, LiveFleet, LiveServer, NoServer, State
 
 log = logging.getLogger("ebb.gateway")
@@ -137,6 +138,7 @@ class Gateway:
         self.fleet = LiveFleet(config, session)
         self.operator = Operator(config, self.fleet)
         self.metrics = Metrics(self.fleet, self.operator)
+        self.grid = GridLink(config.grid, self.operator, session) if config.grid else None
         self._characters_per_token = 4.0
 
     # Who is asking, and how soon do they need it?
@@ -472,6 +474,8 @@ def create_app(config: Config) -> FastAPI:
             app.state.gateway = gateway
             tasks = [asyncio.ensure_future(task) for task in gateway.fleet.tasks()]
             tasks.append(asyncio.ensure_future(gateway.operator.run()))
+            if gateway.grid is not None:
+                tasks.append(asyncio.ensure_future(gateway.grid.run()))
             try:
                 yield
             finally:
@@ -521,8 +525,12 @@ def create_app(config: Config) -> FastAPI:
         return Response(gateway(request).metrics.page(), media_type=CONTENT_TYPE_LATEST)
 
     @app.get("/ebb/status")
-    async def status(operator: Operator = Depends(operator)) -> dict[str, Any]:  # noqa: B008
-        return operator.status()
+    async def status(
+        request: Request,
+        operator: Operator = Depends(operator),  # noqa: B008
+    ) -> dict[str, Any]:
+        grid = gateway(request).grid
+        return {**operator.status(), "grid": None if grid is None else grid.status()}
 
     @app.post("/ebb/event", status_code=201)
     async def start(
@@ -547,5 +555,24 @@ def create_app(config: Config) -> FastAPI:
             raise ApiError(404, "There is no grid event", "not_found")
         operator.end_event()
         return operator.status()
+
+    # The grid operator's server may tell the gateway that something has changed. The message itself
+    # is not trusted. It only makes the gateway look at once.
+
+    @app.get("/openadr/notify")
+    async def prove_the_address(request: Request, echo: str) -> Response:
+        if gateway(request).grid is None:
+            raise ApiError(404, "There is no link to a grid operator", "not_found")
+        return Response(echo, media_type="text/plain")
+
+    @app.post("/openadr/notify")
+    async def look_now(request: Request) -> Response:
+        grid = gateway(request).grid
+        if grid is None:
+            raise ApiError(404, "There is no link to a grid operator", "not_found")
+        if not _same(grid.callback_token, _bearer(request)):
+            raise ApiError(401, "Incorrect token", "invalid_api_key")
+        grid.look_now()
+        return Response(status_code=200)
 
     return app

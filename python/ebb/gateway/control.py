@@ -6,6 +6,7 @@ import asyncio
 import logging
 import time
 from collections import deque
+from dataclasses import dataclass
 from typing import Any
 
 from ebb._engine import (
@@ -23,6 +24,43 @@ log = logging.getLogger("ebb.gateway")
 _BASELINE_SECONDS = 60
 
 
+_LOG_SECONDS = 26 * 3600  # Long enough to report on an event that lasts a day.
+
+
+class PowerLog:
+    """What the site drew lately, in Unix time."""
+
+    def __init__(self, seconds: float = _LOG_SECONDS) -> None:
+        self._keep = seconds
+        self._entries: deque[tuple[float, float, float]] = deque()  # Start, end, watts.
+
+    def add(self, end: float, seconds: float, watts: float) -> None:
+        self._entries.append((end - seconds, end, watts))
+        while self._entries[0][1] < end - self._keep:
+            self._entries.popleft()
+
+    def between(self, start: float, end: float) -> PowerSummary | None:
+        """Power between two moments, or None if there is no reading."""
+        covered = joules = peak = 0.0
+        for begin, until, watts in reversed(self._entries):
+            if until <= start:
+                break
+            if (overlap := min(until, end) - max(begin, start)) > 0:
+                covered += overlap
+                joules += overlap * watts
+                peak = max(peak, watts)
+        if covered <= 0:
+            return None
+        return PowerSummary(joules / covered, peak, covered / (end - start))
+
+
+@dataclass(frozen=True)
+class PowerSummary:
+    mean: float
+    peak: float
+    covered: float  # The share of the time for which there are readings.
+
+
 class NotReady(Exception):
     """There is no recent power to compare with yet."""
 
@@ -30,19 +68,26 @@ class NotReady(Exception):
 class Operator:
     def __init__(self, config: Config, fleet: LiveFleet) -> None:
         self._fleet = fleet
-        self._speed = config.speed
+        self.speed = config.speed
         self._period = ControllerConfig().period_seconds
         simulated = FleetConfig()
         simulated.servers = len(fleet.servers)
         self._controller = Controller(ControllerConfig(), simulated)
         self._recent: deque[float] = deque(maxlen=round(_BASELINE_SECONDS / self._period))
         self._ends = 0.0
+        self._offset = time.time() - self.now
+        self.log = PowerLog()
         self.watts = 0.0
+        self.working = 0
         self.metered = 0  # Servers whose power is measured rather than estimated.
 
     @property
     def now(self) -> float:
-        return time.monotonic() * self._speed
+        return time.monotonic() * self.speed
+
+    @property
+    def unix_time(self) -> float:
+        return self.now + self._offset
 
     @property
     def phase(self) -> Phase:
@@ -76,7 +121,8 @@ class Operator:
             server.estimate_watts(fleet.hardware) if reading is None else reading
             for server, reading in zip(fleet.servers, readings, strict=True)
         )
-        working = len(fleet.working)
+        self.log.add(self.unix_time, seconds, self.watts)
+        self.working = working = len(fleet.working)
         if working == 0:
             return
         if self.phase is Phase.NORMAL:
@@ -103,7 +149,7 @@ class Operator:
     async def run(self) -> None:
         last = self.now
         while True:
-            await asyncio.sleep(max(0.0, last + self._period - self.now) / self._speed)
+            await asyncio.sleep(max(0.0, last + self._period - self.now) / self.speed)
             now = self.now
             try:
                 await self.step(now - last)
