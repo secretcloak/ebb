@@ -103,10 +103,10 @@ def main() -> None:
         step += 1
         if step % 50 == 0:
             print(f"step {step}, loss {loss.item():.3f}", flush=True)
+        grid.after_step()  # Ebb
         if step % args.save_every == 0:
             save()
-            grid.saved()
-        grid.after_step()  # Ebb
+            grid.saved()  # Ebb
     save()
     grid.close()
     print(f"weights {fingerprint(model)}", flush=True)

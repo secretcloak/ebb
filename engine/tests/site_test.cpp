@@ -1,3 +1,5 @@
+#include "ebb/site.hpp"
+
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -6,7 +8,6 @@
 #include <stdexcept>
 #include <vector>
 
-#include "ebb/site.hpp"
 #include "ebb/site_controller.hpp"
 #include "test_replay.hpp"
 

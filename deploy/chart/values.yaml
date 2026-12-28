@@ -20,9 +20,9 @@ gateway:
   clients: []
   keysSecret: ""
   # The secret that holds the key for `/ebb/event` under `operator-key`, the key for the agents
-  # under `agent-key`, the one that copies of the gateway know each other by under `copies-key` and,
-  # with OpenADR, the client secret under `openadr-secret`. Empty: Ebb makes the first three up and
-  # keeps them.
+  # under `agent-key`, the one that copies of the gateway know each other by under `copies-key`,
+  # with training jobs their key under `training-key` and, with OpenADR, the client secret under
+  # `openadr-secret`. Empty: Ebb makes all but the last one up and keeps them.
   existingSecret: ""
   service: { type: ClusterIP, port: 80, annotations: {} }
   resources:
@@ -32,7 +32,7 @@ gateway:
   tolerations: []
   affinity: {}   # Empty: on different machines, if possible.
 
-# The agent runs on every machine with GPUs. It reads the energy meters and sets the GPU clocks.
+# The agent runs on every machine with GPUs. It reads the energy meters, and slows GPUs down.
 agent:
   enabled: true
   image: { repository: ghcr.io/secretcloak/ebb-agent, tag: "", pullPolicy: IfNotPresent }
@@ -45,6 +45,20 @@ agent:
   resources:
     requests: { cpu: 20m, memory: 32Mi }
     limits: { memory: 128Mi }
+
+# Training jobs on machines of their own, the most important one first. During a grid event Ebb slows
+# them down or pauses them, before requests have to wait. docs/training.md shows how a job connects.
+# Their key is `training-key` in the gateway's secret.
+#   - name: my-model
+#     pods: job-name=my-model   # The labels of its pods, in the namespace of the AI servers.
+#     machines: 16
+#     # These can be left out:
+#     gpus: 8              # Of each machine.
+#     gpuWatts: 700        # What a GPU may draw on a normal day.
+#     watts: 7920          # Of a machine that trains.
+#     holdingWatts: 2276   # Of a machine whose job is paused.
+#     stepSeconds: 5
+training: []
 
 # The grid operator's OpenADR 3 server. Empty url: grid events are started through /ebb/event.
 openadr:

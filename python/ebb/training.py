@@ -151,7 +151,7 @@ class GridFriendly:
             self._orders.tell_now()
 
     def saved(self) -> None:
-        """Tell Ebb that the job has just saved a checkpoint of its own accord."""
+        """Tell Ebb about a checkpoint of the job's own accord, saved after `after_step`."""
         self.saved_steps = self.steps
 
     def after_step(self) -> None:

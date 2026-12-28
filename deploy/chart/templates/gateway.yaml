@@ -43,6 +43,10 @@ spec:
               valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: agent-key } }
             - name: EBB_COPIES_KEY
               valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: copies-key } }
+            {{- if .Values.training }}
+            - name: EBB_TRAINING_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: training-key } }
+            {{- end }}
             {{- if or .Values.practice.enabled .Values.openadr.url }}
             - name: EBB_GRID_SECRET
               valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: openadr-secret } }

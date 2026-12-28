@@ -69,20 +69,24 @@ agent: { image: { repository: registry.example.com/ebb-agent } }
   NetworkPolicy.
 - **`agent.runtimeClassName`** is `nvidia`, as the NVIDIA GPU Operator sets it up.
 
+If the cluster also trains models, list the jobs under `training`, and Ebb can [slow or pause
+them](training.md) before any request has to wait.
+
 Run one AI server on each machine if you can. If two share a machine, the agent cannot slow or measure
 one without the other, so the machine is only as slow as the more urgent of the two allows.
 
 ## The agent
 
 The agent is a small Go program. It adds up the energy counters of all NVIDIA GPUs and of the
-processors, and limits the GPU clocks when the gateway asks.
+processors. When the gateway asks, it limits the clocks of GPUs that answer requests, and the power of
+GPUs that train.
 
 - **It never reports half a machine.** If one counter fails, it gives no reading at all, because a sum
   with a part missing looks just like a cut in power. The gateway then estimates, and the report to the
   grid operator says so.
 - **It never leaves GPUs slow.** If the gateway falls silent for a minute, if the agent stops, or if it
   starts after a crash, the GPUs go back to full speed.
-- **It needs root and `SYS_ADMIN`**, because NVIDIA's driver lets nobody else set clocks. The gateway
+- **It needs root and `SYS_ADMIN`**, because NVIDIA's driver lets nobody else slow a GPU. The gateway
   has neither. It may list pods and change one record, the one that says which copy steers.
 - **It cannot see everything.** Fans, network cards and power supplies have no counter. Compare it with
   the machine's own power meter once, and put the difference in `agent.otherWatts`.

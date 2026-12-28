@@ -492,7 +492,8 @@ NB_MODULE(_engine, m) {
       .def_ro("serving", &ebb::SiteOrders::serving)
       .def_ro("training", &ebb::SiteOrders::training);
 
-  nb::class_<ebb::Site>(m, "Site", "A fleet that answers requests, and the training jobs beside it.")
+  nb::class_<ebb::Site>(m, "Site",
+                        "A fleet that answers requests, and the training jobs beside it.")
       .def(
           "__init__",
           [](ebb::Site* self, const ebb::SiteConfig& config, std::shared_ptr<ebb::Replay> replay,

@@ -25,8 +25,8 @@ SiteController::SiteController(const SiteControllerConfig& config, const SiteCon
     for (std::size_t i = 0; i < jobs; ++i) {
       const TrainingJobConfig& job = site.training[i];
       const bool pause = i >= jobs - stopped;
-      const double cap = job.can_slow ? std::min(lowest, job.hardware.full_cap)
-                                      : job.hardware.full_cap;
+      const double cap =
+          job.can_slow ? std::min(lowest, job.hardware.full_cap) : job.hardware.full_cap;
       level.orders.push_back({cap, pause});
       level.watts.push_back(job.servers *
                             (pause ? job.hardware.holding_watts : job.hardware.watts(cap)));

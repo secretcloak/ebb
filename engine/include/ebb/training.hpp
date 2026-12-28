@@ -12,10 +12,10 @@ namespace ebb {
 // One server with eight NVIDIA H100 SXM GPUs.
 struct TrainingHardware {
   int gpus = 8;
-  double full_cap = 700;           // Watts that a GPU may draw at most.
-  double lowest_cap = 200;         // The lowest limit that the card accepts.
-  double training_watts = 7920;    // Whole server, without a limit.
-  double holding_watts = 2276;     // The job is loaded but does nothing.
+  double full_cap = 700;         // Watts that a GPU may draw at most.
+  double lowest_cap = 200;       // The lowest limit that the card accepts.
+  double training_watts = 7920;  // Whole server, without a limit.
+  double holding_watts = 2276;   // The job is loaded but does nothing.
 
   // Watts of a training server, and speed as a share of full speed, if no GPU may draw more than
   // `cap` watts.
@@ -25,12 +25,12 @@ struct TrainingHardware {
 
 struct TrainingJobConfig {
   TrainingHardware hardware;
-  int servers = 64;             // 512 GPUs.
-  double step_seconds = 5;      // One step at full speed. It cannot be interrupted.
-  double save_seconds = 18;     // Writing a checkpoint. The job waits meanwhile.
-  double save_every = 8000;     // Seconds between two checkpoints.
-  double load_seconds = 1980;   // Starting again from a checkpoint.
-  bool can_slow = true;         // False if nothing can limit the power of its GPUs.
+  int servers = 64;            // 512 GPUs.
+  double step_seconds = 5;     // One step at full speed. It cannot be interrupted.
+  double save_seconds = 18;    // Writing a checkpoint. The job waits meanwhile.
+  double save_every = 8000;    // Seconds between two checkpoints.
+  double load_seconds = 1980;  // Starting again from a checkpoint.
+  bool can_slow = true;        // False if nothing can limit the power of its GPUs.
 };
 
 // What a job is told to do.
@@ -76,8 +76,8 @@ class TrainingJob {
   TrainingJobConfig config_;
   TrainingOrder order_;
   State state_ = State::kTraining;
-  double left_;          // Seconds until the state or step is over, at full speed.
-  double since_save_;    // Seconds of training since the last checkpoint.
+  double left_;        // Seconds until the state or step is over, at full speed.
+  double since_save_;  // Seconds of training since the last checkpoint.
   std::int64_t steps_ = 0;
   std::int64_t saved_steps_ = 0;
   std::int64_t repeated_steps_ = 0;

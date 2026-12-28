@@ -10,6 +10,9 @@ data:
     operator_key_env = "EBB_OPERATOR_KEY"
     agent_key_env = "EBB_AGENT_KEY"
     copies_key_env = "EBB_COPIES_KEY"
+    {{- if .Values.training }}
+    training_key_env = "EBB_TRAINING_KEY"
+    {{- end }}
 
     [kubernetes]
     servers = {{ include "ebb.serverLabels" . | quote }}
@@ -25,6 +28,28 @@ data:
     name = {{ $client.name | quote }}
     key_env = "EBB_CLIENT_{{ $i }}"
     priority = {{ $client.priority | default "urgent" | quote }}
+    {{- end }}
+    {{- range .Values.training }}
+
+    [[training]]
+    name = {{ required "a training job has no name" .name | quote }}
+    pods = {{ required "a training job has no pods" .pods | quote }}
+    machines = {{ required "a training job has no machines" .machines }}
+    {{- with .gpus }}
+    gpus = {{ . }}
+    {{- end }}
+    {{- with .gpuWatts }}
+    gpu_watts = {{ . }}
+    {{- end }}
+    {{- with .watts }}
+    watts = {{ . }}
+    {{- end }}
+    {{- with .holdingWatts }}
+    holding_watts = {{ . }}
+    {{- end }}
+    {{- with .stepSeconds }}
+    step_seconds = {{ . }}
+    {{- end }}
     {{- end }}
     {{- if .Values.practice.enabled }}
 

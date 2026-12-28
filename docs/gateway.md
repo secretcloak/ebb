@@ -3,7 +3,8 @@
 The gateway stands between AI apps and the servers that run the model. Apps talk to it as they would to
 OpenAI or vLLM: they change one address and nothing else. On a normal day it spreads requests over all
 servers. During a grid event it holds the requests that can wait, moves the others onto fewer servers,
-slows some GPUs and puts the empty ones to sleep.
+slows some GPUs and puts the empty ones to sleep. If [training jobs](training.md) run next door, they step
+back first.
 
 The decisions come from the [same C++ controller](first-controller.md) that ran the simulated events.
 Once a second it gets what can be measured in a live data center, such as power, requests and finished
@@ -84,11 +85,13 @@ fails after its wait, the error is in the body.
 | `POST /ebb/event` with `minutes` and either `watts` or `cut` | Starting an event, or replacing one |
 | `DELETE /ebb/event` | Ending it early |
 | `GET /ebb/status` | Power, target, shortfall, held requests, and the state of every server |
+| `POST /ebb/training/{name}` | [Training jobs](training.md), which report here and learn when to pause |
 | `GET /metrics` | Prometheus |
 | `GET /openadr/notify`, `POST /openadr/notify` | Messages from the [grid operator's server](openadr.md) |
 | `GET /healthz` | Load balancers: 200 if at least one server is awake |
 
-The `/ebb` addresses need the operator key, and are closed if none is configured.
+The `/ebb` addresses need the operator key, and are closed if none is configured. Training jobs have a key
+of their own.
 
 ## A test in real time
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ebb.gateway.app import Gateway, create_app
-from ebb.gateway.config import ClusterConfig, Config
+from ebb.gateway.config import ClusterConfig, Config, TrainingConfig
 from ebb.gateway.stand_in import StandIn
 from ebb.gateway.stand_in import create_app as stand_in_app
 from fastapi import FastAPI, HTTPException, Request
@@ -118,6 +118,7 @@ def agent_app(stand_in: StandIn, key: str) -> FastAPI:
     """An agent whose meter works, is silent, or is stuck, as ``app.state.meter`` says."""
     app = FastAPI()
     app.state.meter = "works"
+    app.state.limit = 0.0  # What each GPU may draw, or 0.
     stuck_at = 0.0
     newest = 0
 
@@ -134,7 +135,12 @@ def agent_app(stand_in: StandIn, key: str) -> FastAPI:
             raise HTTPException(503)
         if app.state.meter == "works":
             stuck_at = stand_in.joules
-        return {"seconds": stand_in.now, "joules": stuck_at, "clock": stand_in.clock}
+        return {
+            "seconds": stand_in.now,
+            "joules": stuck_at,
+            "clock": stand_in.clock,
+            "limit": app.state.limit,
+        }
 
     @app.post("/clock")
     async def clock(request: Request) -> None:
@@ -145,6 +151,7 @@ def agent_app(stand_in: StandIn, key: str) -> FastAPI:
             raise HTTPException(409)
         newest = wanted["term"]
         stand_in.set_clock(wanted["share"])
+        app.state.limit = wanted.get("watts", 0.0)
 
     return app
 
@@ -158,6 +165,15 @@ class Machines:
         self.all: dict[str, StandIn] = {}
         self.agents: dict[str, FastAPI] = {}
         self._stack = contextlib.AsyncExitStack()
+
+    async def start_agent(self, number: int) -> StandIn:
+        """Run an agent on a machine without a server."""
+        stand_in: StandIn = stand_in_app(1, prefix="").state.servers[0]
+        ip = f"127.0.1.{number}"
+        self.agents[f"agent-{number}"] = agent = agent_app(stand_in, "agent-key")
+        await self._stack.enter_async_context(serving(agent, self._ports[1], ip))
+        self.api.run(f"agent-{number}", AGENTS, ip, f"node-{number}")
+        return stand_in
 
     async def start(self, number: int, agent: bool = True) -> str:
         """Run a server on a machine of its own, and an agent next to it."""
@@ -186,6 +202,7 @@ class World:
         self.url = url
         self._machines = Machines(api, ports)
         self.start = self._machines.start
+        self.start_agent = self._machines.start_agent
         self.stop = self._machines.stop
         self.agents = self._machines.agents
 
@@ -203,7 +220,9 @@ class World:
 
 
 @contextlib.asynccontextmanager
-async def world(folder: Path, servers: int) -> AsyncIterator[World]:
+async def world(
+    folder: Path, servers: int, training: tuple[TrainingConfig, ...] = ()
+) -> AsyncIterator[World]:
     api = Kubernetes()
     (folder / "token").write_text("first\n")
     ports = (free_port(), free_port())
@@ -218,7 +237,10 @@ async def world(folder: Path, servers: int) -> AsyncIterator[World]:
             agent_port=ports[1],
             credentials=folder,
         )
-        app = create_app(Config(cluster=cluster, operator_key=OPERATOR, agent_key="agent-key"))
+        config = Config(
+            cluster=cluster, training=training, operator_key=OPERATOR, agent_key="agent-key"
+        )
+        app = create_app(config)
         async with serving(app) as url:
             found = World(api, app.state.gateway, url, ports)
             try:
