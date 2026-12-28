@@ -5,6 +5,7 @@ add_library(ebb_engine STATIC
   src/fleet.cpp
   src/hardware.cpp
   src/histogram.cpp
+  src/horizon.cpp
   src/math.cpp
   src/planner.cpp
   src/random.cpp
@@ -26,6 +27,7 @@ if(EBB_BUILD_TESTS)
     tests/building_test.cpp
     tests/controller_test.cpp
     tests/fleet_test.cpp
+    tests/horizon_test.cpp
     tests/main.cpp
     tests/math_test.cpp
     tests/planner_test.cpp
