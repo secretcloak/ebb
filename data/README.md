@@ -41,3 +41,6 @@ of the replay. [`experiments/deepest_cut.py`](../experiments/deepest_cut.py) mak
 `results/grid-events.csv` and `results/grid-events-power.csv` hold the outcome of 198 simulated grid
 events ([`experiments/grid_events.py`](../experiments/grid_events.py)). `results/settlement.csv` has the
 scores of the longer ones ([`experiments/settlement.py`](../experiments/settlement.py)).
+
+`results/gateway-event-power.csv` holds the power of the live gateway, second by second, through a grid
+event in real time ([`experiments/gateway_event.py`](../experiments/gateway_event.py)).

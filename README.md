@@ -54,7 +54,9 @@ proposes was wrong by 2%.
 
 The controller also runs outside the simulation. A [gateway](docs/gateway.md) puts it in front of live AI
 servers, and apps that speak OpenAI's protocol connect by changing one address. It is made for vLLM. So
-far it has been tested with stand-ins, in which only the GPU is simulated.
+far it has been tested with stand-ins, in which only the GPU is simulated. In a
+[test in real time](docs/gateway.md#a-test-in-real-time) it cut the power of 16 servers by 20% within 9
+seconds and held it for half an hour, and urgent requests took no longer than without it.
 
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 

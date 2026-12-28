@@ -87,4 +87,34 @@ The `/ebb` addresses need the operator key, and are closed if none is configured
 
 ## A test in real time
 
-The run is in progress. Its numbers will be added here.
+Two identical sets of 16 simulated servers got the same recorded traffic at the same moment, 28 requests
+a second, each set behind a gateway of its own. One gateway was told to cut power by 20% for half an
+hour. The other carried on, which shows what would have happened.
+
+![Power of the servers before, during and after the event, with and without Ebb](gateway-event.svg)
+
+| | With Ebb | Without |
+| --- | --- | --- |
+| Average power during the event | 27.7 kW, with a limit of 28.2 kW | 35.1 kW |
+| Highest five minutes | 27.8 kW | |
+| Limit reached after | 9 seconds | |
+| Highest minute afterwards | 34.9 kW, below the 35.3 kW from before | |
+| Urgent requests: median, slowest 1% | 0.59 s, 14.5 s | 0.58 s, 14.7 s |
+| Urgent, first token: median, slowest 1% | 0.17 s, 0.55 s | 0.16 s, 0.54 s |
+| Standard requests: median, slowest 1% | 0.78 s, 17.3 s | 0.64 s, 14.9 s |
+
+9,657 flexible requests were waiting when the event ended. They were all answered within the next 11
+minutes, and 8 minutes later the line was empty.
+
+**254 of the 110,709 requests with Ebb failed**, and none of the others did. They were not lost to the
+event itself. After it, thousands of held answers ended and left idle connections behind. The gateway
+closed those after 5 seconds, and a request that was sent on one at that very moment got no answer. The
+gateway now keeps idle connections for 75 seconds, longer than clients do, and a test covers it. A
+second run with that change is on its way.
+
+The servers here are simulated, so this tests the gateway and not the GPU. To repeat it, which takes a
+little over an hour:
+
+```sh
+python experiments/gateway_event.py data/replays/azure-2024.ebbr build/gateway-event
+```
