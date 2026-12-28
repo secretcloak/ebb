@@ -101,6 +101,11 @@ They can also make [one promise together](docs/pooling.md). In simulation four s
 separately, at the same 95% confidence, because their bad hours rarely come at the same time. If the promise leaves
 room for it, any one site may fail completely: the others made up for it in 11 of 11 events.
 
+Not every site should give the same share. In a [simulated market](docs/market.md) six sites offer power at a price,
+and the cheapest offers win. That cost 19% to 23% less than equal shares, in all 30 events. The market can be run so
+that a site earns the most by telling the truth. And it shows what a broken promise has to cost: 20 times the pay, if
+promises should hold 95 times out of 100.
+
 **What is all this worth to the grid?** Power lines have to keep room for the moment when another one fails. In a
 [test network of Illinois](docs/hosting.md), a data center that can give up a fifth of its power needs less of that
 room. At 47 of 111 places it could be at least 10% larger, and 25% at the best. Then every line was made to fail

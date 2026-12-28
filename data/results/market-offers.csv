@@ -1,0 +1,721 @@
+hour,site,watts,dollars
+4.0,answers only,676424,0.0
+4.0,answers only,649521,22.49
+4.0,answers only,622617,60.58
+4.0,answers only,595714,154.95
+4.0,answers only,568811,613.72
+4.0,answers only,541908,1136.42
+4.0,answers only,515005,1808.97
+4.0,answers only,488101,2481.55
+4.0,answers only,461198,3154.13
+4.0,answers only,434295,3826.7
+4.0,answers only,407392,4502.58
+4.0,answers only,380488,5656.65
+4.0,"answers, with a battery",674819,0.0
+4.0,"answers, with a battery",641988,0.0
+4.0,"answers, with a battery",609158,26.67
+4.0,"answers, with a battery",576328,100.76
+4.0,"answers, with a battery",543497,444.47
+4.0,"answers, with a battery",510667,1379.22
+4.0,"answers, with a battery",477837,2675.58
+4.0,"answers, with a battery",445006,4023.09
+4.0,"answers, with a battery",412176,5372.12
+4.0,"answers, with a battery",379346,6727.93
+4.0,"answers, with a battery",346516,8224.05
+4.0,"answers, with a battery",313685,12315.4
+4.0,answers and trains,1349759,0.0
+4.0,answers and trains,1286489,48.71
+4.0,answers and trains,1223219,145.56
+4.0,answers and trains,1159949,260.13
+4.0,answers and trains,1096679,432.92
+4.0,answers and trains,1033409,1419.91
+4.0,answers and trains,970139,1882.21
+4.0,answers and trains,906869,2052.64
+4.0,answers and trains,843599,2161.24
+4.0,answers and trains,780329,3304.98
+4.0,answers and trains,717059,5387.38
+4.0,answers and trains,653789,7527.76
+4.0,trains a lot,2701647,0.0
+4.0,trains a lot,2564454,69.56
+4.0,trains a lot,2427261,183.88
+4.0,trains a lot,2290068,329.85
+4.0,trains a lot,2152875,551.63
+4.0,trains a lot,2015682,1015.82
+4.0,trains a lot,1878489,1616.67
+4.0,trains a lot,1741296,2250.67
+4.0,trains a lot,1604103,2747.48
+4.0,trains a lot,1466910,3474.23
+4.0,trains a lot,1329717,3898.68
+4.0,trains a lot,1192524,5648.32
+4.0,"trains a lot, urgently",2698335,0.01
+4.0,"trains a lot, urgently",2561789,165.94
+4.0,"trains a lot, urgently",2425243,438.13
+4.0,"trains a lot, urgently",2288697,786.24
+4.0,"trains a lot, urgently",2152152,1299.28
+4.0,"trains a lot, urgently",2015606,2303.41
+4.0,"trains a lot, urgently",1879060,3839.03
+4.0,"trains a lot, urgently",1742515,5274.2
+4.0,"trains a lot, urgently",1605969,6531.08
+4.0,"trains a lot, urgently",1469423,8225.55
+4.0,"trains a lot, urgently",1332878,9296.46
+4.0,"trains a lot, urgently",1196332,13181.39
+4.0,"trains, with a battery",2024625,0.0
+4.0,"trains, with a battery",1911027,40.19
+4.0,"trains, with a battery",1797430,167.36
+4.0,"trains, with a battery",1683832,339.91
+4.0,"trains, with a battery",1570235,601.56
+4.0,"trains, with a battery",1456637,1291.52
+4.0,"trains, with a battery",1343040,1826.5
+4.0,"trains, with a battery",1229442,2597.68
+4.0,"trains, with a battery",1115844,3210.92
+4.0,"trains, with a battery",1002247,3970.08
+4.0,"trains, with a battery",888649,6859.8
+4.0,"trains, with a battery",775052,11972.15
+14.5,answers only,710947,0.0
+14.5,answers only,682797,21.2
+14.5,answers only,654647,56.8
+14.5,answers only,626497,116.68
+14.5,answers only,598347,500.3
+14.5,answers only,570197,890.75
+14.5,answers only,542047,1574.91
+14.5,answers only,513897,2277.84
+14.5,answers only,485747,2980.77
+14.5,answers only,457597,3683.71
+14.5,answers only,429447,4387.73
+14.5,answers only,401296,5560.45
+14.5,"answers, with a battery",712355,0.0
+14.5,"answers, with a battery",678204,0.0
+14.5,"answers, with a battery",644054,29.44
+14.5,"answers, with a battery",609903,101.1
+14.5,"answers, with a battery",575753,432.7
+14.5,"answers, with a battery",541602,1191.02
+14.5,"answers, with a battery",507452,2379.72
+14.5,"answers, with a battery",473301,3779.38
+14.5,"answers, with a battery",439151,5180.64
+14.5,"answers, with a battery",405000,6587.28
+14.5,"answers, with a battery",370850,8078.62
+14.5,"answers, with a battery",336699,12274.6
+14.5,answers and trains,1385916,0.0
+14.5,answers and trains,1320951,50.23
+14.5,answers and trains,1255986,149.86
+14.5,answers and trains,1191021,259.65
+14.5,answers and trains,1126056,434.2
+14.5,answers and trains,1061092,1340.69
+14.5,answers and trains,996127,1883.65
+14.5,answers and trains,931162,2058.94
+14.5,answers and trains,866197,2175.02
+14.5,answers and trains,801232,3253.42
+14.5,answers and trains,736268,5369.9
+14.5,answers and trains,671303,7565.76
+14.5,trains a lot,2737628,0.0
+14.5,trains a lot,2599094,70.23
+14.5,trains a lot,2460560,185.4
+14.5,trains a lot,2322026,331.48
+14.5,trains a lot,2183492,545.2
+14.5,trains a lot,2044958,1004.44
+14.5,trains a lot,1906424,1614.24
+14.5,trains a lot,1767889,2260.65
+14.5,trains a lot,1629355,2751.31
+14.5,trains a lot,1490821,3497.45
+14.5,trains a lot,1352287,3912.58
+14.5,trains a lot,1213753,5655.36
+14.5,"trains a lot, urgently",2733557,0.01
+14.5,"trains a lot, urgently",2595229,168.25
+14.5,"trains a lot, urgently",2456901,446.06
+14.5,"trains a lot, urgently",2318572,798.78
+14.5,"trains a lot, urgently",2180244,1320.71
+14.5,"trains a lot, urgently",2041916,2396.35
+14.5,"trains a lot, urgently",1903588,3883.47
+14.5,"trains a lot, urgently",1765260,5413.74
+14.5,"trains a lot, urgently",1626932,6605.39
+14.5,"trains a lot, urgently",1488604,8369.52
+14.5,"trains a lot, urgently",1350276,9381.35
+14.5,"trains a lot, urgently",1211948,13526.22
+14.5,"trains, with a battery",2061658,0.0
+14.5,"trains, with a battery",1946715,41.12
+14.5,"trains, with a battery",1831772,169.38
+14.5,"trains, with a battery",1716828,336.42
+14.5,"trains, with a battery",1601885,592.6
+14.5,"trains, with a battery",1486942,1283.06
+14.5,"trains, with a battery",1371998,1824.76
+14.5,"trains, with a battery",1257055,2601.05
+14.5,"trains, with a battery",1142112,3214.39
+14.5,"trains, with a battery",1027168,4017.6
+14.5,"trains, with a battery",912225,6839.74
+14.5,"trains, with a battery",797282,12020.7
+26.0,answers only,776401,0.0
+26.0,answers only,750347,22.9
+26.0,answers only,724292,65.05
+26.0,answers only,698237,190.21
+26.0,answers only,672183,422.5
+26.0,answers only,646128,654.8
+26.0,answers only,620073,893.61
+26.0,answers only,594019,1535.16
+26.0,answers only,567964,2184.88
+26.0,answers only,541909,2834.61
+26.0,answers only,515855,3484.33
+26.0,answers only,489800,4726.34
+26.0,"answers, with a battery",774645,0.0
+26.0,"answers, with a battery",743423,0.0
+26.0,"answers, with a battery",712200,20.33
+26.0,"answers, with a battery",680978,102.93
+26.0,"answers, with a battery",649755,372.69
+26.0,"answers, with a battery",618533,839.53
+26.0,"answers, with a battery",587311,1312.33
+26.0,"answers, with a battery",556088,2340.76
+26.0,"answers, with a battery",524866,3618.17
+26.0,"answers, with a battery",493644,4898.07
+26.0,"answers, with a battery",462421,6229.03
+26.0,"answers, with a battery",431199,9844.65
+26.0,answers and trains,1448307,0.0
+26.0,answers and trains,1385817,46.78
+26.0,answers and trains,1323328,141.15
+26.0,answers and trains,1260839,268.25
+26.0,answers and trains,1198350,452.93
+26.0,answers and trains,1135861,1104.22
+26.0,answers and trains,1073372,1832.19
+26.0,answers and trains,1010883,2004.68
+26.0,answers and trains,948394,2156.25
+26.0,answers and trains,885905,2792.45
+26.0,answers and trains,823416,4046.84
+26.0,answers and trains,760927,6151.14
+26.0,trains a lot,2799301,0.0
+26.0,trains a lot,2663114,68.26
+26.0,trains a lot,2526926,180.77
+26.0,trains a lot,2390738,325.84
+26.0,trains a lot,2254551,556.23
+26.0,trains a lot,2118363,991.48
+26.0,trains a lot,1982176,1611.39
+26.0,trains a lot,1845988,2179.16
+26.0,trains a lot,1709800,2718.87
+26.0,trains a lot,1573613,3367.03
+26.0,trains a lot,1437425,3862.18
+26.0,trains a lot,1301238,4756.27
+26.0,"trains a lot, urgently",2798847,0.0
+26.0,"trains a lot, urgently",2663179,162.92
+26.0,"trains a lot, urgently",2527510,431.13
+26.0,"trains a lot, urgently",2391842,777.88
+26.0,"trains a lot, urgently",2256173,1326.01
+26.0,"trains a lot, urgently",2120505,2336.65
+26.0,"trains a lot, urgently",1984836,3851.63
+26.0,"trains a lot, urgently",1849167,5175.67
+26.0,"trains a lot, urgently",1713499,6501.14
+26.0,"trains a lot, urgently",1577830,8009.31
+26.0,"trains a lot, urgently",1442162,9186.46
+26.0,"trains a lot, urgently",1306493,11202.43
+26.0,"trains, with a battery",2124167,0.0
+26.0,"trains, with a battery",2012151,37.77
+26.0,"trains, with a battery",1900134,161.24
+26.0,"trains, with a battery",1788117,330.95
+26.0,"trains, with a battery",1676101,593.19
+26.0,"trains, with a battery",1564084,1245.29
+26.0,"trains, with a battery",1452068,1791.86
+26.0,"trains, with a battery",1340051,2519.53
+26.0,"trains, with a battery",1228034,3155.98
+26.0,"trains, with a battery",1116018,3768.58
+26.0,"trains, with a battery",1004001,5410.78
+26.0,"trains, with a battery",891984,10024.04
+38.5,answers only,852870,0.0
+38.5,answers only,832881,22.42
+38.5,answers only,812892,83.59
+38.5,answers only,792903,209.23
+38.5,answers only,772914,335.89
+38.5,answers only,752925,462.54
+38.5,answers only,732935,589.2
+38.5,answers only,712946,716.57
+38.5,answers only,692957,1060.96
+38.5,answers only,672968,1559.02
+38.5,answers only,652979,2057.89
+38.5,answers only,632990,3158.34
+38.5,"answers, with a battery",852268,0.0
+38.5,"answers, with a battery",827753,0.0
+38.5,"answers, with a battery",803238,0.0
+38.5,"answers, with a battery",778723,83.79
+38.5,"answers, with a battery",754208,282.47
+38.5,"answers, with a battery",729694,539.78
+38.5,"answers, with a battery",705179,797.29
+38.5,"answers, with a battery",680664,1056.37
+38.5,"answers, with a battery",656149,1363.32
+38.5,"answers, with a battery",631634,2364.48
+38.5,"answers, with a battery",607120,3372.09
+38.5,"answers, with a battery",582605,5567.19
+38.5,answers and trains,1527501,0.0
+38.5,answers and trains,1470816,39.97
+38.5,answers and trains,1414132,120.98
+38.5,answers and trains,1357447,253.59
+38.5,answers and trains,1300762,447.01
+38.5,answers and trains,1244078,892.77
+38.5,answers and trains,1187393,1378.78
+38.5,answers and trains,1130709,1918.61
+38.5,answers and trains,1074024,2059.17
+38.5,answers and trains,1017339,2385.29
+38.5,answers and trains,960655,2867.56
+38.5,answers and trains,903970,4116.68
+38.5,trains a lot,2877714,0.0
+38.5,trains a lot,2747420,63.92
+38.5,trains a lot,2617126,167.93
+38.5,trains a lot,2486831,306.37
+38.5,trains a lot,2356537,542.93
+38.5,trains a lot,2226243,905.23
+38.5,trains a lot,2095949,1547.65
+38.5,trains a lot,1965654,2014.67
+38.5,trains a lot,1835360,2631.68
+38.5,trains a lot,1705066,3130.63
+38.5,trains a lot,1574772,3721.64
+38.5,trains a lot,1444478,4262.25
+38.5,"trains a lot, urgently",2874430,0.0
+38.5,"trains a lot, urgently",2744284,153.33
+38.5,"trains a lot, urgently",2614138,402.57
+38.5,"trains a lot, urgently",2483993,734.43
+38.5,"trains a lot, urgently",2353847,1300.91
+38.5,"trains a lot, urgently",2223702,2162.67
+38.5,"trains a lot, urgently",2093556,3708.27
+38.5,"trains a lot, urgently",1963411,4822.16
+38.5,"trains a lot, urgently",1833265,6307.71
+38.5,"trains a lot, urgently",1703120,7496.88
+38.5,"trains a lot, urgently",1572974,8921.18
+38.5,"trains a lot, urgently",1442829,10209.64
+38.5,"trains, with a battery",2201924,0.0
+38.5,"trains, with a battery",2097145,30.56
+38.5,"trains, with a battery",1992366,139.75
+38.5,"trains, with a battery",1887587,294.05
+38.5,"trains, with a battery",1782808,570.36
+38.5,"trains, with a battery",1678028,1117.98
+38.5,"trains, with a battery",1573249,1711.27
+38.5,"trains, with a battery",1468470,2300.4
+38.5,"trains, with a battery",1363691,3005.44
+38.5,"trains, with a battery",1258912,3546.45
+38.5,"trains, with a battery",1154133,4245.27
+38.5,"trains, with a battery",1049354,7239.67
+53.0,answers only,748319,0.0
+53.0,answers only,720815,22.32
+53.0,answers only,693311,61.1
+53.0,answers only,665807,164.8
+53.0,answers only,638303,458.32
+53.0,answers only,610799,751.88
+53.0,answers only,583295,1239.89
+53.0,answers only,555791,1925.95
+53.0,answers only,528287,2612.01
+53.0,answers only,500783,3298.07
+53.0,answers only,473280,3984.13
+53.0,answers only,445776,5208.42
+53.0,"answers, with a battery",749973,0.0
+53.0,"answers, with a battery",716416,0.0
+53.0,"answers, with a battery",682859,28.67
+53.0,"answers, with a battery",649302,105.17
+53.0,"answers, with a battery",615745,400.46
+53.0,"answers, with a battery",582188,995.38
+53.0,"answers, with a battery",548631,1732.22
+53.0,"answers, with a battery",515074,3105.81
+53.0,"answers, with a battery",481517,4480.62
+53.0,"answers, with a battery",447960,5858.93
+53.0,"answers, with a battery",414403,7302.48
+53.0,"answers, with a battery",380846,11246.99
+53.0,answers and trains,1423845,0.0
+53.0,answers and trains,1359631,49.04
+53.0,answers and trains,1295416,147.53
+53.0,answers and trains,1231201,263.35
+53.0,answers and trains,1166987,442.22
+53.0,answers and trains,1102772,1196.65
+53.0,answers and trains,1038558,1872.19
+53.0,answers and trains,974343,2035.15
+53.0,answers and trains,910128,2170.52
+53.0,answers and trains,845914,2991.58
+53.0,answers and trains,781699,4735.54
+53.0,answers and trains,717484,6902.14
+53.0,trains a lot,2771929,0.0
+53.0,trains a lot,2634120,69.57
+53.0,trains a lot,2496311,184.49
+53.0,trains a lot,2358502,330.85
+53.0,trains a lot,2220693,550.31
+53.0,trains a lot,2082884,994.31
+53.0,trains a lot,1945075,1613.41
+53.0,trains a lot,1807266,2221.67
+53.0,trains a lot,1669457,2735.42
+53.0,trains a lot,1531648,3449.95
+53.0,trains a lot,1393839,3890.0
+53.0,trains a lot,1256030,5212.11
+53.0,"trains a lot, urgently",2773653,0.0
+53.0,"trains a lot, urgently",2636251,166.1
+53.0,"trains a lot, urgently",2498849,440.36
+53.0,"trains a lot, urgently",2361446,790.44
+53.0,"trains a lot, urgently",2224044,1314.39
+53.0,"trains a lot, urgently",2086642,2368.79
+53.0,"trains a lot, urgently",1949240,3860.69
+53.0,"trains a lot, urgently",1811838,5300.45
+53.0,"trains a lot, urgently",1674435,6545.56
+53.0,"trains a lot, urgently",1537033,8237.55
+53.0,"trains a lot, urgently",1399631,9316.46
+53.0,"trains a lot, urgently",1262229,12381.16
+53.0,"trains, with a battery",2095969,0.0
+53.0,"trains, with a battery",1982090,39.86
+53.0,"trains, with a battery",1868211,167.16
+53.0,"trains, with a battery",1754332,339.23
+53.0,"trains, with a battery",1640453,601.83
+53.0,"trains, with a battery",1526574,1280.85
+53.0,"trains, with a battery",1412695,1828.01
+53.0,"trains, with a battery",1298816,2590.56
+53.0,"trains, with a battery",1184937,3211.94
+53.0,"trains, with a battery",1071058,3911.35
+53.0,"trains, with a battery",957179,6213.22
+53.0,"trains, with a battery",843300,11220.53
+62.5,answers only,878820,0.0
+62.5,answers only,859939,22.07
+62.5,answers only,841058,92.16
+62.5,answers only,822177,203.26
+62.5,answers only,803296,314.62
+62.5,answers only,784415,425.98
+62.5,answers only,765534,537.34
+62.5,answers only,746654,648.7
+62.5,answers only,727773,776.79
+62.5,answers only,708892,1243.14
+62.5,answers only,690011,1715.13
+62.5,answers only,671130,2769.44
+62.5,"answers, with a battery",877964,0.0
+62.5,"answers, with a battery",855205,0.0
+62.5,"answers, with a battery",832445,0.0
+62.5,"answers, with a battery",809685,69.92
+62.5,"answers, with a battery",786925,251.04
+62.5,"answers, with a battery",764166,470.85
+62.5,"answers, with a battery",741406,690.78
+62.5,"answers, with a battery",718646,911.38
+62.5,"answers, with a battery",695887,1138.86
+62.5,"answers, with a battery",673127,1845.63
+62.5,"answers, with a battery",650367,2776.9
+62.5,"answers, with a battery",627607,4551.77
+62.5,answers and trains,1549693,0.0
+62.5,answers and trains,1494386,38.33
+62.5,answers and trains,1439079,116.12
+62.5,answers and trains,1383772,240.24
+62.5,answers and trains,1328465,434.03
+62.5,answers and trains,1273158,837.07
+62.5,answers and trains,1217852,1271.2
+62.5,answers and trains,1162545,1864.64
+62.5,answers and trains,1107238,2037.97
+62.5,answers and trains,1051931,2300.37
+62.5,answers and trains,996624,2732.22
+62.5,answers and trains,941317,3546.45
+62.5,trains a lot,2901117,0.0
+62.5,trains a lot,2772338,62.8
+62.5,trains a lot,2643560,164.61
+62.5,trains a lot,2514782,301.15
+62.5,trains a lot,2386004,530.77
+62.5,trains a lot,2257225,875.93
+62.5,trains a lot,2128447,1518.07
+62.5,trains a lot,1999669,1966.62
+62.5,trains a lot,1870891,2594.02
+62.5,trains a lot,1742112,3059.53
+62.5,trains a lot,1613334,3675.01
+62.5,trains a lot,1484556,4169.66
+62.5,"trains a lot, urgently",2900430,0.0
+62.5,"trains a lot, urgently",2771683,150.76
+62.5,"trains a lot, urgently",2642935,395.07
+62.5,"trains a lot, urgently",2514187,722.72
+62.5,"trains a lot, urgently",2385439,1273.71
+62.5,"trains a lot, urgently",2256691,2102.62
+62.5,"trains a lot, urgently",2127944,3644.18
+62.5,"trains a lot, urgently",1999196,4720.01
+62.5,"trains a lot, urgently",1870448,6225.61
+62.5,"trains a lot, urgently",1741700,7342.93
+62.5,"trains a lot, urgently",1612952,8820.25
+62.5,"trains a lot, urgently",1484205,10005.4
+62.5,"trains, with a battery",2227286,0.0
+62.5,"trains, with a battery",2123673,29.33
+62.5,"trains, with a battery",2020060,136.15
+62.5,"trains, with a battery",1916446,288.22
+62.5,"trains, with a battery",1812833,557.08
+62.5,"trains, with a battery",1709220,1072.46
+62.5,"trains, with a battery",1605607,1682.26
+62.5,"trains, with a battery",1501994,2256.31
+62.5,"trains, with a battery",1398381,2956.87
+62.5,"trains, with a battery",1294768,3485.39
+62.5,"trains, with a battery",1191155,4148.79
+62.5,"trains, with a battery",1087542,6573.28
+79.0,answers only,765320,0.0
+79.0,answers only,737871,23.46
+79.0,answers only,710422,64.69
+79.0,answers only,682972,160.38
+79.0,answers only,655523,427.95
+79.0,answers only,628074,695.54
+79.0,answers only,600624,972.92
+79.0,answers only,573175,1651.88
+79.0,answers only,545726,2335.75
+79.0,answers only,518276,3019.63
+79.0,answers only,490827,3703.51
+79.0,answers only,463378,4883.5
+79.0,"answers, with a battery",764690,0.0
+79.0,"answers, with a battery",731425,0.0
+79.0,"answers, with a battery",698160,28.78
+79.0,"answers, with a battery",664895,109.87
+79.0,"answers, with a battery",631630,392.09
+79.0,"answers, with a battery",598365,929.09
+79.0,"answers, with a battery",565099,1477.17
+79.0,"answers, with a battery",531834,2708.96
+79.0,"answers, with a battery",498569,4068.78
+79.0,"answers, with a battery",465304,5431.22
+79.0,"answers, with a battery",432039,6847.64
+79.0,"answers, with a battery",398774,10633.95
+79.0,answers and trains,1439500,0.0
+79.0,answers and trains,1375346,48.7
+79.0,answers and trains,1311193,146.85
+79.0,answers and trains,1247039,269.02
+79.0,answers and trains,1182885,451.84
+79.0,answers and trains,1118731,1157.96
+79.0,answers and trains,1054577,1855.42
+79.0,answers and trains,990423,2031.45
+79.0,answers and trains,926269,2175.63
+79.0,answers and trains,862115,2934.88
+79.0,answers and trains,797962,4459.76
+79.0,answers and trains,733808,6620.1
+79.0,trains a lot,2787849,0.0
+79.0,trains a lot,2650239,69.26
+79.0,trains a lot,2512628,183.72
+79.0,trains a lot,2375018,329.65
+79.0,trains a lot,2237407,547.01
+79.0,trains a lot,2099797,972.04
+79.0,trains a lot,1962186,1607.2
+79.0,trains a lot,1824576,2180.36
+79.0,trains a lot,1686965,2721.58
+79.0,trains a lot,1549355,3389.45
+79.0,trains a lot,1411745,3878.27
+79.0,trains a lot,1274134,4914.82
+79.0,"trains a lot, urgently",2788554,0.0
+79.0,"trains a lot, urgently",2650909,166.26
+79.0,"trains a lot, urgently",2513264,441.09
+79.0,"trains a lot, urgently",2375619,792.65
+79.0,"trains a lot, urgently",2237973,1333.64
+79.0,"trains a lot, urgently",2100328,2385.54
+79.0,"trains a lot, urgently",1962683,3880.58
+79.0,"trains a lot, urgently",1825038,5296.78
+79.0,"trains a lot, urgently",1687392,6559.19
+79.0,"trains a lot, urgently",1549747,8205.44
+79.0,"trains a lot, urgently",1412102,9331.44
+79.0,"trains a lot, urgently",1274457,11929.24
+79.0,"trains, with a battery",2112092,0.0
+79.0,"trains, with a battery",1998462,39.39
+79.0,"trains, with a battery",1884833,165.99
+79.0,"trains, with a battery",1771203,339.33
+79.0,"trains, with a battery",1657573,603.63
+79.0,"trains, with a battery",1543943,1268.52
+79.0,"trains, with a battery",1430313,1827.98
+79.0,"trains, with a battery",1316683,2568.79
+79.0,"trains, with a battery",1203053,3208.54
+79.0,"trains, with a battery",1089423,3869.53
+79.0,"trains, with a battery",975793,5872.76
+79.0,"trains, with a battery",862163,10671.28
+88.0,answers only,861311,0.0
+88.0,answers only,841736,21.48
+88.0,answers only,822161,82.89
+88.0,answers only,802585,204.68
+88.0,answers only,783010,327.24
+88.0,answers only,763435,449.79
+88.0,answers only,743860,572.35
+88.0,answers only,724284,695.81
+88.0,answers only,704709,1035.77
+88.0,answers only,685134,1522.53
+88.0,answers only,665559,2009.3
+88.0,answers only,645983,3039.57
+88.0,"answers, with a battery",859256,0.0
+88.0,"answers, with a battery",836066,0.0
+88.0,"answers, with a battery",812876,0.0
+88.0,"answers, with a battery",789686,71.12
+88.0,"answers, with a battery",766496,257.11
+88.0,"answers, with a battery",743305,491.22
+88.0,"answers, with a battery",720115,725.49
+88.0,"answers, with a battery",696925,961.26
+88.0,"answers, with a battery",673735,1245.87
+88.0,"answers, with a battery",650545,2191.01
+88.0,"answers, with a battery",627355,3142.8
+88.0,"answers, with a battery",604164,5260.51
+88.0,answers and trains,1534182,0.0
+88.0,answers and trains,1478066,39.29
+88.0,answers and trains,1421951,118.88
+88.0,answers and trains,1365836,247.72
+88.0,answers and trains,1309720,437.71
+88.0,answers and trains,1253605,869.05
+88.0,answers and trains,1197490,1345.62
+88.0,answers and trains,1141374,1907.53
+88.0,answers and trains,1085259,2058.87
+88.0,answers and trains,1029144,2342.45
+88.0,answers and trains,973028,2813.69
+88.0,answers and trains,916913,4016.43
+88.0,trains a lot,2882758,0.0
+88.0,trains a lot,2753259,63.42
+88.0,trains a lot,2623760,166.27
+88.0,trains a lot,2494261,303.66
+88.0,trains a lot,2364762,536.54
+88.0,trains a lot,2235263,886.55
+88.0,trains a lot,2105764,1534.21
+88.0,trains a lot,1976266,1986.53
+88.0,trains a lot,1846767,2612.39
+88.0,trains a lot,1717268,3092.65
+88.0,trains a lot,1587769,3698.13
+88.0,trains a lot,1458270,4215.09
+88.0,"trains a lot, urgently",2882122,0.01
+88.0,"trains a lot, urgently",2752652,152.17
+88.0,"trains a lot, urgently",2623181,398.92
+88.0,"trains a lot, urgently",2493711,728.57
+88.0,"trains a lot, urgently",2364241,1287.2
+88.0,"trains a lot, urgently",2234770,2121.74
+88.0,"trains a lot, urgently",2105300,3679.28
+88.0,"trains a lot, urgently",1975830,4760.78
+88.0,"trains a lot, urgently",1846359,6266.43
+88.0,"trains a lot, urgently",1716889,7414.12
+88.0,"trains a lot, urgently",1587419,8872.19
+88.0,"trains a lot, urgently",1457948,10106.53
+88.0,"trains, with a battery",2209729,0.0
+88.0,"trains, with a battery",2105363,30.16
+88.0,"trains, with a battery",2000997,138.43
+88.0,"trains, with a battery",1896632,291.8
+88.0,"trains, with a battery",1792266,565.17
+88.0,"trains, with a battery",1687900,1101.54
+88.0,"trains, with a battery",1583534,1697.93
+88.0,"trains, with a battery",1479169,2281.0
+88.0,"trains, with a battery",1374803,2988.37
+88.0,"trains, with a battery",1270437,3519.86
+88.0,"trains, with a battery",1166071,4208.81
+88.0,"trains, with a battery",1061706,7300.14
+99.5,answers only,763747,0.0
+99.5,answers only,738117,21.35
+99.5,answers only,712487,60.77
+99.5,answers only,686857,184.64
+99.5,answers only,661227,429.82
+99.5,answers only,635597,675.0
+99.5,answers only,609967,1049.11
+99.5,answers only,584337,1688.52
+99.5,answers only,558707,2327.97
+99.5,answers only,533077,2967.42
+99.5,answers only,507447,3607.04
+99.5,answers only,481817,4892.37
+99.5,"answers, with a battery",763015,0.0
+99.5,"answers, with a battery",732126,0.0
+99.5,"answers, with a battery",701237,17.77
+99.5,"answers, with a battery",670348,94.45
+99.5,"answers, with a battery",639459,363.52
+99.5,"answers, with a battery",608570,854.7
+99.5,"answers, with a battery",577680,1363.27
+99.5,"answers, with a battery",546791,2607.27
+99.5,"answers, with a battery",515902,3872.06
+99.5,"answers, with a battery",485013,5140.65
+99.5,"answers, with a battery",454124,6477.78
+99.5,"answers, with a battery",423235,10258.33
+99.5,answers and trains,1438770,0.0
+99.5,answers and trains,1376437,46.75
+99.5,answers and trains,1314104,140.88
+99.5,answers and trains,1251771,263.1
+99.5,answers and trains,1189438,446.93
+99.5,answers and trains,1127105,1138.03
+99.5,answers and trains,1064772,1851.08
+99.5,answers and trains,1002439,2005.07
+99.5,answers and trains,940106,2149.99
+99.5,answers and trains,877773,2822.81
+99.5,answers and trains,815439,4311.65
+99.5,answers and trains,753106,6413.44
+99.5,trains a lot,2787984,0.0
+99.5,trains a lot,2652347,68.0
+99.5,trains a lot,2516710,179.82
+99.5,trains a lot,2381073,324.15
+99.5,trains a lot,2245436,550.15
+99.5,trains a lot,2109799,989.65
+99.5,trains a lot,1974162,1603.6
+99.5,trains a lot,1838525,2174.24
+99.5,trains a lot,1702888,2710.21
+99.5,trains a lot,1567251,3366.33
+99.5,trains a lot,1431614,3840.65
+99.5,trains a lot,1295977,4875.97
+99.5,"trains a lot, urgently",2788614,0.01
+99.5,"trains a lot, urgently",2652451,163.94
+99.5,"trains a lot, urgently",2516288,433.99
+99.5,"trains a lot, urgently",2380125,781.71
+99.5,"trains a lot, urgently",2243963,1323.62
+99.5,"trains a lot, urgently",2107800,2381.81
+99.5,"trains a lot, urgently",1971637,3857.07
+99.5,"trains a lot, urgently",1835474,5243.87
+99.5,"trains a lot, urgently",1699311,6519.72
+99.5,"trains a lot, urgently",1563149,8119.42
+99.5,"trains a lot, urgently",1426986,9266.86
+99.5,"trains a lot, urgently",1290823,11808.84
+99.5,"trains, with a battery",2115471,0.0
+99.5,"trains, with a battery",2003537,37.83
+99.5,"trains, with a battery",1891603,161.27
+99.5,"trains, with a battery",1779670,332.48
+99.5,"trains, with a battery",1667736,601.83
+99.5,"trains, with a battery",1555802,1279.06
+99.5,"trains, with a battery",1443869,1817.53
+99.5,"trains, with a battery",1331935,2555.14
+99.5,"trains, with a battery",1220002,3182.52
+99.5,"trains, with a battery",1108068,3815.39
+99.5,"trains, with a battery",996134,5852.98
+99.5,"trains, with a battery",884201,10756.83
+110.0,answers only,823011,0.0
+110.0,answers only,801092,22.1
+110.0,answers only,779172,72.52
+110.0,answers only,757252,213.7
+110.0,answers only,735333,371.1
+110.0,answers only,713413,528.5
+110.0,answers only,691493,685.9
+110.0,answers only,669573,999.37
+110.0,answers only,647654,1544.82
+110.0,answers only,625734,2090.29
+110.0,answers only,603814,2635.76
+110.0,answers only,581895,3822.01
+110.0,"answers, with a battery",822804,0.0
+110.0,"answers, with a battery",796654,0.0
+110.0,"answers, with a battery",770503,0.0
+110.0,"answers, with a battery",744352,85.03
+110.0,"answers, with a battery",718201,304.05
+110.0,"answers, with a battery",692050,614.07
+110.0,"answers, with a battery",665899,924.77
+110.0,"answers, with a battery",639748,1248.56
+110.0,"answers, with a battery",613597,2253.64
+110.0,"answers, with a battery",587446,3320.88
+110.0,"answers, with a battery",561295,4410.93
+110.0,"answers, with a battery",535144,7166.47
+110.0,answers and trains,1494614,0.0
+110.0,answers and trains,1436230,41.94
+110.0,answers and trains,1377847,126.76
+110.0,answers and trains,1319464,265.08
+110.0,answers and trains,1261080,448.14
+110.0,answers and trains,1202697,955.07
+110.0,answers and trains,1144314,1576.4
+110.0,answers and trains,1085930,1953.56
+110.0,answers and trains,1027547,2088.64
+110.0,answers and trains,969164,2483.65
+110.0,answers and trains,910780,3060.15
+110.0,answers and trains,852397,4862.83
+110.0,trains a lot,2844674,0.0
+110.0,trains a lot,2712846,65.04
+110.0,trains a lot,2581017,171.19
+110.0,trains a lot,2449188,311.4
+110.0,trains a lot,2317359,551.19
+110.0,trains a lot,2185530,923.67
+110.0,trains a lot,2053701,1570.84
+110.0,trains a lot,1921873,2057.86
+110.0,trains a lot,1790044,2665.4
+110.0,trains a lot,1658215,3188.73
+110.0,trains a lot,1526386,3759.44
+110.0,trains a lot,1394557,4364.35
+110.0,"trains a lot, urgently",2845814,0.0
+110.0,"trains a lot, urgently",2713933,156.26
+110.0,"trains a lot, urgently",2582051,411.27
+110.0,"trains a lot, urgently",2450169,747.99
+110.0,"trains a lot, urgently",2318288,1323.43
+110.0,"trains a lot, urgently",2186406,2227.42
+110.0,"trains a lot, urgently",2054524,3777.37
+110.0,"trains a lot, urgently",1922643,4952.83
+110.0,"trains a lot, urgently",1790761,6405.78
+110.0,"trains a lot, urgently",1658879,7667.93
+110.0,"trains a lot, urgently",1526998,9026.69
+110.0,"trains a lot, urgently",1395116,10497.12
+110.0,"trains, with a battery",2173495,0.0
+110.0,"trains, with a battery",2066209,32.99
+110.0,"trains, with a battery",1958924,147.01
+110.0,"trains, with a battery",1851638,308.08
+110.0,"trains, with a battery",1744353,597.07
+110.0,"trains, with a battery",1637067,1205.95
+110.0,"trains, with a battery",1529782,1746.89
+110.0,"trains, with a battery",1422497,2399.06
+110.0,"trains, with a battery",1315211,3064.53
+110.0,"trains, with a battery",1207926,3638.85
+110.0,"trains, with a battery",1100640,4452.49
+110.0,"trains, with a battery",993355,8498.62

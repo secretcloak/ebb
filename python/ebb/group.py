@@ -9,6 +9,7 @@ import numpy as np
 import numpy.typing as npt
 
 from ebb._engine import (
+    Bid,
     Group,
     GroupSite,
     Histogram,
@@ -28,6 +29,7 @@ from ebb.events import (
 )
 
 GPUS_PER_SERVER = 8
+BIDS = 12  # Levels of power for which a site says what it would lose.
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,50 @@ class GroupResult:
         return work / 3600
 
 
+def _warm_up(group: Group) -> list[float]:
+    """Runs the sites until the event could begin. Returns their average power before it."""
+    everyone = range(len(group))
+    power: list[list[float]] = [[] for _ in everyone]
+    machines: list[list[float]] = [[] for _ in everyone]
+
+    def second() -> None:
+        for i, drawn in enumerate(group.second()):
+            power[i].append(drawn.total)
+            machines[i].append(drawn.machines)
+
+    for _ in range(WARM_UP_SECONDS - BASELINE_SECONDS):
+        second()
+    for i in everyone:
+        building = group.site(i).building
+        if building is not None:  # Its water would need an hour to warm up.
+            building.settle(float(np.mean(machines[i][-60:])))
+    for _ in range(BASELINE_SECONDS):
+        second()
+    return [float(np.mean(p[-BASELINE_SECONDS:])) for p in power]
+
+
+def collect_bids(
+    replay: Replay, sites: Sequence[SiteConfig], starts: Sequence[int], minutes: int = 60
+) -> list[list[Bid]]:
+    """What each site expects to lose at different levels of power, in seconds of GPU time.
+
+    The sites say it at the moment when ``run_group_event`` with the same sites would begin.
+    """
+    settings = SiteControllerConfig()
+    settings.plan_ahead = True
+    members = [
+        GroupSite(config, start - WARM_UP_SECONDS)
+        for config, start in zip(sites, starts, strict=True)
+    ]
+    group = Group(members, replay, settings, SharingConfig())
+    group.share_work(False)
+    baseline = _warm_up(group)
+    for i, usual in enumerate(baseline):
+        group.controller(i).start_event(group.site(i).now, usual, minutes * 60)
+    group.second()
+    return [group.controller(i).bids(BIDS) for i in range(len(sites))]
+
+
 def run_group_event(
     replay: Replay,
     sites: Sequence[SiteConfig],
@@ -118,6 +164,7 @@ def run_group_event(
     group = Group(members, replay, settings, sharing or SharingConfig())
     group.share_work(share_work)
     everyone = range(len(sites))
+    baseline = _warm_up(group)
     power: list[list[float]] = [[] for _ in everyone]
     parts: list[list[tuple[float, float, float]]] = [[] for _ in everyone]
 
@@ -126,15 +173,6 @@ def run_group_event(
             power[i].append(drawn.total)
             parts[i].append((drawn.serving, sum(drawn.training), drawn.battery))
 
-    for _ in range(WARM_UP_SECONDS - BASELINE_SECONDS):
-        second()
-    for i in everyone:
-        building = group.site(i).building
-        if building is not None:  # Its water would need an hour to warm up.
-            building.settle(float(np.mean([p[0] + p[1] for p in parts[i][-60:]])))
-    for _ in range(BASELINE_SECONDS):
-        second()
-    baseline = [float(np.mean(p[-BASELINE_SECONDS:])) for p in power]
     targets = [None] * len(sites) if together is not None else list(watts)
     if cuts:
         targets = [
@@ -161,9 +199,9 @@ def run_group_event(
                 waiting[i] += group.controller(i).waiting_gpus
 
     def result(i: int) -> SiteResult:
-        event, target = np.array(power[i][WARM_UP_SECONDS:]), targets[i]
+        event, target = np.array(power[i]), targets[i]
         below = np.flatnonzero(event <= target) if target is not None else np.array([0])
-        serving, training, battery = np.array(parts[i][WARM_UP_SECONDS:]).T
+        serving, training, battery = np.array(parts[i]).T
         ours, usual = group.site(i), twin.site(i)
 
         def slowdown(priority: Priority) -> float:

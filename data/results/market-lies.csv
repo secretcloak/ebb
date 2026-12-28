@@ -1,0 +1,595 @@
+payment,sites,cut,factor,gain,grid_pays
+one_price,answers only,0.1,0.25,-179.61,1706.67
+one_price,answers only,0.1,0.5,8.94,1767.35
+one_price,answers only,0.1,0.75,16.73,1772.05
+one_price,answers only,0.1,0.9,17.79,1772.05
+one_price,answers only,0.1,1.0,18.08,1772.05
+one_price,answers only,0.1,1.1,17.53,1774.93
+one_price,answers only,0.1,1.25,17.0,1774.93
+one_price,answers only,0.1,1.5,17.0,1774.93
+one_price,answers only,0.1,2.0,0.2,1825.91
+one_price,answers only,0.1,3.0,0.0,1828.82
+one_price,answers only,0.1,5.0,0.0,1828.82
+one_price,answers only,0.2,0.25,-218.91,8660.86
+one_price,answers only,0.2,0.5,45.65,8809.47
+one_price,answers only,0.2,0.75,129.71,8809.47
+one_price,answers only,0.2,0.9,132.85,8809.47
+one_price,answers only,0.2,1.0,132.85,8809.47
+one_price,answers only,0.2,1.1,134.12,8880.01
+one_price,answers only,0.2,1.25,133.59,8954.28
+one_price,answers only,0.2,1.5,128.93,8954.28
+one_price,answers only,0.2,2.0,119.92,8954.28
+one_price,answers only,0.2,3.0,77.81,8954.28
+one_price,answers only,0.2,5.0,26.47,8962.51
+one_price,answers only,0.3,0.25,-233.64,19143.2
+one_price,answers only,0.3,0.5,161.61,19872.84
+one_price,answers only,0.3,0.75,261.73,19872.84
+one_price,answers only,0.3,0.9,270.3,19872.84
+one_price,answers only,0.3,1.0,275.19,20070.7
+one_price,answers only,0.3,1.1,267.8,20259.59
+one_price,answers only,0.3,1.25,262.13,20259.59
+one_price,answers only,0.3,1.5,262.13,20259.59
+one_price,answers only,0.3,2.0,236.81,20259.59
+one_price,answers only,0.3,3.0,202.0,20275.68
+one_price,answers only,0.3,5.0,128.39,20275.68
+one_price,"answers, with a battery",0.1,0.25,48.54,1759.07
+one_price,"answers, with a battery",0.1,0.5,48.54,1759.07
+one_price,"answers, with a battery",0.1,0.75,79.33,1772.05
+one_price,"answers, with a battery",0.1,0.9,79.33,1772.05
+one_price,"answers, with a battery",0.1,1.0,79.33,1772.05
+one_price,"answers, with a battery",0.1,1.1,79.33,1772.05
+one_price,"answers, with a battery",0.1,1.25,79.33,1772.05
+one_price,"answers, with a battery",0.1,1.5,79.33,1772.05
+one_price,"answers, with a battery",0.1,2.0,70.68,1774.93
+one_price,"answers, with a battery",0.1,3.0,65.38,1786.89
+one_price,"answers, with a battery",0.1,5.0,65.38,1786.89
+one_price,"answers, with a battery",0.2,0.25,-227.9,8753.11
+one_price,"answers, with a battery",0.2,0.5,225.99,8809.47
+one_price,"answers, with a battery",0.2,0.75,263.18,8809.47
+one_price,"answers, with a battery",0.2,0.9,263.18,8809.47
+one_price,"answers, with a battery",0.2,1.0,263.18,8809.47
+one_price,"answers, with a battery",0.2,1.1,263.18,8809.47
+one_price,"answers, with a battery",0.2,1.25,263.18,8809.47
+one_price,"answers, with a battery",0.2,1.5,253.04,8817.7
+one_price,"answers, with a battery",0.2,2.0,226.63,8962.51
+one_price,"answers, with a battery",0.2,3.0,226.63,8962.51
+one_price,"answers, with a battery",0.2,5.0,184.61,8962.51
+one_price,"answers, with a battery",0.3,0.25,-112.57,19158.1
+one_price,"answers, with a battery",0.3,0.5,225.73,19263.63
+one_price,"answers, with a battery",0.3,0.75,433.49,19922.23
+one_price,"answers, with a battery",0.3,0.9,448.73,20070.7
+one_price,"answers, with a battery",0.3,1.0,448.73,20070.7
+one_price,"answers, with a battery",0.3,1.1,448.73,20070.7
+one_price,"answers, with a battery",0.3,1.25,448.73,20070.7
+one_price,"answers, with a battery",0.3,1.5,448.73,20070.7
+one_price,"answers, with a battery",0.3,2.0,434.98,20091.22
+one_price,"answers, with a battery",0.3,3.0,347.76,20207.21
+one_price,"answers, with a battery",0.3,5.0,347.76,20207.21
+one_price,answers and trains,0.1,0.25,-126.34,1474.13
+one_price,answers and trains,0.1,0.5,-24.14,1611.41
+one_price,answers and trains,0.1,0.75,34.46,1704.11
+one_price,answers and trains,0.1,0.9,60.43,1754.07
+one_price,answers and trains,0.1,1.0,63.39,1772.05
+one_price,answers and trains,0.1,1.1,65.38,1801.76
+one_price,answers and trains,0.1,1.25,65.2,1805.55
+one_price,answers and trains,0.1,1.5,57.19,1828.76
+one_price,answers and trains,0.1,2.0,46.75,1841.85
+one_price,answers and trains,0.1,3.0,0.0,1874.89
+one_price,answers and trains,0.1,5.0,0.0,1874.89
+one_price,answers and trains,0.2,0.25,-795.34,7537.55
+one_price,answers and trains,0.2,0.5,-187.49,8081.45
+one_price,answers and trains,0.2,0.75,546.49,8809.47
+one_price,answers and trains,0.2,0.9,546.49,8809.47
+one_price,answers and trains,0.2,1.0,546.49,8809.47
+one_price,answers and trains,0.2,1.1,546.49,8809.47
+one_price,answers and trains,0.2,1.25,543.0,8817.7
+one_price,answers and trains,0.2,1.5,502.19,8957.41
+one_price,answers and trains,0.2,2.0,453.28,8985.83
+one_price,answers and trains,0.2,3.0,261.95,9171.42
+one_price,answers and trains,0.2,5.0,213.47,9178.36
+one_price,answers and trains,0.3,0.25,-203.37,17037.12
+one_price,answers and trains,0.3,0.5,304.37,17133.0
+one_price,answers and trains,0.3,0.75,560.51,17941.91
+one_price,answers and trains,0.3,0.9,994.04,19611.15
+one_price,answers and trains,0.3,1.0,1061.3,20070.7
+one_price,answers and trains,0.3,1.1,1061.3,20070.7
+one_price,answers and trains,0.3,1.25,1061.3,20070.7
+one_price,answers and trains,0.3,1.5,1061.3,20070.7
+one_price,answers and trains,0.3,2.0,991.42,20070.7
+one_price,answers and trains,0.3,3.0,763.19,20346.26
+one_price,answers and trains,0.3,5.0,415.4,21831.69
+one_price,trains a lot,0.1,0.25,-616.99,1139.95
+one_price,trains a lot,0.1,0.5,116.19,1462.19
+one_price,trains a lot,0.1,0.75,215.01,1538.22
+one_price,trains a lot,0.1,0.9,293.3,1677.0
+one_price,trains a lot,0.1,1.0,340.61,1772.05
+one_price,trains a lot,0.1,1.1,354.27,1815.11
+one_price,trains a lot,0.1,1.25,364.7,1845.42
+one_price,trains a lot,0.1,1.5,360.58,1899.85
+one_price,trains a lot,0.1,2.0,398.14,2139.41
+one_price,trains a lot,0.1,3.0,324.57,2466.12
+one_price,trains a lot,0.1,5.0,122.97,2667.16
+one_price,trains a lot,0.2,0.25,-1367.51,4263.75
+one_price,trains a lot,0.2,0.5,-649.85,4831.05
+one_price,trains a lot,0.2,0.75,882.08,6860.72
+one_price,trains a lot,0.2,0.9,1499.45,8212.98
+one_price,trains a lot,0.2,1.0,1781.88,8809.47
+one_price,trains a lot,0.2,1.1,2008.96,9371.95
+one_price,trains a lot,0.2,1.25,2338.45,10419.51
+one_price,trains a lot,0.2,1.5,2606.86,11595.91
+one_price,trains a lot,0.2,2.0,2602.21,12017.35
+one_price,trains a lot,0.2,3.0,2458.92,12092.8
+one_price,trains a lot,0.2,5.0,2076.83,12859.35
+one_price,trains a lot,0.3,0.25,4027.78,19425.43
+one_price,trains a lot,0.3,0.5,4420.01,19851.21
+one_price,trains a lot,0.3,0.75,4573.47,20070.7
+one_price,trains a lot,0.3,0.9,4626.85,20070.7
+one_price,trains a lot,0.3,1.0,4626.85,20070.7
+one_price,trains a lot,0.3,1.1,4626.85,20070.7
+one_price,trains a lot,0.3,1.25,4626.85,20070.7
+one_price,trains a lot,0.3,1.5,4650.32,20816.17
+one_price,trains a lot,0.3,2.0,5196.71,26852.63
+one_price,trains a lot,0.3,3.0,5628.6,32330.23
+one_price,trains a lot,0.3,5.0,4827.29,32347.33
+one_price,"trains a lot, urgently",0.1,0.25,-564.88,1093.61
+one_price,"trains a lot, urgently",0.1,0.5,-147.46,1357.76
+one_price,"trains a lot, urgently",0.1,0.75,-2.01,1639.39
+one_price,"trains a lot, urgently",0.1,0.9,47.2,1730.79
+one_price,"trains a lot, urgently",0.1,1.0,58.72,1772.05
+one_price,"trains a lot, urgently",0.1,1.1,61.24,1793.56
+one_price,"trains a lot, urgently",0.1,1.25,60.0,1818.28
+one_price,"trains a lot, urgently",0.1,1.5,38.54,1878.34
+one_price,"trains a lot, urgently",0.1,2.0,21.0,2072.48
+one_price,"trains a lot, urgently",0.1,3.0,0.0,2162.74
+one_price,"trains a lot, urgently",0.1,5.0,0.0,2162.74
+one_price,"trains a lot, urgently",0.2,0.25,-2511.72,5391.59
+one_price,"trains a lot, urgently",0.2,0.5,580.82,8349.27
+one_price,"trains a lot, urgently",0.2,0.75,804.07,8535.24
+one_price,"trains a lot, urgently",0.2,0.9,814.54,8562.85
+one_price,"trains a lot, urgently",0.2,1.0,879.5,8809.47
+one_price,"trains a lot, urgently",0.2,1.1,941.03,9106.74
+one_price,"trains a lot, urgently",0.2,1.25,938.13,9132.46
+one_price,"trains a lot, urgently",0.2,1.5,938.13,9132.46
+one_price,"trains a lot, urgently",0.2,2.0,717.24,9175.23
+one_price,"trains a lot, urgently",0.2,3.0,410.4,9182.64
+one_price,"trains a lot, urgently",0.2,5.0,0.0,9936.39
+one_price,"trains a lot, urgently",0.3,0.25,-3882.52,13742.65
+one_price,"trains a lot, urgently",0.3,0.5,-488.75,16468.68
+one_price,"trains a lot, urgently",0.3,0.75,1723.81,19080.14
+one_price,"trains a lot, urgently",0.3,0.9,1912.35,19523.94
+one_price,"trains a lot, urgently",0.3,1.0,2013.81,20070.7
+one_price,"trains a lot, urgently",0.3,1.1,2040.37,20244.88
+one_price,"trains a lot, urgently",0.3,1.25,2040.37,20244.88
+one_price,"trains a lot, urgently",0.3,1.5,2002.63,20342.95
+one_price,"trains a lot, urgently",0.3,2.0,1848.27,21062.52
+one_price,"trains a lot, urgently",0.3,3.0,1396.23,21943.63
+one_price,"trains a lot, urgently",0.3,5.0,861.21,24344.42
+one_price,"trains, with a battery",0.1,0.25,-138.42,1309.12
+one_price,"trains, with a battery",0.1,0.5,5.39,1469.17
+one_price,"trains, with a battery",0.1,0.75,195.06,1701.07
+one_price,"trains, with a battery",0.1,0.9,204.67,1725.92
+one_price,"trains, with a battery",0.1,1.0,218.63,1772.05
+one_price,"trains, with a battery",0.1,1.1,231.26,1826.73
+one_price,"trains, with a battery",0.1,1.25,230.36,1842.94
+one_price,"trains, with a battery",0.1,1.5,206.65,1893.57
+one_price,"trains, with a battery",0.1,2.0,195.57,2071.43
+one_price,"trains, with a battery",0.1,3.0,188.58,2226.85
+one_price,"trains, with a battery",0.1,5.0,175.29,2267.68
+one_price,"trains, with a battery",0.2,0.25,-1587.67,5142.26
+one_price,"trains, with a battery",0.2,0.5,-282.47,6415.57
+one_price,"trains, with a battery",0.2,0.75,1040.41,8727.11
+one_price,"trains, with a battery",0.2,0.9,1203.21,8809.47
+one_price,"trains, with a battery",0.2,1.0,1203.21,8809.47
+one_price,"trains, with a battery",0.2,1.1,1203.21,8809.47
+one_price,"trains, with a battery",0.2,1.25,1203.21,8809.47
+one_price,"trains, with a battery",0.2,1.5,1203.21,8809.47
+one_price,"trains, with a battery",0.2,2.0,1081.22,9164.0
+one_price,"trains, with a battery",0.2,3.0,780.56,9182.64
+one_price,"trains, with a battery",0.2,5.0,432.42,9190.17
+one_price,"trains, with a battery",0.3,0.25,649.93,15696.19
+one_price,"trains, with a battery",0.3,0.5,1005.79,15884.55
+one_price,"trains, with a battery",0.3,0.75,1534.24,16806.75
+one_price,"trains, with a battery",0.3,0.9,2047.51,18759.57
+one_price,"trains, with a battery",0.3,1.0,2392.43,20070.7
+one_price,"trains, with a battery",0.3,1.1,2692.27,21272.27
+one_price,"trains, with a battery",0.3,1.25,2688.16,22291.5
+one_price,"trains, with a battery",0.3,1.5,2929.16,25111.31
+one_price,"trains, with a battery",0.3,2.0,3107.22,27241.82
+one_price,"trains, with a battery",0.3,3.0,3072.71,27283.98
+one_price,"trains, with a battery",0.3,5.0,2621.24,29283.06
+one_price,answers and trains + trains a lot,0.1,0.25,-489.33,980.77
+one_price,answers and trains + trains a lot,0.1,0.5,59.1,1322.23
+one_price,answers and trains + trains a lot,0.1,0.75,207.94,1460.24
+one_price,answers and trains + trains a lot,0.1,0.9,346.98,1671.08
+one_price,answers and trains + trains a lot,0.1,1.0,404.0,1772.05
+one_price,answers and trains + trains a lot,0.1,1.1,435.36,1844.82
+one_price,answers and trains + trains a lot,0.1,1.25,470.65,1923.57
+one_price,answers and trains + trains a lot,0.1,1.5,519.56,2066.3
+one_price,answers and trains + trains a lot,0.1,2.0,574.57,2382.18
+one_price,answers and trains + trains a lot,0.1,3.0,454.74,2660.66
+one_price,answers and trains + trains a lot,0.1,5.0,422.45,3342.17
+one_price,answers and trains + trains a lot,0.2,0.25,-2153.59,3248.27
+one_price,answers and trains + trains a lot,0.2,0.5,-595.06,4591.32
+one_price,answers and trains + trains a lot,0.2,0.75,1223.35,6849.34
+one_price,answers and trains + trains a lot,0.2,0.9,1982.11,8212.98
+one_price,answers and trains + trains a lot,0.2,1.0,2328.37,8809.47
+one_price,answers and trains + trains a lot,0.2,1.1,2615.19,9371.95
+one_price,answers and trains + trains a lot,0.2,1.25,3059.98,10419.51
+one_price,answers and trains + trains a lot,0.2,1.5,3462.79,11595.91
+one_price,answers and trains + trains a lot,0.2,2.0,3461.41,12306.57
+one_price,answers and trains + trains a lot,0.2,3.0,3211.34,12553.01
+one_price,answers and trains + trains a lot,0.2,5.0,2532.89,13506.39
+one_price,answers and trains + trains a lot,0.3,0.25,1683.61,15168.62
+one_price,answers and trains + trains a lot,0.3,0.5,2911.18,16119.53
+one_price,answers and trains + trains a lot,0.3,0.75,4247.42,17941.91
+one_price,answers and trains + trains a lot,0.3,0.9,5425.61,19611.15
+one_price,answers and trains + trains a lot,0.3,1.0,5688.15,20070.7
+one_price,answers and trains + trains a lot,0.3,1.1,5688.15,20070.7
+one_price,answers and trains + trains a lot,0.3,1.25,5688.15,20070.7
+one_price,answers and trains + trains a lot,0.3,1.5,5769.66,20816.17
+one_price,answers and trains + trains a lot,0.3,2.0,8161.71,27525.68
+one_price,answers and trains + trains a lot,0.3,3.0,7548.66,32347.33
+one_price,answers and trains + trains a lot,0.3,5.0,6168.14,32347.33
+one_price,"trains a lot + trains a lot, urgently",0.1,0.25,-671.45,709.68
+one_price,"trains a lot + trains a lot, urgently",0.1,0.5,-79.62,1175.03
+one_price,"trains a lot + trains a lot, urgently",0.1,0.75,181.61,1454.45
+one_price,"trains a lot + trains a lot, urgently",0.1,0.9,328.11,1655.49
+one_price,"trains a lot + trains a lot, urgently",0.1,1.0,399.33,1772.05
+one_price,"trains a lot + trains a lot, urgently",0.1,1.1,444.96,1854.08
+one_price,"trains a lot + trains a lot, urgently",0.1,1.25,504.6,1969.58
+one_price,"trains a lot + trains a lot, urgently",0.1,1.5,606.37,2271.35
+one_price,"trains a lot + trains a lot, urgently",0.1,2.0,677.53,2535.51
+one_price,"trains a lot + trains a lot, urgently",0.1,3.0,695.37,3183.68
+one_price,"trains a lot + trains a lot, urgently",0.1,5.0,872.02,4765.43
+one_price,"trains a lot + trains a lot, urgently",0.2,0.25,-2987.66,2385.1
+one_price,"trains a lot + trains a lot, urgently",0.2,0.5,-444.38,4591.32
+one_price,"trains a lot + trains a lot, urgently",0.2,0.75,1336.82,6721.88
+one_price,"trains a lot + trains a lot, urgently",0.2,0.9,2157.97,7999.97
+one_price,"trains a lot + trains a lot, urgently",0.2,1.0,2661.38,8809.47
+one_price,"trains a lot + trains a lot, urgently",0.2,1.1,3204.86,9690.42
+one_price,"trains a lot + trains a lot, urgently",0.2,1.25,3958.23,11011.84
+one_price,"trains a lot + trains a lot, urgently",0.2,1.5,4285.95,12092.8
+one_price,"trains a lot + trains a lot, urgently",0.2,2.0,4334.25,12592.01
+one_price,"trains a lot + trains a lot, urgently",0.2,3.0,3966.72,13624.11
+one_price,"trains a lot + trains a lot, urgently",0.2,5.0,3183.7,14712.5
+one_price,"trains a lot + trains a lot, urgently",0.3,0.25,-4454.4,8273.02
+one_price,"trains a lot + trains a lot, urgently",0.3,0.5,2710.44,16468.68
+one_price,"trains a lot + trains a lot, urgently",0.3,0.75,5767.24,18864.26
+one_price,"trains a lot + trains a lot, urgently",0.3,0.9,6306.68,19523.94
+one_price,"trains a lot + trains a lot, urgently",0.3,1.0,6640.66,20070.7
+one_price,"trains a lot + trains a lot, urgently",0.3,1.1,6740.28,20244.88
+one_price,"trains a lot + trains a lot, urgently",0.3,1.25,6740.28,20244.88
+one_price,"trains a lot + trains a lot, urgently",0.3,1.5,6946.54,20971.99
+one_price,"trains a lot + trains a lot, urgently",0.3,2.0,9111.3,27422.05
+one_price,"trains a lot + trains a lot, urgently",0.3,3.0,8930.03,32347.33
+one_price,"trains a lot + trains a lot, urgently",0.3,5.0,6976.88,32347.33
+one_price,"trains a lot + trains, with a battery",0.1,0.25,-547.34,750.37
+one_price,"trains a lot + trains, with a battery",0.1,0.5,97.45,1242.91
+one_price,"trains a lot + trains, with a battery",0.1,0.75,303.66,1452.43
+one_price,"trains a lot + trains, with a battery",0.1,0.9,475.69,1655.68
+one_price,"trains a lot + trains, with a battery",0.1,1.0,559.24,1772.05
+one_price,"trains a lot + trains, with a battery",0.1,1.1,632.6,1889.37
+one_price,"trains a lot + trains, with a battery",0.1,1.25,705.63,2007.58
+one_price,"trains a lot + trains, with a battery",0.1,1.5,783.7,2154.38
+one_price,"trains a lot + trains, with a battery",0.1,2.0,830.02,2459.62
+one_price,"trains a lot + trains, with a battery",0.1,3.0,910.24,3017.06
+one_price,"trains a lot + trains, with a battery",0.1,5.0,941.88,3895.12
+one_price,"trains a lot + trains, with a battery",0.2,0.25,-2401.12,2867.87
+one_price,"trains a lot + trains, with a battery",0.2,0.5,-249.12,4611.48
+one_price,"trains a lot + trains, with a battery",0.2,0.75,1692.61,6860.72
+one_price,"trains a lot + trains, with a battery",0.2,0.9,2585.88,8212.98
+one_price,"trains a lot + trains, with a battery",0.2,1.0,2985.09,8809.47
+one_price,"trains a lot + trains, with a battery",0.2,1.1,3321.67,9371.95
+one_price,"trains a lot + trains, with a battery",0.2,1.25,3925.54,10433.14
+one_price,"trains a lot + trains, with a battery",0.2,1.5,5032.7,12485.62
+one_price,"trains a lot + trains, with a battery",0.2,2.0,5834.78,14456.47
+one_price,"trains a lot + trains, with a battery",0.2,3.0,5541.62,15546.8
+one_price,"trains a lot + trains, with a battery",0.2,5.0,5829.8,18214.79
+one_price,"trains a lot + trains, with a battery",0.3,0.25,792.32,12517.19
+one_price,"trains a lot + trains, with a battery",0.3,0.5,2434.89,13918.48
+one_price,"trains a lot + trains, with a battery",0.3,0.75,4741.67,16806.75
+one_price,"trains a lot + trains, with a battery",0.3,0.9,6105.59,18759.57
+one_price,"trains a lot + trains, with a battery",0.3,1.0,7019.28,20070.7
+one_price,"trains a lot + trains, with a battery",0.3,1.1,7841.04,21272.27
+one_price,"trains a lot + trains, with a battery",0.3,1.25,8272.13,22291.5
+one_price,"trains a lot + trains, with a battery",0.3,1.5,9935.2,25451.35
+one_price,"trains a lot + trains, with a battery",0.3,2.0,12143.78,29817.05
+one_price,"trains a lot + trains, with a battery",0.3,3.0,9481.92,32347.33
+one_price,"trains a lot + trains, with a battery",0.3,5.0,7807.37,32347.33
+harm,answers only,0.1,0.25,-173.28,1981.47
+harm,answers only,0.1,0.5,9.27,2094.82
+harm,answers only,0.1,0.75,16.97,2120.65
+harm,answers only,0.1,0.9,18.02,2129.2
+harm,answers only,0.1,1.0,18.31,2134.9
+harm,answers only,0.1,1.1,17.68,2143.36
+harm,answers only,0.1,1.25,17.15,2152.85
+harm,answers only,0.1,1.5,17.15,2162.08
+harm,answers only,0.1,2.0,0.21,2184.34
+harm,answers only,0.1,3.0,0.0,2218.94
+harm,answers only,0.1,5.0,0.0,2224.03
+harm,answers only,0.2,0.25,-204.88,10219.03
+harm,answers only,0.2,0.5,50.51,10364.64
+harm,answers only,0.2,0.75,134.57,10451.09
+harm,answers only,0.2,0.9,137.71,10502.08
+harm,answers only,0.2,1.0,137.71,10529.27
+harm,answers only,0.2,1.1,136.95,10554.1
+harm,answers only,0.2,1.25,133.67,10570.31
+harm,answers only,0.2,1.5,129.01,10590.62
+harm,answers only,0.2,2.0,120.0,10622.57
+harm,answers only,0.2,3.0,77.89,10646.12
+harm,answers only,0.2,5.0,26.48,10718.54
+harm,answers only,0.3,0.25,-198.15,24488.91
+harm,answers only,0.3,0.5,168.2,25447.7
+harm,answers only,0.3,0.75,268.33,25684.03
+harm,answers only,0.3,0.9,276.89,25803.2
+harm,answers only,0.3,1.0,278.68,25879.44
+harm,answers only,0.3,1.1,268.4,25961.9
+harm,answers only,0.3,1.25,262.72,26112.02
+harm,answers only,0.3,1.5,262.72,26356.54
+harm,answers only,0.3,2.0,237.41,26528.07
+harm,answers only,0.3,3.0,202.45,26655.13
+harm,answers only,0.3,5.0,128.85,26796.73
+harm,"answers, with a battery",0.1,0.25,50.58,2041.05
+harm,"answers, with a battery",0.1,0.5,50.58,2078.03
+harm,"answers, with a battery",0.1,0.75,80.8,2110.45
+harm,"answers, with a battery",0.1,0.9,80.8,2128.09
+harm,"answers, with a battery",0.1,1.0,80.8,2134.9
+harm,"answers, with a battery",0.1,1.1,80.8,2137.7
+harm,"answers, with a battery",0.1,1.25,80.8,2139.14
+harm,"answers, with a battery",0.1,1.5,80.8,2140.48
+harm,"answers, with a battery",0.1,2.0,72.03,2148.18
+harm,"answers, with a battery",0.1,3.0,66.28,2168.18
+harm,"answers, with a battery",0.1,5.0,66.28,2173.76
+harm,"answers, with a battery",0.2,0.25,-216.28,10238.65
+harm,"answers, with a battery",0.2,0.5,233.21,10399.84
+harm,"answers, with a battery",0.2,0.75,270.4,10518.46
+harm,"answers, with a battery",0.2,0.9,270.4,10529.27
+harm,"answers, with a battery",0.2,1.0,270.4,10529.27
+harm,"answers, with a battery",0.2,1.1,270.4,10529.27
+harm,"answers, with a battery",0.2,1.25,270.4,10529.27
+harm,"answers, with a battery",0.2,1.5,260.08,10541.37
+harm,"answers, with a battery",0.2,2.0,227.67,10592.07
+harm,"answers, with a battery",0.2,3.0,227.67,10634.73
+harm,"answers, with a battery",0.2,5.0,185.65,10649.53
+harm,"answers, with a battery",0.3,0.25,-76.56,24815.72
+harm,"answers, with a battery",0.3,0.5,255.68,25103.7
+harm,"answers, with a battery",0.3,0.75,439.8,25484.62
+harm,"answers, with a battery",0.3,0.9,451.16,25745.39
+harm,"answers, with a battery",0.3,1.0,451.16,25879.44
+harm,"answers, with a battery",0.3,1.1,451.16,25946.72
+harm,"answers, with a battery",0.3,1.25,451.16,25995.79
+harm,"answers, with a battery",0.3,1.5,451.16,25996.27
+harm,"answers, with a battery",0.3,2.0,437.05,25999.1
+harm,"answers, with a battery",0.3,3.0,347.76,26192.31
+harm,"answers, with a battery",0.3,5.0,347.76,26355.63
+harm,answers and trains,0.1,0.25,-69.38,1708.52
+harm,answers and trains,0.1,0.5,6.13,1918.62
+harm,answers and trains,0.1,0.75,49.02,2026.22
+harm,answers and trains,0.1,0.9,68.39,2096.75
+harm,answers and trains,0.1,1.0,69.21,2134.9
+harm,answers and trains,0.1,1.1,68.8,2181.36
+harm,answers and trains,0.1,1.25,68.35,2230.58
+harm,answers and trains,0.1,1.5,58.47,2293.56
+harm,answers and trains,0.1,2.0,47.85,2371.91
+harm,answers and trains,0.1,3.0,0.0,2488.38
+harm,answers and trains,0.1,5.0,0.0,2605.78
+harm,answers and trains,0.2,0.25,-508.24,9263.61
+harm,answers and trains,0.2,0.5,-18.88,9520.62
+harm,answers and trains,0.2,0.75,580.58,10134.48
+harm,answers and trains,0.2,0.9,580.58,10407.38
+harm,answers and trains,0.2,1.0,580.58,10529.27
+harm,answers and trains,0.2,1.1,580.58,10607.6
+harm,answers and trains,0.2,1.25,576.36,10662.48
+harm,answers and trains,0.2,1.5,519.43,10774.87
+harm,answers and trains,0.2,2.0,468.37,10908.46
+harm,answers and trains,0.2,3.0,262.25,11276.77
+harm,answers and trains,0.2,5.0,213.54,11760.71
+harm,answers and trains,0.3,0.25,288.28,23657.07
+harm,answers and trains,0.3,0.5,779.3,24448.39
+harm,answers and trains,0.3,0.75,902.21,24791.8
+harm,answers and trains,0.3,0.9,1139.9,25270.11
+harm,answers and trains,0.3,1.0,1166.01,25879.44
+harm,answers and trains,0.3,1.1,1166.01,26462.07
+harm,answers and trains,0.3,1.25,1166.01,27309.62
+harm,answers and trains,0.3,1.5,1166.01,28474.36
+harm,answers and trains,0.3,2.0,1096.13,28499.13
+harm,answers and trains,0.3,3.0,853.25,29050.34
+harm,answers and trains,0.3,5.0,460.73,30154.17
+harm,trains a lot,0.1,0.25,-28.1,1729.0
+harm,trains a lot,0.1,0.5,505.41,1939.21
+harm,trains a lot,0.1,0.75,567.19,2039.84
+harm,trains a lot,0.1,0.9,580.11,2093.9
+harm,trains a lot,0.1,1.0,584.64,2134.9
+harm,trains a lot,0.1,1.1,580.3,2174.38
+harm,trains a lot,0.1,1.25,580.3,2242.8
+harm,trains a lot,0.1,1.5,558.28,2325.33
+harm,trains a lot,0.1,2.0,519.66,2489.83
+harm,trains a lot,0.1,3.0,366.6,2797.0
+harm,trains a lot,0.1,5.0,144.06,3351.23
+harm,trains a lot,0.2,0.25,2329.63,8271.89
+harm,trains a lot,0.2,0.5,2695.33,8432.01
+harm,trains a lot,0.2,0.75,3237.04,9316.26
+harm,trains a lot,0.2,0.9,3266.54,10046.62
+harm,trains a lot,0.2,1.0,3280.52,10529.27
+harm,trains a lot,0.2,1.1,3277.67,11050.04
+harm,trains a lot,0.2,1.25,3216.33,11890.14
+harm,trains a lot,0.2,1.5,3103.22,12951.15
+harm,trains a lot,0.2,2.0,2967.6,13727.0
+harm,trains a lot,0.2,3.0,2802.77,14300.31
+harm,trains a lot,0.2,5.0,2259.42,15137.39
+harm,trains a lot,0.3,0.25,7716.77,25435.41
+harm,trains a lot,0.3,0.5,7915.5,25528.16
+harm,trains a lot,0.3,0.75,7965.34,25673.84
+harm,trains a lot,0.3,0.9,8018.72,25782.78
+harm,trains a lot,0.3,1.0,8018.72,25879.44
+harm,trains a lot,0.3,1.1,8018.72,25954.25
+harm,trains a lot,0.3,1.25,8018.72,26039.15
+harm,trains a lot,0.3,1.5,7751.26,26232.07
+harm,trains a lot,0.3,2.0,6510.83,29364.45
+harm,trains a lot,0.3,3.0,5632.1,32345.76
+harm,trains a lot,0.3,5.0,4827.29,32347.33
+harm,"trains a lot, urgently",0.1,0.25,-342.58,1432.69
+harm,"trains a lot, urgently",0.1,0.5,-22.82,1704.21
+harm,"trains a lot, urgently",0.1,0.75,52.95,1930.81
+harm,"trains a lot, urgently",0.1,0.9,83.8,2060.86
+harm,"trains a lot, urgently",0.1,1.0,88.14,2134.9
+harm,"trains a lot, urgently",0.1,1.1,88.14,2207.76
+harm,"trains a lot, urgently",0.1,1.25,84.26,2299.81
+harm,"trains a lot, urgently",0.1,1.5,58.52,2469.39
+harm,"trains a lot, urgently",0.1,2.0,25.74,2759.84
+harm,"trains a lot, urgently",0.1,3.0,0.0,3172.62
+harm,"trains a lot, urgently",0.1,5.0,0.0,3463.65
+harm,"trains a lot, urgently",0.2,0.25,-1230.02,6841.18
+harm,"trains a lot, urgently",0.2,0.5,803.27,9541.89
+harm,"trains a lot, urgently",0.2,0.75,973.27,10317.65
+harm,"trains a lot, urgently",0.2,0.9,977.14,10452.47
+harm,"trains a lot, urgently",0.2,1.0,983.25,10529.27
+harm,"trains a lot, urgently",0.2,1.1,973.78,10626.32
+harm,"trains a lot, urgently",0.2,1.25,965.05,10731.01
+harm,"trains a lot, urgently",0.2,1.5,965.05,10891.49
+harm,"trains a lot, urgently",0.2,2.0,737.8,11248.43
+harm,"trains a lot, urgently",0.2,3.0,430.19,12206.43
+harm,"trains a lot, urgently",0.2,5.0,0.0,13665.17
+harm,"trains a lot, urgently",0.3,0.25,-1716.94,18082.36
+harm,"trains a lot, urgently",0.3,0.5,825.9,19290.17
+harm,"trains a lot, urgently",0.3,0.75,2345.4,22818.12
+harm,"trains a lot, urgently",0.3,0.9,2451.99,24785.54
+harm,"trains a lot, urgently",0.3,1.0,2457.31,25879.44
+harm,"trains a lot, urgently",0.3,1.1,2455.99,26119.14
+harm,"trains a lot, urgently",0.3,1.25,2455.99,26452.59
+harm,"trains a lot, urgently",0.3,1.5,2404.57,26770.87
+harm,"trains a lot, urgently",0.3,2.0,2152.3,27541.15
+harm,"trains a lot, urgently",0.3,3.0,1605.62,28696.78
+harm,"trains a lot, urgently",0.3,5.0,944.5,30961.81
+harm,"trains, with a battery",0.1,0.25,110.9,1633.58
+harm,"trains, with a battery",0.1,0.5,189.81,1910.58
+harm,"trains, with a battery",0.1,0.75,297.78,2038.25
+harm,"trains, with a battery",0.1,0.9,299.91,2096.13
+harm,"trains, with a battery",0.1,1.0,300.5,2134.9
+harm,"trains, with a battery",0.1,1.1,298.21,2179.55
+harm,"trains, with a battery",0.1,1.25,293.28,2220.57
+harm,"trains, with a battery",0.1,1.5,259.74,2320.85
+harm,"trains, with a battery",0.1,2.0,224.66,2534.94
+harm,"trains, with a battery",0.1,3.0,197.83,2802.34
+harm,"trains, with a battery",0.1,5.0,181.81,2987.05
+harm,"trains, with a battery",0.2,0.25,-169.9,7891.42
+harm,"trains, with a battery",0.2,0.5,601.56,8438.31
+harm,"trains, with a battery",0.2,0.75,1132.39,9620.23
+harm,"trains, with a battery",0.2,0.9,1274.45,10182.49
+harm,"trains, with a battery",0.2,1.0,1274.45,10529.27
+harm,"trains, with a battery",0.2,1.1,1274.45,10850.12
+harm,"trains, with a battery",0.2,1.25,1274.45,11242.78
+harm,"trains, with a battery",0.2,1.5,1274.45,11715.32
+harm,"trains, with a battery",0.2,2.0,1085.18,12386.0
+harm,"trains, with a battery",0.2,3.0,782.38,12766.3
+harm,"trains, with a battery",0.2,5.0,433.79,13860.98
+harm,"trains, with a battery",0.3,0.25,3665.4,23996.51
+harm,"trains, with a battery",0.3,0.5,3963.15,24762.09
+harm,"trains, with a battery",0.3,0.75,4243.92,25049.57
+harm,"trains, with a battery",0.3,0.9,4249.85,25538.38
+harm,"trains, with a battery",0.3,1.0,4255.19,25879.44
+harm,"trains, with a battery",0.3,1.1,4249.26,26262.24
+harm,"trains, with a battery",0.3,1.25,4005.24,27133.91
+harm,"trains, with a battery",0.3,1.5,3772.59,29352.44
+harm,"trains, with a battery",0.3,2.0,3644.38,31475.89
+harm,"trains, with a battery",0.3,3.0,3603.89,31477.83
+harm,"trains, with a battery",0.3,5.0,2905.15,32104.61
+harm,answers and trains + trains a lot,0.1,0.25,-112.01,1364.54
+harm,answers and trains + trains a lot,0.1,0.5,407.65,1716.37
+harm,answers and trains + trains a lot,0.1,0.75,551.54,1906.19
+harm,answers and trains + trains a lot,0.1,0.9,623.81,2050.24
+harm,answers and trains + trains a lot,0.1,1.0,653.86,2134.9
+harm,answers and trains + trains a lot,0.1,1.1,678.65,2225.52
+harm,answers and trains + trains a lot,0.1,1.25,724.68,2364.84
+harm,answers and trains + trains a lot,0.1,1.5,756.68,2543.91
+harm,answers and trains + trains a lot,0.1,2.0,729.79,2776.3
+harm,answers and trains + trains a lot,0.1,3.0,574.8,3272.05
+harm,answers and trains + trains a lot,0.1,5.0,478.09,4340.01
+harm,answers and trains + trains a lot,0.2,0.25,700.37,6167.84
+harm,answers and trains + trains a lot,0.2,0.5,1980.77,7333.54
+harm,answers and trains + trains a lot,0.2,0.75,3190.33,8909.66
+harm,answers and trains + trains a lot,0.2,0.9,3630.92,9924.72
+harm,answers and trains + trains a lot,0.2,1.0,3861.1,10529.27
+harm,answers and trains + trains a lot,0.2,1.1,4029.14,11128.36
+harm,answers and trains + trains a lot,0.2,1.25,4169.31,12021.32
+harm,answers and trains + trains a lot,0.2,1.5,4196.98,13126.43
+harm,answers and trains + trains a lot,0.2,2.0,3985.22,14520.5
+harm,answers and trains + trains a lot,0.2,3.0,3869.71,16414.92
+harm,answers and trains + trains a lot,0.2,5.0,3218.22,18341.27
+harm,answers and trains + trains a lot,0.3,0.25,7106.44,22907.2
+harm,answers and trains + trains a lot,0.3,0.5,8143.21,24022.73
+harm,answers and trains + trains a lot,0.3,0.75,8506.17,24536.24
+harm,answers and trains + trains a lot,0.3,0.9,8938.71,25173.45
+harm,answers and trains + trains a lot,0.3,1.0,9184.73,25879.44
+harm,answers and trains + trains a lot,0.3,1.1,9391.08,26536.88
+harm,answers and trains + trains a lot,0.3,1.25,9679.56,27472.3
+harm,answers and trains + trains a lot,0.3,1.5,9844.99,28854.38
+harm,answers and trains + trains a lot,0.3,2.0,9754.26,30679.54
+harm,answers and trains + trains a lot,0.3,3.0,7548.66,32347.33
+harm,answers and trains + trains a lot,0.3,5.0,6168.14,32347.33
+harm,"trains a lot + trains a lot, urgently",0.1,0.25,-323.72,1061.39
+harm,"trains a lot + trains a lot, urgently",0.1,0.5,223.63,1502.25
+harm,"trains a lot + trains a lot, urgently",0.1,0.75,480.82,1819.48
+harm,"trains a lot + trains a lot, urgently",0.1,0.9,612.56,2015.29
+harm,"trains a lot + trains a lot, urgently",0.1,1.0,672.79,2134.9
+harm,"trains a lot + trains a lot, urgently",0.1,1.1,721.03,2243.13
+harm,"trains a lot + trains a lot, urgently",0.1,1.25,780.86,2393.46
+harm,"trains a lot + trains a lot, urgently",0.1,1.5,845.03,2676.78
+harm,"trains a lot + trains a lot, urgently",0.1,2.0,998.5,3171.06
+harm,"trains a lot + trains a lot, urgently",0.1,3.0,1043.22,4135.9
+harm,"trains a lot + trains a lot, urgently",0.1,5.0,1066.74,5810.4
+harm,"trains a lot + trains a lot, urgently",0.2,0.25,-1034.53,4377.78
+harm,"trains a lot + trains a lot, urgently",0.2,0.5,1967.95,7030.75
+harm,"trains a lot + trains a lot, urgently",0.2,0.75,3535.13,8971.17
+harm,"trains a lot + trains a lot, urgently",0.2,0.9,4009.11,9930.84
+harm,"trains a lot + trains a lot, urgently",0.2,1.0,4263.76,10529.27
+harm,"trains a lot + trains a lot, urgently",0.2,1.1,4495.38,11109.62
+harm,"trains a lot + trains a lot, urgently",0.2,1.25,4770.4,11966.73
+harm,"trains a lot + trains a lot, urgently",0.2,1.5,4872.96,13194.21
+harm,"trains a lot + trains a lot, urgently",0.2,2.0,4952.65,14542.65
+harm,"trains a lot + trains a lot, urgently",0.2,3.0,4428.26,16276.93
+harm,"trains a lot + trains a lot, urgently",0.2,5.0,4072.32,19260.35
+harm,"trains a lot + trains a lot, urgently",0.3,0.25,2874.12,15894.43
+harm,"trains a lot + trains a lot, urgently",0.3,0.5,5265.71,19125.17
+harm,"trains a lot + trains a lot, urgently",0.3,0.75,8441.17,22669.25
+harm,"trains a lot + trains a lot, urgently",0.3,0.9,9780.19,24707.59
+harm,"trains a lot + trains a lot, urgently",0.3,1.0,10476.03,25879.44
+harm,"trains a lot + trains a lot, urgently",0.3,1.1,10598.76,26205.65
+harm,"trains a lot + trains a lot, urgently",0.3,1.25,10781.43,26649.43
+harm,"trains a lot + trains a lot, urgently",0.3,1.5,10756.28,27158.69
+harm,"trains a lot + trains a lot, urgently",0.3,2.0,10626.87,29918.36
+harm,"trains a lot + trains a lot, urgently",0.3,3.0,8930.03,32347.33
+harm,"trains a lot + trains a lot, urgently",0.3,5.0,6976.88,32347.33
+harm,"trains a lot + trains, with a battery",0.1,0.25,-106.66,1194.42
+harm,"trains a lot + trains, with a battery",0.1,0.5,547.2,1701.59
+harm,"trains a lot + trains, with a battery",0.1,0.75,735.6,1918.91
+harm,"trains a lot + trains, with a battery",0.1,0.9,838.38,2054.36
+harm,"trains a lot + trains, with a battery",0.1,1.0,885.14,2134.9
+harm,"trains a lot + trains, with a battery",0.1,1.1,926.17,2228.89
+harm,"trains a lot + trains, with a battery",0.1,1.25,983.69,2363.04
+harm,"trains a lot + trains, with a battery",0.1,1.5,1055.24,2529.29
+harm,"trains a lot + trains, with a battery",0.1,2.0,1058.02,2834.96
+harm,"trains a lot + trains, with a battery",0.1,3.0,1095.28,3517.04
+harm,"trains a lot + trains, with a battery",0.1,5.0,1104.34,4908.09
+harm,"trains a lot + trains, with a battery",0.2,0.25,-117.85,5155.39
+harm,"trains a lot + trains, with a battery",0.2,0.5,1659.9,6565.87
+harm,"trains a lot + trains, with a battery",0.2,0.75,3240.25,8434.49
+harm,"trains a lot + trains, with a battery",0.2,0.9,4043.0,9699.83
+harm,"trains a lot + trains, with a battery",0.2,1.0,4554.97,10529.27
+harm,"trains a lot + trains, with a battery",0.2,1.1,5036.97,11370.89
+harm,"trains a lot + trains, with a battery",0.2,1.25,5681.26,12598.32
+harm,"trains a lot + trains, with a battery",0.2,1.5,6550.39,14485.18
+harm,"trains a lot + trains, with a battery",0.2,2.0,7286.75,16933.31
+harm,"trains a lot + trains, with a battery",0.2,3.0,6979.68,18882.3
+harm,"trains a lot + trains, with a battery",0.2,5.0,6719.93,20562.76
+harm,"trains a lot + trains, with a battery",0.3,0.25,10134.02,22662.83
+harm,"trains a lot + trains, with a battery",0.3,0.5,11293.59,23823.25
+harm,"trains a lot + trains, with a battery",0.3,0.75,11915.34,24784.87
+harm,"trains a lot + trains, with a battery",0.3,0.9,12131.11,25441.72
+harm,"trains a lot + trains, with a battery",0.3,1.0,12273.91,25879.44
+harm,"trains a lot + trains, with a battery",0.3,1.1,12413.4,26337.06
+harm,"trains a lot + trains, with a battery",0.3,1.25,12494.65,27289.58
+harm,"trains a lot + trains, with a battery",0.3,1.5,13022.43,29594.51
+harm,"trains a lot + trains, with a battery",0.3,2.0,13461.62,31999.81
+harm,"trains a lot + trains, with a battery",0.3,3.0,9481.92,32347.33
+harm,"trains a lot + trains, with a battery",0.3,5.0,7807.37,32347.33

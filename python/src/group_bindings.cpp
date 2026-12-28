@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "ebb/group.hpp"
+#include "ebb/market.hpp"
 
 namespace nb = nanobind;
 using namespace nb::literals;
@@ -37,6 +38,22 @@ void bind_group(nb::module_& m) {
       .def_ro("missing", &ebb::Division::missing);
   m.def("divide", &ebb::divide, "watts"_a, "sites"_a,
         "Divide a limit so that all sites together lose the least work.");
+  m.def("lost_at", &ebb::lost_at, "watts"_a, "bids"_a,
+        "What a site loses at this power according to its bids.");
+
+  nb::enum_<ebb::Payment>(m, "Payment", "How the sites that supply a cut are paid.")
+      .value("ONE_PRICE", ebb::Payment::kOnePrice,
+             "Every watt gets the price of the most expensive one that was needed.")
+      .value("HARM", ebb::Payment::kHarm,
+             "Each site gets what the cut would cost the others more without it.");
+  nb::class_<ebb::Clearing>(m, "Clearing", "Who supplies a cut, and what they get for it.")
+      .def_ro("cut", &ebb::Clearing::cut)
+      .def_ro("paid", &ebb::Clearing::paid)
+      .def_ro("price", &ebb::Clearing::price)
+      .def_ro("elsewhere", &ebb::Clearing::elsewhere)
+      .def_ro("cost", &ebb::Clearing::cost);
+  m.def("clear", &ebb::clear, "cut"_a, "offers"_a, "elsewhere_price"_a, "payment"_a,
+        "Take the cheapest offers that supply a cut together.");
 
   nb::class_<ebb::SharingConfig>(m, "SharingConfig")
       .def(nb::init<>())
