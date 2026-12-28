@@ -89,14 +89,27 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - name: Is GitHub Pages turned on for this repository?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The demo was not published, because GitHub Pages is not turned on."
+          fi
       - uses: actions/download-artifact@v4
+        if: steps.pages.outputs.on
         with:
           name: site
           path: site
       - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.on
         with:
           path: site
       - id: deploy
+        if: steps.pages.outputs.on
         uses: actions/deploy-pages@v4
 
   python:
