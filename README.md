@@ -54,7 +54,8 @@ proposes was wrong by 2%.
 
 The controller also runs outside the simulation. A [gateway](docs/gateway.md) puts it in front of live AI
 servers, and apps that speak OpenAI's protocol connect by changing one address. It is made for vLLM. So
-far it has been tested with stand-ins, in which only the GPU is simulated.
+far it has been tested with stand-ins, in which only the GPU is simulated. Grid operators can call an
+event [over OpenADR 3](docs/openadr.md), the open standard for this, and get a report when it is over.
 
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 

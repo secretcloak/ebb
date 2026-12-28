@@ -27,6 +27,8 @@ curl -H "Authorization: Bearer $EBB_OPERATOR_KEY" -H "Content-Type: application/
 curl -H "Authorization: Bearer $EBB_OPERATOR_KEY" http://127.0.0.1:8080/ebb/status
 ```
 
+The grid operator can also call an event itself, [over OpenADR 3](openadr.md).
+
 A stand-in answers the same HTTP requests as vLLM. Its speed and power come from Ebb's simulator, and
 its text is always the same. Everything in front of it is real: the connections, the queues, the
 control loop and the failures.
@@ -81,6 +83,7 @@ fails after its wait, the error is in the body.
 | `DELETE /ebb/event` | Ending it early |
 | `GET /ebb/status` | Power, target, shortfall, held requests, and the state of every server |
 | `GET /metrics` | Prometheus |
+| `GET /openadr/notify`, `POST /openadr/notify` | Messages from the [grid operator's server](openadr.md) |
 | `GET /healthz` | Load balancers: 200 if at least one server is awake |
 
 The `/ebb` addresses need the operator key, and are closed if none is configured.

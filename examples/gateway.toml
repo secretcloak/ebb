@@ -21,3 +21,14 @@ priority = "urgent"
 name = "nightly-reports"
 key_env = "EBB_KEY_REPORTS"
 priority = "flexible"
+
+# The grid operator's OpenADR 3 server. Leave this out to start events by hand.
+[openadr]
+url = "https://openadr.example.com/openadr3/3.1.0"
+client_id = "north-hall"
+client_secret_env = "EBB_GRID_SECRET"
+site = "north-hall"                 # The name of this site at the grid operator.
+program = "Peak relief"             # Optional: follow the events of this program only.
+# poll_seconds = 10
+# Optional: where the server can tell the gateway about an event at once.
+# callback_url = "https://ebb.example.com/openadr/notify"
