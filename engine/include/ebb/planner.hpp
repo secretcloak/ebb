@@ -61,6 +61,9 @@ class Planner {
  public:
   Planner(const Hardware& hardware, const PlanLimits& limits, int servers);
 
+  // Changes how many servers there are, for example after a failure.
+  void set_servers(int servers) { servers_ = servers; }
+
   // The fleet on a normal day: every server awake and sharing all work.
   Plan normal(const std::array<Demand, kPriorities>& demand) const;
 

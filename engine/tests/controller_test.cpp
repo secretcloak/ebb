@@ -113,6 +113,34 @@ TEST_CASE("no request is lost while pools change, servers sleep and work is held
   CHECK(answered + static_cast<std::uint64_t>(trial.fleet.unfinished()) == arrived);
 }
 
+TEST_CASE("a rack that fails during an event costs neither the promise nor a request") {
+  Trial trial;
+  const double target = 0.8 * mean(trial.run(600), 300, 300);
+  trial.controller.start_event(trial.fleet, target, 1800);
+  trial.run(300);
+  Fleet copy = trial.fleet;
+  trial.fleet.break_servers(0, 8);  // These were answering urgent requests.
+  CHECK(trial.fleet.working() == 42);
+  CHECK(trial.fleet.unfinished() == copy.unfinished());
+  trial.run(120);
+  const std::vector<double> after = trial.run(600);
+  for (std::size_t i = 0; i + 300 <= after.size(); i += 60) CHECK(mean(after, i, 300) <= target);
+  CHECK(trial.controller.plan().urgent_servers <= 42);
+
+  trial.fleet.repair();
+  CHECK(trial.fleet.working() == 50);
+  trial.run(600);
+  std::uint64_t arrived = 0;
+  std::uint64_t answered = 0;
+  for (const Priority p : kAll) {
+    arrived += trial.fleet.quality(p).arrived;
+    answered += trial.fleet.quality(p).total.count();
+  }
+  CHECK(answered + static_cast<std::uint64_t>(trial.fleet.unfinished()) == arrived);
+  CHECK_THROWS(trial.fleet.break_servers(0, 49));
+  CHECK_THROWS(trial.fleet.break_servers(45, 10));
+}
+
 TEST_CASE("pools that do not fit are refused") {
   Trial trial;
   ebb::Settings settings;

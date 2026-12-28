@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ebb: cut an AI data center's power without anyone noticing</title>
+<meta name="description" content="A simulated AI data center of 1,000 GPUs, running in your browser on real recorded traffic. Declare a grid emergency and watch it give up a quarter of its power.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/b612-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header class="top">
+  <p class="name">Ebb</p>
+  <nav><a href="https://github.com/secretcloak/ebb">Source code</a></nav>
+</header>
+
+<main>
+  <section class="intro">
+    <h1>The power grid is in trouble. Can a building full of AI let go of a quarter of its power?</h1>
+    <p>Below is a simulated data center of 1,000 GPUs, answering real recorded AI traffic. Press the button and see who has to wait.</p>
+  </section>
+
+  <section class="console" aria-label="Control room">
+    <div class="floor">
+      <canvas id="floor" role="img" aria-label="Every GPU in the data center as a lamp"></canvas>
+      <ul class="legend" id="legend"></ul>
+    </div>
+
+    <div class="desk">
+      <p class="state" id="state">Starting the data center</p>
+      <p class="readout"><span id="watts">0</span> kW</p>
+      <p class="clock" id="clock"></p>
+
+      <button class="emergency" id="emergency" disabled>Grid emergency</button>
+      <label class="field">Ask for
+        <select id="cut">
+          <option value="0.15">15% less power</option>
+          <option value="0.2">20% less power</option>
+          <option value="0.25" selected>25% less power</option>
+          <option value="0.3">30% less power</option>
+          <option value="0.4">40% less power</option>
+        </select>
+      </label>
+      <label class="field">Traffic
+        <select id="hour">
+          <option value="4">Quiet night</option>
+          <option value="79" selected>Ordinary hour</option>
+          <option value="62.5">Busiest hour</option>
+        </select>
+      </label>
+      <div class="pair">
+        <button id="break" disabled>Break a rack</button>
+        <button id="repair" disabled>Repair</button>
+      </div>
+      <div class="pair">
+        <label class="field">Speed
+          <select id="speed">
+            <option value="10">10 times</option>
+            <option value="60" selected>60 times</option>
+            <option value="300">300 times</option>
+          </select>
+        </label>
+        <button id="pause" disabled>Pause</button>
+      </div>
+    </div>
+  </section>
+
+  <p class="verdict" id="verdict" role="status" hidden></p>
+
+  <section class="recorder" aria-labelledby="power-title">
+    <h2 id="power-title">Power drawn by the GPU servers</h2>
+    <canvas id="chart" role="img" aria-label="Power over time, with Ebb and without" tabindex="0"></canvas>
+  </section>
+
+  <div class="below">
+    <section aria-labelledby="people-title">
+      <h2 id="people-title">Who has to wait</h2>
+      <p class="note" id="people-note">These numbers start when you declare an emergency.</p>
+      <div class="scroll">
+        <table id="people">
+          <thead>
+            <tr><th scope="col">Slowest 1% of requests</th><th scope="col">With Ebb</th><th scope="col">Without</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Urgent, first word</th><td></td><td></td></tr>
+            <tr><th scope="row">Urgent, full answer</th><td></td><td></td></tr>
+            <tr><th scope="row">Standard, full answer</th><td></td><td></td></tr>
+            <tr><th scope="row">Flexible, waiting in line</th><td></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section aria-labelledby="log-title">
+      <h2 id="log-title">Control room log</h2>
+      <ol class="log" id="log"></ol>
+    </section>
+  </div>
+
+  <section class="explain">
+    <h2>How it lets go</h2>
+    <p>A GPU server draws about 2,000 watts as soon as it answers one request, and only a little more for a hundred. So Ebb does not slow every server. It makes flexible requests wait, packs the rest onto fewer servers, and puts the empty ones to sleep. Urgent requests are touched last, and never slowed by more than about 20%.</p>
+    <p>The grey line is the same data center with the same requests, but without Ebb. Both are simulated side by side in this page.</p>
+    <h2>What is real here</h2>
+    <p>The requests follow 44 million that Microsoft Azure recorded in May 2024, with the volume multiplied by ten. The power model comes within 9% of published measurements of a real server with four H100 GPUs. The controller is the same C++ code that runs in Ebb.</p>
+    <p>The data center itself is simulated, and no public record says which requests could have waited, so those shares are assumed. <a href="https://github.com/secretcloak/ebb/blob/main/docs/assumptions.md">Everything measured and everything assumed</a> is listed in the repository.</p>
+  </section>
+</main>
+<noscript><p class="verdict">This page runs the simulation in your browser, so it needs JavaScript.</p></noscript>
+</body>
+</html>

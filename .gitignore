@@ -8,5 +8,5 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 data/raw/
-node_modules/
+node_modules
 *.so

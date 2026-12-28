@@ -16,8 +16,8 @@ Server::Server(std::shared_ptr<const Hardware> hardware, const ServingLimits& li
     : hardware_(std::move(hardware)), limits_(limits) {}
 
 void Server::submit(const Request& request) {
-  if (state_ == State::kSleeping || leaving_) {
-    throw std::logic_error("server: it is asleep or going to sleep");
+  if (state_ == State::kSleeping || state_ == State::kBroken || leaving_) {
+    throw std::logic_error("server: it is broken, asleep or going to sleep");
   }
   if (request.context_tokens + request.generated_tokens > limits_.memory_tokens) {
     throw std::invalid_argument("server: the request can never fit in memory");
@@ -42,7 +42,7 @@ void Server::withdraw(unsigned priorities, std::vector<Request>& out) {
 void Server::set_clock(double share) { clock_ = std::clamp(share, hardware_->lowest_clock, 1.0); }
 
 void Server::sleep_when_empty() {
-  if (state_ != State::kSleeping) leaving_ = true;
+  if (state_ != State::kSleeping && state_ != State::kBroken) leaving_ = true;
 }
 
 void Server::wake() {
@@ -51,6 +51,25 @@ void Server::wake() {
     state_ = State::kWaking;
     awake_at_ = now_ + hardware_->wake_seconds;
   }
+}
+
+void Server::crash(std::vector<Request>& out) {
+  withdraw(~0U, out);
+  for (const Reading& prompt : reading_) out.push_back(prompt.request);
+  for (const Running& answer : running_) out.push_back(answer.request);
+  reading_.clear();
+  running_.clear();
+  waiting_prompt_tokens_ = 0;
+  memory_used_ = 0;
+  in_round_ = false;
+  leaving_ = false;
+  state_ = State::kBroken;
+}
+
+void Server::repair() {
+  if (state_ != State::kBroken) return;
+  state_ = State::kWaking;
+  awake_at_ = now_ + hardware_->wake_seconds;
 }
 
 // The most urgent request that has arrived, or null.
@@ -147,6 +166,10 @@ double Server::advance(double until, std::vector<Completion>& done) {
       pass_time(round_end_, round_watts_);
       finish_round(done);
       continue;
+    }
+    if (state_ == State::kBroken) {
+      now_ = until;
+      break;
     }
     if (state_ == State::kSleeping) {
       pass_time(until, hardware_->sleeping_watts);
