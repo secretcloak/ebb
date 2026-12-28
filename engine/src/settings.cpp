@@ -79,14 +79,13 @@ std::vector<Duty> duties(const Settings& settings, const std::vector<bool>& rest
     const Range range = pool(settings, out.size(), static_cast<Priority>(p));
     for (std::size_t i = range.first; i < range.first + range.count; ++i) out[i].takes[p] = true;
   }
-  if (!settings.pooled) return out;
   for (Duty& duty : out) {
-    duty.clock = duty.takes[0]   ? 1.0
+    duty.clock = duty.takes[0]   ? settings.urgent_clock
                  : duty.takes[1] ? settings.standard_clock
                  : duty.takes[2] ? settings.flexible_clock
                                  : settings.draining_clock;
   }
-  choose_sleepers(settings, resting, out);
+  if (settings.pooled) choose_sleepers(settings, resting, out);
   return out;
 }
 

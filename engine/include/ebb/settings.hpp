@@ -20,6 +20,9 @@ struct Settings {
   int urgent_servers = 0;
   int standard_servers = 0;
   int flexible_servers = 0;
+  // A server that takes several kinds follows the clock of the most urgent one. Ebb never slows the
+  // urgent servers, but other controllers may want to.
+  double urgent_clock = 1.0;
   double standard_clock = 1.0;
   double flexible_clock = 1.0;
   double draining_clock = 1.0;  // For servers that only finish what they had started.

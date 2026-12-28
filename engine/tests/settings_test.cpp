@@ -59,6 +59,20 @@ TEST_CASE("each pool gets its own requests and clock, and only unused servers sl
   for (const std::size_t i : {0, 1, 2, 7, 8, 9}) CHECK_FALSE(all[i].sleeps);
 }
 
+TEST_CASE("a server follows the clock of the most urgent requests that it takes") {
+  Settings settings = three_pools();
+  settings.urgent_clock = 0.9;
+  std::vector<Duty> all = duties(settings, std::vector<bool>(10, false));
+  CHECK(all[0].clock == 0.9);
+  CHECK(all[9].clock == 0.7);
+  settings.pooled = false;
+  all = duties(settings, std::vector<bool>(10, false));
+  for (const Duty& duty : all) {
+    CHECK(duty.clock == 0.9);
+    CHECK_FALSE(duty.sleeps);
+  }
+}
+
 TEST_CASE("without a flexible pool, standard servers take flexible requests") {
   Settings settings = three_pools();
   settings.flexible_servers = 0;

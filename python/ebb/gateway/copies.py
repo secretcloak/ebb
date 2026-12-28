@@ -37,6 +37,7 @@ _SETTINGS = (
     "urgent_servers",
     "standard_servers",
     "flexible_servers",
+    "urgent_clock",
     "standard_clock",
     "flexible_clock",
     "draining_clock",

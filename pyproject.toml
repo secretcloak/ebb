@@ -36,7 +36,7 @@ cmake.define = { EBB_BUILD_PYTHON = "ON", EBB_BUILD_TESTS = "OFF" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = ["tests", "benchmark"]
 addopts = "-q"
 
 [tool.ruff]

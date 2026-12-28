@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
 import os
 import re
@@ -138,6 +139,55 @@ def _event(args: argparse.Namespace) -> int:
         print(f"  given by the battery       {given:7.1f} kWh")
     print("  kept" if result.kept else "  not kept")
     return 0 if result.kept else 3
+
+
+def _bench_entry(args: argparse.Namespace) -> Callable[[dict[str, Any]], Any]:
+    from ebb.bench.entries import ENTRIES, PROMISES
+    from ebb.bench.protocol import Function, Program
+
+    own = PROMISES if args.contest == "promises" else ENTRIES
+    if args.command[0].startswith("ebb:"):
+        name = args.command[0].removeprefix("ebb:")
+        if name not in own:
+            raise ValueError(f"no entry {name!r}; try: {', '.join(own)}")
+        return lambda first: Function(own[name], first)
+    return lambda first: Program(args.command, first)
+
+
+def _bench(args: argparse.Namespace) -> int:
+    from ebb.bench import promises, run
+    from ebb.bench.scenarios import scenarios
+
+    if not args.command:
+        raise ValueError("say how to start the controller, such as: -- python my_controller.py")
+    entry = _bench_entry(args)
+    replay = Replay.parse(args.replay.read_bytes())
+    name = args.name or " ".join(args.command)
+    if args.contest == "promises":
+        records = promises.Records.read(replay, args.usual, args.lowest)
+        result = promises.summary(name, promises.ask_all(records, entry))
+        print(f"kept      {result['kept_share']:.1%} of {result['promises']} promises")
+        print(f"promised  {result['promised_share']:.1%} of what was possible")
+    else:
+        events = [s for s in scenarios(args.quick) if args.only in s.name]
+        if not events:
+            raise ValueError(f"no event has {args.only!r} in its name")
+
+        def show(outcome: run.Outcome) -> None:
+            problem = f"  {outcome.problem}" if outcome.problem else ""
+            kept = "kept" if outcome.kept else "BROKEN"
+            print(f"{outcome.scenario.name:34} {kept:6} {outcome.score:5.1f}{problem}", flush=True)
+
+        outcomes = run.play_all(replay, events, entry, args.threads, show)
+        result = run.summary(name, outcomes)
+        print(f"kept      {result['kept']} of {result['events']} limits")
+        print(f"urgent    {result['worst_urgent_slowdown']:.2f} x a normal day at worst")
+        print(f"postponed {result['postponed_gpu_hours']:,.0f} GPU-hours")
+    print(f"score     {result['score']:.1f} of 100")
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(result, indent=1) + "\n")
+    return 0
 
 
 def _serve(app: Any, host: str, port: int, **options: Any) -> int:
@@ -348,6 +398,21 @@ def _parser() -> argparse.ArgumentParser:
     event.add_argument("--plan", action="store_true", help="plan the whole event ahead")
     event.add_argument("--replay", type=Path, default=Path("data/replays/azure-2024.ebbr"))
     event.set_defaults(run=_event)
+
+    bench = commands.add_parser("bench", help="score a controller, see docs/benchmark.md")
+    bench.add_argument("contest", choices=("cuts", "promises"))
+    bench.add_argument(
+        "command", nargs="*", help="starts the controller, or ebb:planner for one that comes along"
+    )
+    bench.add_argument("--quick", action="store_true", help="six events instead of all 54")
+    bench.add_argument("--only", default="", metavar="TEXT", help="events with this in their name")
+    bench.add_argument("--threads", type=int, default=4)
+    bench.add_argument("--name", help="for the table of results")
+    bench.add_argument("--output", type=Path, help="a JSON file for the results")
+    bench.add_argument("--replay", type=Path, default=Path("data/replays/azure-2024.ebbr"))
+    bench.add_argument("--usual", type=Path, default=Path("data/twin/usual-power.csv"))
+    bench.add_argument("--lowest", type=Path, default=Path("data/twin/deepest-cut.csv"))
+    bench.set_defaults(run=_bench)
 
     def address(command: argparse.ArgumentParser, port: int) -> None:
         command.add_argument("--host", default="127.0.0.1")

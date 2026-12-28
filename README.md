@@ -126,8 +126,11 @@ line.
 | 2. Trust it | Forecasts, calibrated promises, signed evidence, a check against a real GPU | Done, except for the real GPU |
 | 3. Run it | A gateway for live AI requests, Kubernetes, failover | Done |
 | 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | Done |
-| 5. Connect it | A power network, several sites, a market | In progress |
+| 5. Connect it | A power network, several sites, a market | Done |
 | 6. Open it | Private proofs, a public benchmark, comparison with other systems | In progress |
+
+**Think you can do better?** [Ebb Bench](docs/benchmark.md) is an open test for controllers like this one: 54
+emergencies, the same for everyone, and a protocol of a few lines of JSON that any language can speak.
 
 **How close is the simulation?** Its power model was fitted to one set of published measurements of a
 real server with four H100 GPUs, then tested on 57 runs that it had not seen. The average error was

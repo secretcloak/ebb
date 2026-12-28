@@ -255,6 +255,7 @@ NB_MODULE(_engine, m) {
       .def_rw("urgent_servers", &ebb::Settings::urgent_servers)
       .def_rw("standard_servers", &ebb::Settings::standard_servers)
       .def_rw("flexible_servers", &ebb::Settings::flexible_servers)
+      .def_rw("urgent_clock", &ebb::Settings::urgent_clock)
       .def_rw("standard_clock", &ebb::Settings::standard_clock)
       .def_rw("flexible_clock", &ebb::Settings::flexible_clock)
       .def_rw("draining_clock", &ebb::Settings::draining_clock)
@@ -300,7 +301,15 @@ NB_MODULE(_engine, m) {
                 ebb::Observation{now, seconds, watts, working, asleep, held, settings, totals, {}};
           },
           "now"_a, "seconds"_a, "watts"_a, "working"_a, "asleep"_a, "held"_a, "settings"_a,
-          "totals"_a);
+          "totals"_a)
+      .def_ro("now", &ebb::Observation::now)
+      .def_ro("seconds", &ebb::Observation::seconds)
+      .def_ro("watts", &ebb::Observation::watts)
+      .def_ro("working", &ebb::Observation::working)
+      .def_ro("asleep", &ebb::Observation::asleep)
+      .def_ro("held", &ebb::Observation::held)
+      .def_ro("settings", &ebb::Observation::settings)
+      .def_ro("totals", &ebb::Observation::totals);
 
   nb::class_<ebb::Histogram>(m, "Histogram", "Percentiles of a stream of durations.")
       .def_prop_ro("count", &ebb::Histogram::count)
@@ -540,7 +549,10 @@ NB_MODULE(_engine, m) {
           [](ebb::BatterySeen* self, double watts, double left_joules, bool full) {
             new (self) ebb::BatterySeen{watts, left_joules, full};
           },
-          "watts"_a = 0.0, "left_joules"_a = 0.0, "full"_a = true);
+          "watts"_a = 0.0, "left_joules"_a = 0.0, "full"_a = true)
+      .def_ro("watts", &ebb::BatterySeen::watts)
+      .def_ro("left_joules", &ebb::BatterySeen::left_joules)
+      .def_ro("full", &ebb::BatterySeen::full);
 
   nb::class_<ebb::Battery>(m, "Battery", "A battery next to the machines of a site.")
       .def(nb::init<const ebb::BatteryConfig&>(), "config"_a)
@@ -581,9 +593,27 @@ NB_MODULE(_engine, m) {
           [](ebb::TrainingSeen* self, double watts, bool listens) {
             new (self) ebb::TrainingSeen{watts, listens};
           },
-          "watts"_a, "listens"_a);
+          "watts"_a, "listens"_a)
+      .def_ro("watts", &ebb::TrainingSeen::watts)
+      .def_ro("listens", &ebb::TrainingSeen::listens);
+
+  nb::class_<ebb::SiteObservation>(m, "SiteObservation",
+                                   "Everything the controller of a site gets to see.")
+      .def_ro("serving", &ebb::SiteObservation::serving)
+      .def_ro("training", &ebb::SiteObservation::training)
+      .def_ro("building", &ebb::SiteObservation::building)
+      .def_ro("battery", &ebb::SiteObservation::battery);
 
   nb::class_<ebb::SiteOrders>(m, "SiteOrders", "What the controller of a site wants to change.")
+      .def(
+          "__init__",
+          [](ebb::SiteOrders* self, const std::optional<ebb::Settings>& serving,
+             std::vector<ebb::TrainingOrder> training, double warmer_kelvin,
+             const ebb::BatteryOrder& battery) {
+            new (self) ebb::SiteOrders{serving, std::move(training), warmer_kelvin, battery};
+          },
+          "serving"_a.none(), "training"_a, "warmer_kelvin"_a = 0.0,
+          "battery"_a = ebb::BatteryOrder{})
       .def_ro("serving", &ebb::SiteOrders::serving)
       .def_ro("training", &ebb::SiteOrders::training)
       .def_ro("warmer_kelvin", &ebb::SiteOrders::warmer_kelvin)
@@ -601,6 +631,9 @@ NB_MODULE(_engine, m) {
       .def(
           "twin", [](const ebb::Site& site) { return ebb::Site(site); },
           "Return a copy that will receive exactly the same requests.")
+      .def("observe", &ebb::Site::observe, "seconds"_a, "power"_a,
+           "What a controller gets to see, given the average power of the last `seconds`.")
+      .def("apply", &ebb::Site::apply, "orders"_a)
       .def_prop_ro("now", &ebb::Site::now)
       .def_prop_ro(
           "fleet", [](ebb::Site& site) -> ebb::Fleet& { return site.fleet(); },
