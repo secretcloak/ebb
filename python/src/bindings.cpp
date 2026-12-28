@@ -620,12 +620,14 @@ NB_MODULE(_engine, m) {
   nb::class_<ebb::ServingAhead>(m, "ServingAhead", "Requests in one step of the time ahead.")
       .def(
           "__init__",
-          [](ebb::ServingAhead* self, const std::array<double, 4>& watts, double flexible_gpus) {
-            new (self) ebb::ServingAhead{watts, flexible_gpus};
+          [](ebb::ServingAhead* self, const std::array<double, 4>& watts, double flexible_gpus,
+             double first_tenth_saves) {
+            new (self) ebb::ServingAhead{watts, flexible_gpus, first_tenth_saves};
           },
-          "watts"_a, "flexible_gpus"_a)
+          "watts"_a, "flexible_gpus"_a, "first_tenth_saves"_a = 0)
       .def_ro("watts", &ebb::ServingAhead::watts)
-      .def_ro("flexible_gpus", &ebb::ServingAhead::flexible_gpus);
+      .def_ro("flexible_gpus", &ebb::ServingAhead::flexible_gpus)
+      .def_ro("first_tenth_saves", &ebb::ServingAhead::first_tenth_saves);
 
   nb::class_<ebb::Outlook>(m, "Outlook", "What a plan knows about this moment and the time ahead.")
       .def(nb::init<>())

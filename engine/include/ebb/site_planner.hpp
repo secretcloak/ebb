@@ -25,6 +25,9 @@ struct ServingAhead {
   // as well, and if everything that is allowed is done.
   std::array<double, 4> watts{};
   double flexible_gpus = 0;  // That flexible requests keep busy if none waits.
+  // Watts that are saved if one in ten flexible requests waits. That is often much more than a
+  // tenth of what all of them save, because the others share fewer servers.
+  double first_tenth_saves = 0;
 };
 
 // How the time ahead is divided.

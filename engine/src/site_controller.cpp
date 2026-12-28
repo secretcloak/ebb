@@ -71,7 +71,10 @@ SiteController::SiteController(const SiteControllerConfig& config, const SiteCon
       jobs_(site.training),
       cap_(kCaps.front()),
       told_(site.training.size()) {
-  if (site.building) building_ = building_of(site);
+  if (site.building) {
+    building_ = building_of(site);
+    water_.emplace(*building_);
+  }
   battery_ = site.battery;
   const std::size_t jobs = site.training.size();
   const auto add = [&](double lowest, std::size_t stopped) {
@@ -134,9 +137,10 @@ double SiteController::machines_within_target(const SiteObservation& seen) const
       battery_ ? std::min(battery_->most_watts, seen.battery.left_joules / kBridgeSeconds) : 0;
   // Losses follow the machines at once, but cooling is still what it is.
   const double losses = building_scale_ * building_->fixed_loss * building_->rated_watts;
-  const double at_once = (target + (config_.plan_ahead ? course_.battery_watts : bridge) -
-                          seen.building.cooling - losses) /
-                         (1 + building_scale_ * building_->loss_share);
+  const double at_once =
+      (target + (config_.plan_ahead ? std::max(course_.battery_watts, bridge) : bridge) -
+       seen.building.cooling - losses) /
+      (1 + building_scale_ * building_->loss_share);
   // The plan has made sure of the time after this moment.
   return std::max(0.0, std::min(config_.plan_ahead ? course_.machines : lasting, at_once));
 }
@@ -231,6 +235,7 @@ Outlook SiteController::outlook() const {
       ahead.watts[effort] = effort == 0 ? watts : std::min(watts, ahead.watts[effort - 1]);
     }
     ahead.flexible_gpus = serving_.flexible_gpus(busier);
+    ahead.first_tenth_saves = ahead.watts[0] - serving_.target_for(0.1, asleep, busier);
     outlook.serving.push_back(ahead);
   }
   outlook.training = seen.training;
@@ -239,12 +244,7 @@ Outlook SiteController::outlook() const {
   outlook.battery_joules = seen.battery.left_joules;
   if (building_) {
     outlook.cooling = seen.building.cooling;
-    const double pumps = building_scale_ * building_->pump_share * building_->rated_watts;
-    const double full =
-        building_->rated_watts * (1 + building_->loss_share + building_->fixed_loss);
-    const double heat =
-        std::max(0.0, seen.building.cooling - pumps) * building_->heat_per_watt / building_scale_;
-    outlook.water_kelvin = warmer_ + building_->band_kelvin * heat / full;
+    outlook.water_kelvin = water_->kelvin();
   }
   return outlook;
 }
@@ -334,6 +334,10 @@ SiteOrders SiteController::step(const SiteObservation& seen) {
   if (seen.training.size() != levels_[0].watts.size()) {
     throw std::invalid_argument("site controller: another number of training jobs");
   }
+  if (building_) {
+    water_->see(seen.serving.seconds, machines_watts(seen), seen.building.cooling, warmer_,
+                building_scale_);
+  }
   if (phase() == Phase::kEvent) {
     if (config_.plan_ahead) {
       seen_ = seen;
@@ -387,12 +391,13 @@ SiteOrders SiteController::step(const SiteObservation& seen) {
 std::vector<double> SiteController::save() const {
   std::vector<double> saved = serving_.save();
   saved.insert(saved.end(), {static_cast<double>(level_), target_, obeyed_at_, tight_until_,
-                             warmer_, building_scale_, minute_watts_, ceiling_, event_end_, cap_});
+                             warmer_, building_scale_, minute_watts_, ceiling_, event_end_, cap_,
+                             water_ ? water_->kelvin() : -1});
   return saved;
 }
 
 void SiteController::restore(const std::vector<double>& saved, double shift) {
-  constexpr std::ptrdiff_t kOwn = 10;
+  constexpr std::ptrdiff_t kOwn = 11;
   if (saved.size() <= kOwn) throw std::invalid_argument("site controller: too little was saved");
   const auto own = saved.end() - kOwn;
   if (!std::all_of(own, saved.end(), [](double number) { return std::isfinite(number); }) ||
@@ -410,6 +415,7 @@ void SiteController::restore(const std::vector<double>& saved, double shift) {
   ceiling_ = own[7];
   event_end_ = own[8] + shift;
   cap_ = own[9];
+  if (water_) water_->start_at(own[10]);
   plan_again_at_ = 0;  // At once.
 }
 

@@ -59,6 +59,62 @@ TEST_CASE("first training runs a little slower, and then flexible requests wait"
   CHECK(more.serving_effort == doctest::Approx(0.5).epsilon(0.03));
 }
 
+TEST_CASE("the first requests that wait save the most") {
+  const auto first_saves = [](Outlook outlook) {
+    for (ebb::ServingAhead& ahead : outlook.serving) ahead.first_tenth_saves = 5e3;
+    return outlook;
+  };
+  const SitePlanner planner(two_jobs());
+  // One in a hundred of 12 GPUs for every 500 watts costs less than slower training.
+  const Course few = planner.plan(first_saves(hour(kServing + 2 * kTraining - 4000)));
+  CHECK(few.serving_effort == doctest::Approx(0.08).epsilon(0.03));
+  CHECK(few.lost < 1000);
+  // The others save less, so training runs slower before they have to wait.
+  const double slow = kServing + 2 * (kTraining - 64 * 300);
+  const Course some = planner.plan(first_saves(hour(slow - 5000)));
+  CHECK(some.serving_effort == doctest::Approx(0.1).epsilon(0.05));
+  const Course more = planner.plan(first_saves(hour(slow - 7500)));
+  CHECK(more.serving_effort == doctest::Approx(0.55).epsilon(0.03));
+}
+
+TEST_CASE("a small battery lets a few requests wait all the time instead of all at the end") {
+  SiteConfig site = two_jobs();
+  site.battery.emplace();
+  site.battery->most_watts = 2e4;
+  site.battery->capacity_joules = 1e9;
+  site.battery->own_share = 0;
+  Outlook outlook = hour(kServing + 2 * (kTraining - 64 * 300) - 8000);
+  for (ebb::ServingAhead& ahead : outlook.serving) ahead.first_tenth_saves = 5e3;
+  outlook.battery_joules = 3000 * 3600;
+  const Course course = SitePlanner(site).plan(outlook);
+  CHECK(course.serving_effort == doctest::Approx(0.1).epsilon(0.1));
+}
+
+TEST_CASE("a battery must not run empty before something else had time to take over") {
+  SiteConfig site = two_jobs();
+  site.battery.emplace();
+  site.battery->most_watts = 2e4;
+  site.battery->capacity_joules = 1e9;
+  site.battery->own_share = 0;
+  const SitePlanner planner(site);
+  Outlook outlook = hour(kServing + 2 * kTraining - 1e4);
+  outlook.seconds = 120;
+  outlook.serving.resize(2);
+  outlook.battery_joules = 1e4 * 70;
+  Course course;
+  course.battery_watts = 1e4;
+  course.machines = 1e12;
+  // Ten seconds of it would be left for the last minute.
+  CHECK(planner.shortfall_after(outlook, course) > 5e3);
+  outlook.battery_joules = 1e4 * 121;
+  CHECK(planner.shortfall_after(outlook, course) < 1);
+  // Nothing has to take over at the end.
+  outlook.seconds = 60;
+  outlook.serving.resize(1);
+  outlook.battery_joules = 1e4 * 61;
+  CHECK(planner.shortfall_after(outlook, course) < 1);
+}
+
 TEST_CASE("a job stands still only for as long as it has to") {
   // One job at 400 watts and one that stands still would be a little more than what is needed for
   // the first half hour, and so would two slow jobs for the second one.
@@ -97,6 +153,36 @@ TEST_CASE("a job that stands still goes on as soon as there is room") {
   CHECK(course.paused == 0);
 }
 
+TEST_CASE("the battery keeps a little power in hand for the next seconds") {
+  SiteConfig site = two_jobs();
+  site.battery.emplace();
+  site.battery->most_watts = 2e4;
+  site.battery->capacity_joules = 1e9;
+  site.battery->own_share = 0;
+  Outlook outlook = hour(kServing + 2 * (kTraining - 64 * 300) - 5e4);
+  outlook.battery_joules = 1e9;
+  const Course course = SitePlanner(site).plan(outlook);
+  CHECK(course.battery_watts > 1.5e4);
+  CHECK(course.battery_watts < 1.9e4);
+}
+
+TEST_CASE("a plan does not count on warmer water than allowed") {
+  SiteConfig site;
+  site.building.emplace();
+  site.building->rated_watts = 3e5;
+  site.building->most_warmer_kelvin = 4;
+  // The water is 6 kelvin warmer than without any load, so the chillers have to work for 2.
+  const double full = 3e5 * 1.06;
+  const double cooling = 0.03 * 3e5 + full * 2 / 5 / 5.5;
+  Outlook outlook = hour(kServing * 1.04 + 6000 + cooling - 3000);
+  outlook.seconds = 60;
+  outlook.serving.assign(1, {{kServing, kServing, kServing, kServing}, 0});
+  outlook.training.clear();
+  outlook.cooling = cooling;
+  outlook.water_kelvin = 6;
+  CHECK(SitePlanner(site).plan(outlook).shortfall == doctest::Approx(3000).epsilon(0.05));
+}
+
 TEST_CASE("warm water takes over a part of the cut") {
   SiteConfig site = two_jobs();
   site.building.emplace();
@@ -133,7 +219,7 @@ TEST_CASE("the battery waits for the busiest time") {
   site.battery->capacity_joules = 1e9;
   site.battery->own_share = 0;
   Outlook outlook = hour(kServing + 2 * (kTraining - 64 * 200));
-  outlook.battery_joules = 2e4 * 1200;  // For a third of the time.
+  outlook.battery_joules = 1.6e4 * 1200;  // For a third of the time.
   CHECK(SitePlanner(site).plan(outlook).battery_watts > 5e3);
   for (std::size_t k = 40; k < 60; ++k) {
     for (double& watts : outlook.serving[k].watts) watts += 2e4;

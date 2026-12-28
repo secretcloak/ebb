@@ -3,6 +3,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 using ebb::Building;
@@ -104,4 +105,22 @@ TEST_CASE("a building without a size is refused") {
   BuildingConfig config = megawatt();
   config.delay_seconds = -1;
   CHECK_THROWS_AS(Building{config}, std::invalid_argument);
+}
+
+TEST_CASE("the warmth of the water is known while the chillers still follow") {
+  ebb::BuildingConfig config;
+  config.rated_watts = 2e6;
+  Building building(config);
+  ebb::WaterWatch watch(config);
+  building.settle(1.6e6);
+  double furthest = 0;
+  for (int second = 0; second < 5400; ++second) {
+    const double machines = second < 600 ? 1.6e6 : second < 3000 ? 1.1e6 : 1.4e6;
+    const double allowed = second < 600 ? 0.0 : second < 1800 ? 3.0 : second < 1860 ? 1.0 : 4.0;
+    building.allow_warmer(allowed);
+    const ebb::BuildingPower power = building.advance(1, machines);
+    watch.see(1, machines, power.cooling, allowed, 1.0);
+    furthest = std::max(furthest, std::abs(watch.kelvin() - building.water_kelvin()));
+  }
+  CHECK(furthest < 0.35);
 }

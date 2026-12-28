@@ -16,6 +16,11 @@ double heat(const BuildingConfig& config, double machines) {
   return machines * (1 + config.loss_share) + config.fixed_loss * config.rated_watts;
 }
 
+// The chillers have caught up if they change by less than this share of their highest speed. Then
+// the water can be read from their power, and errors fade in about this many seconds.
+constexpr double kSettled = 0.25;
+constexpr double kFadeSeconds = 120;
+
 }  // namespace
 
 Building::Building(const BuildingConfig& config) : config_(config) {
@@ -69,6 +74,27 @@ BuildingPower Building::advance(double seconds, double machines) {
   }
   return {made - machines, config_.pump_share * config_.rated_watts +
                                (ticks > 0 ? chillers / static_cast<double>(ticks) : 0.0)};
+}
+
+void WaterWatch::see(double seconds, double machines, double cooling, double allowed,
+                     double scale) {
+  if (seconds <= 0) return;
+  const double full = heat(config_, config_.rated_watts);
+  const double pumps = scale * config_.pump_share * config_.rated_watts;
+  const double removed = std::max(0.0, cooling - pumps) * config_.heat_per_watt / scale;
+  const double told = allowed + config_.band_kelvin * removed / full;
+  if (kelvin_ < 0) {
+    kelvin_ = told;
+  } else {
+    const double stored = config_.water_joules_per_kelvin * config_.rated_watts;
+    kelvin_ += (heat(config_, machines) - removed) * seconds / stored;
+    const bool settled =
+        std::abs(removed - removed_) < kSettled * full * seconds / config_.unload_seconds;
+    if (settled && removed > 0 && removed < full) {
+      kelvin_ += std::min(1.0, seconds / kFadeSeconds) * (told - kelvin_);
+    }
+  }
+  removed_ = removed;
 }
 
 }  // namespace ebb

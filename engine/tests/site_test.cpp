@@ -190,7 +190,7 @@ TEST_CASE("another controller of a site carries on in the middle of an event") {
   }
   CHECK(same);
   std::vector<double> saved = second.save();
-  saved[saved.size() - 10] = 99;
+  saved[saved.size() - 11] = 99;
   CHECK_THROWS_AS(second.restore(saved, 0), std::invalid_argument);
   CHECK_THROWS_AS(second.restore({}, 0), std::invalid_argument);
 }
