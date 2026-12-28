@@ -343,7 +343,7 @@ void SiteController::follow_plan(const SiteObservation& seen) {
   const double highest = obeyed ? lowest : cap_for(full);
   if (highest < cap_) {
     cap_ = highest;
-  } else if (lowest >= cap_ + kCapRoom || lowest == kCaps.front()) {
+  } else if ((obeyed || extra == 0) && (lowest >= cap_ + kCapRoom || lowest == kCaps.front())) {
     cap_ = lowest;
   }
   const double others = machines_target_ - (full - per_watt * (kCaps.front() - cap_));

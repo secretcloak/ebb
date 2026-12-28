@@ -51,6 +51,10 @@ constexpr double kSwing = 0.015;
 // The first estimate of the temperature may be a little off.
 constexpr double kKelvinTolerance = 0.5;
 
+// Starting a job again costs this much of its time. Without that, jobs would start and stop with
+// every small change of the traffic.
+constexpr double kStartSeconds = 60;
+
 // How long it takes until fewer requests mean less power.
 constexpr double kTakeOverSeconds = 60;
 
@@ -99,6 +103,7 @@ double SitePlanner::pause_cost(const Outlook& outlook, const Pauses& pauses) con
       const bool now = stands(pauses.at(k));
       if (now) seconds += steps.seconds;
       if (now && !before) seconds += job.save_seconds;
+      if (!now && before) seconds += kStartSeconds;
       before = now;
     }
     lost += gpus(job) * seconds;

@@ -186,6 +186,23 @@ TEST_CASE("a plan does not count on warmer water than allowed") {
   CHECK(SitePlanner(site).plan(outlook).shortfall == doctest::Approx(3000).epsilon(0.05));
 }
 
+TEST_CASE("a job that runs is not stopped to run a little later") {
+  // The battery can carry a second job for 20 minutes. It would last slightly longer in the second
+  // half of the hour, but a job that starts again loses time too.
+  SiteConfig site = two_jobs();
+  site.battery.emplace();
+  site.battery->most_watts = 1e5;
+  site.battery->capacity_joules = 1e9;
+  site.battery->own_share = 0;
+  Outlook outlook = hour(kServing - 1e4 + kTraining - 64 * 300 + kHolding);
+  for (std::size_t k = 30; k < 60; ++k) {
+    for (double& watts : outlook.serving[k].watts) watts -= 3000;
+  }
+  outlook.battery_joules = (kTraining - 64 * 300 - kHolding) * 1200;
+  outlook.paused = 0;
+  CHECK(SitePlanner(site).plan(outlook).paused == 0);
+}
+
 TEST_CASE("warm water takes over a part of the cut") {
   SiteConfig site = two_jobs();
   site.building.emplace();
