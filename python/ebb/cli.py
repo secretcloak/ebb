@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
+import logging
+import os
 import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from ebb import __version__
-from ebb._engine import Replay
+from ebb._engine import Priority, Replay
 from ebb.events import run_event
 from ebb.replay import PriorityMix, encode, load_azure, with_mix
 from ebb.sources import SOURCES, ChecksumError, data_dir, fetch
@@ -95,6 +99,58 @@ def _event(args: argparse.Namespace) -> int:
     return 0 if result.kept else 3
 
 
+def _serve(app: Any, host: str, port: int) -> int:
+    import uvicorn
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    uvicorn.run(app, host=host, port=port, access_log=False, log_level="warning")
+    return 0
+
+
+def _gateway(args: argparse.Namespace) -> int:
+    from ebb.gateway.app import create_app
+    from ebb.gateway.config import Config, ServerConfig, load
+
+    if args.config is not None:
+        config = load(args.config)
+    else:
+        urls = [f"{args.stand_ins}/{number}" for number in range(args.servers)]
+        config = Config(
+            servers=tuple(ServerConfig(url, f"{url}/agent") for url in urls),
+            operator_key=os.environ.get("EBB_OPERATOR_KEY"),
+        )
+    print(f"gateway: http://{args.host}:{args.port}/v1", file=sys.stderr)
+    return _serve(create_app(config), args.host, args.port)
+
+
+def _stand_ins(args: argparse.Namespace) -> int:
+    from ebb.gateway.stand_in import create_app
+
+    print(
+        f"{args.servers} simulated servers: http://{args.host}:{args.port}/0 to "
+        f"/{args.servers - 1}",
+        file=sys.stderr,
+    )
+    return _serve(create_app(args.servers), args.host, args.port)
+
+
+def _traffic(args: argparse.Namespace) -> int:
+    from ebb.gateway.traffic import play
+
+    replay = Replay.parse(args.replay.read_bytes())
+    start = replay.common_start + round(args.hour * 3600)
+    answers = asyncio.run(play(args.url, replay, start, args.scale, args.minutes * 60))
+    print(f"{len(answers):,} requests, {sum(a.status != 200 for a in answers):,} failed")
+    for priority in Priority:
+        times = sorted(a.total for a in answers if a.priority is priority and a.status == 200)
+        if times:
+            print(
+                f"  {priority.name.lower():9} half within {times[len(times) // 2]:6.2f} s, "
+                f"99% within {times[len(times) * 99 // 100]:6.2f} s"
+            )
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ebb", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -133,6 +189,33 @@ def _parser() -> argparse.ArgumentParser:
     event.add_argument("--minutes", type=int, default=30, help="how long it lasts")
     event.add_argument("--replay", type=Path, default=Path("data/replays/azure-2024.ebbr"))
     event.set_defaults(run=_event)
+
+    def address(command: argparse.ArgumentParser, port: int) -> None:
+        command.add_argument("--host", default="127.0.0.1")
+        command.add_argument("--port", type=int, default=port)
+
+    gateway = commands.add_parser("gateway", help="put live AI servers behind Ebb")
+    behind = gateway.add_mutually_exclusive_group(required=True)
+    behind.add_argument("--config", type=Path, help="a TOML file, see docs/gateway.md")
+    behind.add_argument("--stand-ins", metavar="URL", help="address of `ebb stand-ins`")
+    gateway.add_argument("--servers", type=int, default=8, help="how many stand-ins (default: 8)")
+    address(gateway, 8080)
+    gateway.set_defaults(run=_gateway)
+
+    stand_ins = commands.add_parser("stand-ins", help="play AI servers with simulated GPUs")
+    stand_ins.add_argument("--servers", type=int, default=8)
+    address(stand_ins, 9000)
+    stand_ins.set_defaults(run=_stand_ins)
+
+    traffic = commands.add_parser("traffic", help="send recorded traffic to a live server")
+    traffic.add_argument("url", help="such as http://127.0.0.1:8080")
+    traffic.add_argument("--minutes", type=float, default=10)
+    traffic.add_argument("--hour", type=float, default=14.5, help="hours into the recording")
+    traffic.add_argument(
+        "--scale", type=float, default=0.32, help="0.04 for each server (default: for 8)"
+    )
+    traffic.add_argument("--replay", type=Path, default=Path("data/replays/azure-2024.ebbr"))
+    traffic.set_defaults(run=_traffic)
     return parser
 
 

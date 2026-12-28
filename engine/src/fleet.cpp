@@ -27,75 +27,25 @@ Fleet::Fleet(const FleetConfig& config, std::shared_ptr<const Replay> replay, st
   list_working();
 }
 
-Fleet::Range Fleet::pool(Priority priority) const {
-  if (!settings_.pooled) return {0, working_.size()};
-  const auto urgent = static_cast<std::size_t>(settings_.urgent_servers);
-  const auto standard = static_cast<std::size_t>(settings_.standard_servers);
-  const auto flexible = static_cast<std::size_t>(settings_.flexible_servers);
-  if (priority == Priority::kUrgent) return {0, urgent};
-  if (priority == Priority::kFlexible && flexible > 0) {
-    return {working_.size() - standard - flexible, flexible};
-  }
-  return {working_.size() - standard, standard};
-}
-
-// Which unused servers may sleep: first those that already do, then those furthest from the pools,
-// because the nearest are needed first when a pool grows.
-std::vector<bool> Fleet::choose_sleepers() const {
-  std::vector<bool> chosen(working_.size(), false);
-  if (!settings_.pooled) return chosen;
-  const auto first = static_cast<std::size_t>(settings_.urgent_servers);
-  const std::size_t last = pool(Priority::kFlexible).first;
-  int left = settings_.sleeping_servers;
-  for (std::size_t i = first; i < last && left > 0; ++i) {
-    if (servers_[working_[i]].state() == Server::State::kSleeping ||
-        servers_[working_[i]].leaving()) {
-      chosen[i] = true;
-      --left;
-    }
-  }
-  const std::size_t middle = (first + last) / 2;
-  for (std::size_t step = 0; step < last - first && left > 0; ++step) {
-    const std::size_t offset = (step + 1) / 2;
-    const std::size_t i = step % 2 == 0 ? middle + offset : middle - offset;
-    if (i >= first && i < last && !chosen[i]) {
-      chosen[i] = true;
-      --left;
-    }
-  }
-  return chosen;
-}
-
 void Fleet::apply(const Settings& settings) {
-  if (settings.pooled &&
-      (settings.urgent_servers < 1 || settings.standard_servers < 1 ||
-       settings.flexible_servers < 0 ||
-       settings.urgent_servers + settings.standard_servers + settings.flexible_servers >
-           static_cast<int>(working_.size()))) {
-    throw std::invalid_argument(
-        "fleet: the pools must fit, with a server each for urgent and "
-        "standard requests");
+  std::vector<bool> resting;
+  for (const std::size_t i : working_) {
+    resting.push_back(servers_[i].state() == Server::State::kSleeping || servers_[i].leaving());
   }
+  const std::vector<Duty> all = duties(settings, resting);
   settings_ = settings;
-  const std::vector<bool> may_sleep = choose_sleepers();
   std::vector<Request> displaced;
-  for (std::size_t i = 0; i < working_.size(); ++i) {
-    unsigned takes = 0;  // One bit for each priority.
-    for (unsigned p = 0; p < kPriorities; ++p) {
-      const Range range = pool(static_cast<Priority>(p));
-      if (i >= range.first && i < range.first + range.count) takes |= 1U << p;
-    }
+  for (std::size_t i = 0; i < all.size(); ++i) {
+    unsigned refused = 0;  // One bit for each priority.
+    for (std::size_t p = 0; p < kPriorities; ++p) refused |= all[i].takes[p] ? 0U : 1U << p;
     Server& server = servers_[working_[i]];
-    server.withdraw(~takes, displaced);
-    if (may_sleep[i]) {
+    server.withdraw(refused, displaced);
+    if (all[i].sleeps) {
       server.sleep_when_empty();
     } else {
       server.wake();
     }
-    server.set_clock((takes & 1U) != 0   ? 1.0
-                     : (takes & 2U) != 0 ? settings.standard_clock
-                     : (takes & 4U) != 0 ? settings.flexible_clock
-                                         : settings.draining_clock);
+    server.set_clock(all[i].clock);
   }
   for (const Request& request : displaced) place(request);
 }
@@ -104,7 +54,7 @@ void Fleet::apply(const Settings& settings) {
 // almost as well as looking at every server, and it is what large load balancers do. Servers that
 // are still waking up are passed over.
 void Fleet::place(const Request& request) {
-  const Range range = pool(request.priority);
+  const Range range = pool(settings_, working_.size(), request.priority);
   const auto pick = [&] {
     std::size_t i = range.first + random_.below(static_cast<std::uint32_t>(range.count));
     for (int tries = 0; tries < 50 && servers_[working_[i]].state() != Server::State::kAwake;
@@ -141,20 +91,7 @@ void Fleet::break_servers(int first, int count) {
   std::vector<Request> lost;
   for (int i = first; i < last; ++i) servers_[static_cast<std::size_t>(i)].crash(lost);
   list_working();
-  Settings settings = settings_;
-  if (settings.pooled) {
-    int excess =
-        settings.urgent_servers + settings.standard_servers + settings.flexible_servers - working();
-    const auto shrink = [&](int& pool, int least) {
-      const int fewer = std::clamp(excess, 0, std::max(0, pool - least));
-      pool -= fewer;
-      excess -= fewer;
-    };
-    shrink(settings.flexible_servers, 0);
-    shrink(settings.standard_servers, 1);
-    shrink(settings.urgent_servers, 1);
-  }
-  apply(settings);
+  apply(fit(settings_, working()));
   for (const Request& request : lost) place(request);
 }
 
@@ -168,6 +105,10 @@ int Fleet::asleep() const {
   int count = 0;
   for (const Server& server : servers_) count += server.state() == Server::State::kSleeping;
   return count;
+}
+
+Observation Fleet::observe(double seconds, double watts) const {
+  return {now(), seconds, watts, working(), asleep(), held(), settings_, totals_};
 }
 
 void Fleet::tick() {

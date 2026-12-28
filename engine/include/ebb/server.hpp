@@ -24,6 +24,12 @@ struct Completion {
   double finish = 0;
 };
 
+// A request that is being answered.
+struct Progress {
+  Request request;
+  int tokens = 0;  // How much of the answer is written.
+};
+
 class Server {
  public:
   enum class State : std::uint8_t { kAwake, kSleeping, kWaking, kBroken };
@@ -53,6 +59,9 @@ class Server {
 
   // Restarts a broken server, which takes as long as waking up.
   void repair();
+
+  // Adds every request that has the first token of its answer, but not the last.
+  void progress(std::vector<Progress>& out) const;
 
   double now() const { return now_; }
   double clock() const { return clock_; }

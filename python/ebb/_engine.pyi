@@ -94,6 +94,84 @@ class Priority(enum.Enum):
     STANDARD = 1
     FLEXIBLE = 2
 
+class ServerState(enum.Enum):
+    AWAKE = 0
+    SLEEPING = 1
+    WAKING = 2
+    BROKEN = 3
+
+class Server:
+    def __init__(self, hardware: Hardware, limits: ServingLimits) -> None: ...
+    def submit(
+        self, arrival: float, prompt_tokens: int, answer_tokens: int, priority: Priority
+    ) -> None: ...
+    def advance(self, until: float) -> tuple[float, list[float]]: ...
+    def progress(self) -> list[tuple[float, int]]: ...
+    def set_clock(self, share: float) -> None: ...
+    def sleep_when_empty(self) -> None: ...
+    def wake(self) -> None: ...
+    @property
+    def now(self) -> float: ...
+    @property
+    def clock(self) -> float: ...
+    @property
+    def state(self) -> ServerState: ...
+    @property
+    def empty(self) -> bool: ...
+    @property
+    def running(self) -> int: ...
+    @property
+    def waiting(self) -> int: ...
+
+class Settings:
+    pooled: bool
+    urgent_servers: int
+    standard_servers: int
+    flexible_servers: int
+    standard_clock: float
+    flexible_clock: float
+    draining_clock: float
+    sleeping_servers: int
+    flexible_per_second: float
+    def __init__(self) -> None: ...
+
+class Duty:
+    @property
+    def takes(self) -> list[bool]: ...
+    @property
+    def clock(self) -> float: ...
+    @property
+    def sleeps(self) -> bool: ...
+
+def fit(settings: Settings, servers: int) -> Settings: ...
+def duties(settings: Settings, resting: Sequence[bool]) -> list[Duty]: ...
+
+class Totals:
+    requests: int
+    prompt_tokens: int
+    finished: int
+    finished_answer_tokens: int
+    def __init__(
+        self,
+        requests: int = 0,
+        prompt_tokens: int = 0,
+        finished: int = 0,
+        finished_answer_tokens: int = 0,
+    ) -> None: ...
+
+class Observation:
+    def __init__(
+        self,
+        now: float,
+        seconds: float,
+        watts: float,
+        working: int,
+        asleep: int,
+        held: int,
+        settings: Settings,
+        totals: Sequence[Totals],
+    ) -> None: ...
+
 class Histogram:
     @property
     def count(self) -> int: ...
@@ -203,9 +281,15 @@ class Phase(enum.Enum):
 
 class Controller:
     def __init__(self, config: ControllerConfig, fleet: FleetConfig) -> None: ...
+    @overload
     def start_event(self, fleet: Fleet, watts: float, seconds: float) -> None: ...
+    @overload
+    def start_event(self, now: float, watts: float, seconds: float) -> None: ...
     def end_event(self) -> None: ...
+    @overload
     def step(self, fleet: Fleet, watts: float) -> None: ...
+    @overload
+    def step(self, seen: Observation) -> Settings | None: ...
     @property
     def phase(self) -> Phase: ...
     @property
