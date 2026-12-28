@@ -1,0 +1,41 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind>=2.4"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "ebb-grid"
+version = "0.1.0"
+description = "Let an AI data center promise the power grid a cut, keep the promise, and prove it."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
+
+[project.scripts]
+ebb = "ebb.cli:main"
+
+[tool.scikit-build]
+minimum-version = "0.10"
+build-dir = "build/python-{wheel_tag}"
+wheel.packages = ["python/ebb"]
+cmake.define = { EBB_BUILD_PYTHON = "ON", EBB_BUILD_TESTS = "OFF" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+packages = ["ebb"]
+mypy_path = "python"

@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install ruff mypy numpy pytest
+      - run: ruff format --check python tests
+      - run: ruff check python tests
+      - run: mypy
+      - name: Check C++ formatting
+        run: git ls-files 'engine/include/*.hpp' 'engine/src/*' 'engine/tests/*.cpp' 'python/src/*' | xargs clang-format-18 --dry-run -Werror
+
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: gcc, os: ubuntu-24.04, cxx: g++, flags: "" }
+          - { name: clang with sanitizers, os: ubuntu-24.04, cxx: clang++, flags: "-DEBB_SANITIZE=ON" }
+          - { name: macos arm64, os: macos-15, cxx: clang++, flags: "" }
+    name: engine (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: cmake -S . -B build -DEBB_WERROR=ON -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.flags }}
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+
+  webassembly:
+    runs-on: ubuntu-24.04
+    container: emscripten/emsdk:4.0.9
+    steps:
+      - uses: actions/checkout@v5
+      - run: emcmake cmake -S . -B build -DEBB_WERROR=ON
+      - run: cmake --build build --parallel
+      - run: node build/engine/ebb_tests.js
+
+  python:
+    strategy:
+      matrix:
+        python: ["3.10", "3.13"]
+    name: python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install '.[dev]'
+      - run: pytest

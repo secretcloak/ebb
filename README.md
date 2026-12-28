@@ -1,0 +1,68 @@
+# Ebb
+
+Ebb lets an AI data center promise the power grid a cut, keep that promise without slowing urgent
+requests, and prove afterwards that it did.
+
+New data centers wait years for a grid connection, because the grid has to be ready for the few
+hours a year when everyone needs power at once. A data center that can reliably step back during
+those hours is far easier to connect. The hard part is the word *reliably*: AI traffic is bursty,
+some requests can wait and others cannot, and a grid operator needs evidence rather than good
+intentions.
+
+Ebb has three parts:
+
+1. **Promise.** Work out how much power can safely be given up, for how long, at a stated confidence.
+2. **Deliver.** Hold flexible work, slow the GPUs that can be slowed, pack urgent work together, and
+   put the freed GPUs to sleep.
+3. **Prove.** Sign every meter reading, so that anyone can check the result without trusting the
+   data center.
+
+## Status
+
+Ebb is being built in the open, in six stages. Today the repository has the foundation: the engine's
+base library, the Python package, and the downloader for the public data.
+
+| Stage | What it adds | State |
+| --- | --- | --- |
+| 1. Show it | Traffic replay, GPU fleet simulator, first controller, browser demo | In progress |
+| 2. Trust it | Forecasts, calibrated promises, signed evidence, a check against a real GPU | Planned |
+| 3. Run it | A gateway for live AI requests, Kubernetes, failover | Planned |
+| 4. Deepen it | Training jobs, cooling, batteries, planning and learning controllers | Planned |
+| 5. Connect it | A power network, several sites, a market | Planned |
+| 6. Open it | Private proofs, a public benchmark, comparison with other systems | Planned |
+
+Everything here is a simulation until stage 2 checks it against a rented GPU and stage 3 connects it
+to live ones. Results will say so wherever they appear.
+
+## Try it
+
+You need Python 3.10 or later and a C++20 compiler.
+
+```sh
+pip install -e '.[dev]'
+ebb data list                     # the public data sets, their sizes and licences
+ebb data fetch azure-code         # download one and check it
+```
+
+Run the tests:
+
+```sh
+cmake -S . -B build && cmake --build build && ctest --test-dir build
+pytest
+```
+
+## How it is built
+
+The simulator and the controller are one C++20 library in [`engine`](engine). It is compiled for
+Python, where experiments run, and to WebAssembly, so that the browser demo runs the real code and
+needs no server. The engine gives the same bits on both, which is why it has its own
+[random numbers](engine/src/random.cpp) and [logarithm](engine/src/math.cpp).
+
+## Data
+
+[`data/README.md`](data/README.md) lists where each data set comes from and its licence. Raw files are
+never committed.
+
+## License
+
+[MIT](LICENSE)
