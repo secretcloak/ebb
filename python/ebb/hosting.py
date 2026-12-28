@@ -108,10 +108,10 @@ class Planner:
         fixed = np.array([p.cost[2] for p in plants])
         needed = RESERVE * (self.load[:, 0].sum() + room)
         self.running = np.zeros(len(plants), bool)
-        for i in np.argsort(self._price + fixed / np.array([p.most for p in plants])):
+        for plant in np.argsort(self._price + fixed / np.array([p.most for p in plants])):
             if self._most[self.running].sum() >= needed:
                 break
-            self.running[i] = True
+            self.running[plant] = True
         self._fixed_cost = float(fixed[self.running].sum())
         rated = np.array([p.most for p in plants])
         self._shares = np.where(self.running, rated, 0) / rated[self.running].sum()
@@ -155,7 +155,7 @@ class Planner:
         for line, most in enumerate(self.limit):
             most *= limits.factor((line, NOTHING, False))
             add(self._by_plant[line], self._by_center[line], self._by_load[line], most)
-        ends = [
+        ends: list[tuple[float, float | None]] = [
             (least, most) if runs else (0.0, 0.0)
             for least, most, runs in zip(self._least, self._most, self.running, strict=True)
         ]
@@ -183,8 +183,8 @@ class Planner:
                 by_center = self._by_center + relief
                 flow = self._by_plant @ given + by_center * center + self._by_load
                 failed = flow[:, None] + self._outage * flow[self.failures]
-                most = self.limit * (AT_FIRST if cut and not after_cut else 1)
-                allowed_each = np.repeat(most[:, None], len(self.failures), axis=1)
+                highest = self.limit * (AT_FIRST if cut and not after_cut else 1)
+                allowed_each = np.repeat(highest[:, None], len(self.failures), axis=1)
                 for (line, k, when), factor in limits.factors.items():
                     if k != NOTHING and when == after_cut:
                         allowed_each[line, k] *= factor
