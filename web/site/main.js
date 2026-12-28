@@ -44,6 +44,9 @@ function describe({ phase, shortfall, held, slowed }) {
 }
 
 const handlers = {
+  loading({ size }) {
+    $("state").textContent = `Loading recorded traffic, ${(size / 1e6).toFixed(1)} MB so far`;
+  },
   start() {
     chart.reset();
     shownWatts = null;
