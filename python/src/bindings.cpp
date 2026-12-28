@@ -464,20 +464,62 @@ NB_MODULE(_engine, m) {
       .def_prop_ro("saved_steps", &ebb::TrainingJob::saved_steps)
       .def_prop_ro("repeated_steps", &ebb::TrainingJob::repeated_steps);
 
+  nb::class_<ebb::BuildingConfig>(m, "BuildingConfig",
+                                  "Losses and cooling. Without `rated_watts` a site fills it in.")
+      .def(nb::init<>())
+      .def_rw("rated_watts", &ebb::BuildingConfig::rated_watts)
+      .def_rw("fixed_loss", &ebb::BuildingConfig::fixed_loss)
+      .def_rw("loss_share", &ebb::BuildingConfig::loss_share)
+      .def_rw("pump_share", &ebb::BuildingConfig::pump_share)
+      .def_rw("heat_per_watt", &ebb::BuildingConfig::heat_per_watt)
+      .def_rw("delay_seconds", &ebb::BuildingConfig::delay_seconds)
+      .def_rw("water_joules_per_kelvin", &ebb::BuildingConfig::water_joules_per_kelvin)
+      .def_rw("band_kelvin", &ebb::BuildingConfig::band_kelvin)
+      .def_rw("unload_seconds", &ebb::BuildingConfig::unload_seconds)
+      .def_rw("most_warmer_kelvin", &ebb::BuildingConfig::most_warmer_kelvin);
+
+  nb::class_<ebb::BuildingPower>(m, "BuildingPower", "Average power, in watts.")
+      .def(
+          "__init__",
+          [](ebb::BuildingPower* self, double losses, double cooling) {
+            new (self) ebb::BuildingPower{losses, cooling};
+          },
+          "losses"_a = 0.0, "cooling"_a = 0.0)
+      .def_ro("losses", &ebb::BuildingPower::losses)
+      .def_ro("cooling", &ebb::BuildingPower::cooling)
+      .def_prop_ro("total", &ebb::BuildingPower::total);
+
+  nb::class_<ebb::Building>(m, "Building", "The building around the machines of a site.")
+      .def(nb::init<const ebb::BuildingConfig&>(), "config"_a)
+      .def("advance", &ebb::Building::advance, "seconds"_a, "machines"_a,
+           "Run for `seconds` while the machines draw `machines` watts.")
+      .def("settle", &ebb::Building::settle, "machines"_a,
+           "As if the machines had drawn this much for hours.")
+      .def("allow_warmer", &ebb::Building::allow_warmer, "kelvin"_a)
+      .def_static("steady", &ebb::Building::steady, "config"_a, "machines"_a,
+                  "What the building draws in the long run while the machines draw this much.")
+      .def_prop_ro("allowed_warmer", &ebb::Building::allowed_warmer)
+      .def_prop_ro("water_kelvin", &ebb::Building::water_kelvin);
+
   nb::class_<ebb::SiteConfig>(m, "SiteConfig")
       .def(
           "__init__",
           [](ebb::SiteConfig* self, const ebb::FleetConfig& fleet,
-             std::vector<ebb::TrainingJobConfig> training) {
-            new (self) ebb::SiteConfig{fleet, std::move(training)};
+             std::vector<ebb::TrainingJobConfig> training,
+             const std::optional<ebb::BuildingConfig>& building) {
+            new (self) ebb::SiteConfig{fleet, std::move(training), building};
           },
-          "fleet"_a = ebb::FleetConfig{}, "training"_a = std::vector<ebb::TrainingJobConfig>{})
+          "fleet"_a = ebb::FleetConfig{}, "training"_a = std::vector<ebb::TrainingJobConfig>{},
+          "building"_a = nb::none())
       .def_rw("fleet", &ebb::SiteConfig::fleet)
-      .def_rw("training", &ebb::SiteConfig::training);
+      .def_rw("training", &ebb::SiteConfig::training)
+      .def_rw("building", &ebb::SiteConfig::building, nb::arg().none());
 
   nb::class_<ebb::SitePower>(m, "SitePower", "Average power, in watts.")
       .def_ro("serving", &ebb::SitePower::serving)
       .def_ro("training", &ebb::SitePower::training)
+      .def_ro("building", &ebb::SitePower::building)
+      .def_prop_ro("machines", &ebb::SitePower::machines)
       .def_prop_ro("total", &ebb::SitePower::total);
 
   nb::class_<ebb::TrainingSeen>(m, "TrainingSeen", "What the controller sees of a training job.")
@@ -490,7 +532,8 @@ NB_MODULE(_engine, m) {
 
   nb::class_<ebb::SiteOrders>(m, "SiteOrders", "What the controller of a site wants to change.")
       .def_ro("serving", &ebb::SiteOrders::serving)
-      .def_ro("training", &ebb::SiteOrders::training);
+      .def_ro("training", &ebb::SiteOrders::training)
+      .def_ro("warmer_kelvin", &ebb::SiteOrders::warmer_kelvin);
 
   nb::class_<ebb::Site>(m, "Site",
                         "A fleet that answers requests, and the training jobs beside it.")
@@ -517,13 +560,17 @@ NB_MODULE(_engine, m) {
             }
             return jobs;
           },
-          nb::sig("def training(self) -> list[TrainingJob]"));
+          nb::sig("def training(self) -> list[TrainingJob]"))
+      .def_prop_ro(
+          "building", [](ebb::Site& site) { return site.building() ? &*site.building() : nullptr; },
+          nb::rv_policy::reference_internal);
 
   nb::class_<ebb::SiteControllerConfig>(m, "SiteControllerConfig")
       .def(nb::init<>())
       .def_rw("serving", &ebb::SiteControllerConfig::serving)
       .def_rw("most_serving_effort", &ebb::SiteControllerConfig::most_serving_effort)
-      .def_rw("ease_seconds", &ebb::SiteControllerConfig::ease_seconds);
+      .def_rw("ease_seconds", &ebb::SiteControllerConfig::ease_seconds)
+      .def_rw("cool_down_seconds", &ebb::SiteControllerConfig::cool_down_seconds);
 
   nb::class_<ebb::SiteController>(m, "SiteController", "Runs a whole site through a grid event.")
       .def(nb::init<const ebb::SiteControllerConfig&, const ebb::SiteConfig&>(), "config"_a,
@@ -535,10 +582,10 @@ NB_MODULE(_engine, m) {
       .def(
           "step",
           [](ebb::SiteController& self, const ebb::Observation& serving,
-             std::vector<ebb::TrainingSeen> training) {
-            return self.step(ebb::SiteObservation{serving, std::move(training)});
+             std::vector<ebb::TrainingSeen> training, const ebb::BuildingPower& building) {
+            return self.step(ebb::SiteObservation{serving, std::move(training), building});
           },
-          "serving"_a, "training"_a,
+          "serving"_a, "training"_a, "building"_a = ebb::BuildingPower{},
           "Say how the servers and training jobs should run from now on.")
       .def("save", &ebb::SiteController::save,
            "Everything the controller remembers, so that another one can carry on.")

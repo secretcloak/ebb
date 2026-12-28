@@ -15,10 +15,28 @@ constexpr std::array<double, 4> kCaps = {700, 600, 500, 400};
 // Giving power back needs a little more room than keeping it, or the level would go up and down.
 constexpr double kRoom = 0.1;
 
+// The power of the building is compared with the expected one over about this long.
+constexpr double kLearnSeconds = 600;
+
+// Cooling the water down goes at full speed if this share of the earlier peak is free, and never
+// slower than a tenth of that.
+constexpr double kFreeShare = 0.03;
+constexpr double kSlowest = 0.1;
+
+// The weight of the newest value in an average over about `seconds`.
+double weight(double period, double seconds) { return std::min(1.0, period / seconds); }
+
+double machines_watts(const SiteObservation& seen) {
+  double watts = seen.serving.watts;
+  for (const TrainingSeen& job : seen.training) watts += job.watts;
+  return watts;
+}
+
 }  // namespace
 
 SiteController::SiteController(const SiteControllerConfig& config, const SiteConfig& site)
     : config_(config), serving_(config.serving, site.fleet) {
+  if (site.building) building_ = building_of(site);
   const std::size_t jobs = site.training.size();
   const auto add = [&](double lowest, std::size_t stopped) {
     Level level;
@@ -49,6 +67,34 @@ void SiteController::start_event(double now, double watts, double seconds) {
   serving_.start_event(now, watts, seconds);
 }
 
+double SiteController::shortfall_watts() const {
+  const double machines = serving_.shortfall_watts();
+  if (!building_ || machines == 0) return machines;
+  const double more =
+      Building::steady(*building_, 1).total() - Building::steady(*building_, 0).total();
+  return machines * (1 + building_scale_ * more);
+}
+
+void SiteController::learn(const SiteObservation& seen) {
+  const double machines = machines_watts(seen);
+  const double expected = Building::steady(*building_, machines).total();
+  const double period = seen.serving.seconds;
+  building_scale_ +=
+      weight(period, kLearnSeconds) * (seen.building.total() / expected - building_scale_);
+}
+
+double SiteController::machines_within_target(const SiteObservation& seen) const {
+  if (!building_) return target_;
+  const double idle = building_scale_ * Building::steady(*building_, 0).total();
+  const double each = building_scale_ * Building::steady(*building_, 1).total() - idle;
+  const double lasting = (target_ - idle) / (1 + each);
+  // Losses follow the machines at once, but cooling is still what it is.
+  const double losses = building_scale_ * building_->fixed_loss * building_->rated_watts;
+  const double at_once =
+      (target_ - seen.building.cooling - losses) / (1 + building_scale_ * building_->loss_share);
+  return std::max(0.0, std::min(lasting, at_once));
+}
+
 double SiteController::watts_at(const Level& level, const SiteObservation& seen) const {
   double watts = 0;
   for (std::size_t i = 0; i < level.watts.size(); ++i) {
@@ -65,7 +111,7 @@ double SiteController::watts_at(const Level& level, const SiteObservation& seen)
 
 std::size_t SiteController::gentlest(const SiteObservation& seen, double effort) const {
   for (std::size_t i = 0; i + 1 < levels_.size(); ++i) {
-    const double left = target_ - watts_at(levels_[i], seen);
+    const double left = machines_target_ - watts_at(levels_[i], seen);
     if (serving_.effort_within(left, seen.serving.asleep) <= effort) return i;
   }
   return levels_.size() - 1;
@@ -95,25 +141,47 @@ SiteOrders SiteController::step(const SiteObservation& seen) {
   if (seen.training.size() != levels_[0].watts.size()) {
     throw std::invalid_argument("site controller: another number of training jobs");
   }
-  if (phase() == Phase::kEvent && levels_.size() > 1) {
-    choose_level(seen);
-    serving_.set_target(target_ - watts_at(levels_[level_], seen));
+  if (phase() == Phase::kEvent) {
+    machines_target_ = machines_within_target(seen);
+    if (levels_.size() > 1) choose_level(seen);
+    serving_.set_target(machines_target_ - watts_at(levels_[level_], seen));
+  } else if (building_ && phase() == Phase::kNormal && warmer_ == 0) {
+    learn(seen);
   }
   SiteOrders orders;
   orders.serving = serving_.step(seen.serving);
   if (phase() != Phase::kEvent) level_ = 0;
+  if (building_) {
+    const double most = building_->most_warmer_kelvin;
+    // Cooling the water down again takes extra power, so it waits for the held work to be done.
+    const double period = seen.serving.seconds;
+    const double watts = machines_watts(seen) + seen.building.total();
+    minute_watts_ += (minute_watts_ > 0 ? weight(period, 60) : 1.0) * (watts - minute_watts_);
+    if (phase() == Phase::kEvent) {
+      warmer_ = most;
+    } else if (phase() == Phase::kNormal && warmer_ > 0) {
+      const double free = (ceiling_ - minute_watts_) / (kFreeShare * ceiling_);
+      const double speed = most / config_.cool_down_seconds * std::clamp(free, kSlowest, 1.0);
+      warmer_ = std::max(0.0, warmer_ - speed * period);
+    } else if (phase() == Phase::kNormal) {
+      ceiling_ =
+          std::max(minute_watts_, ceiling_ + weight(period, 3600) * (minute_watts_ - ceiling_));
+    }
+    orders.warmer_kelvin = warmer_;
+  }
   orders.training = levels_[level_].orders;
   return orders;
 }
 
 std::vector<double> SiteController::save() const {
   std::vector<double> saved = serving_.save();
-  saved.insert(saved.end(), {static_cast<double>(level_), target_, obeyed_at_, tight_until_});
+  saved.insert(saved.end(), {static_cast<double>(level_), target_, obeyed_at_, tight_until_,
+                             warmer_, building_scale_, minute_watts_, ceiling_});
   return saved;
 }
 
 void SiteController::restore(const std::vector<double>& saved, double shift) {
-  constexpr std::ptrdiff_t kOwn = 4;
+  constexpr std::ptrdiff_t kOwn = 8;
   if (saved.size() <= kOwn) throw std::invalid_argument("site controller: too little was saved");
   const auto own = saved.end() - kOwn;
   if (!std::all_of(own, saved.end(), [](double number) { return std::isfinite(number); }) ||
@@ -125,6 +193,10 @@ void SiteController::restore(const std::vector<double>& saved, double shift) {
   target_ = own[1];
   obeyed_at_ = own[2] + shift;
   tight_until_ = own[3] + shift;
+  warmer_ = own[4];
+  building_scale_ = own[5];
+  minute_watts_ = own[6];
+  ceiling_ = own[7];
 }
 
 }  // namespace ebb

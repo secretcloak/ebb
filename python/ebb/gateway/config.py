@@ -6,7 +6,7 @@ import os
 import socket
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -90,6 +90,29 @@ class TrainingConfig:
 
 
 @dataclass(frozen=True)
+class BuildingSettings:
+    """Power losses and cooling, if the limit of the grid counts for them too.
+
+    A setting that is None is left at the default of the engine.
+    """
+
+    rated_watts: float  # The most that all machines draw.
+    fixed_loss: float | None = None
+    loss_share: float | None = None
+    pump_share: float | None = None
+    heat_per_watt: float | None = None
+    delay_seconds: float | None = None
+    water_joules_per_kelvin: float | None = None
+    band_kelvin: float | None = None
+    unload_seconds: float | None = None
+    most_warmer_kelvin: float = 0.0  # The operator has to allow it.
+
+    def numbers(self) -> dict[str, float]:
+        """All settings that are there."""
+        return {name: float(value) for name, value in asdict(self).items() if value is not None}
+
+
+@dataclass(frozen=True)
 class Config:
     servers: tuple[ServerConfig, ...] = ()
     clients: tuple[Client, ...] = ()  # If there are none, anyone may send requests.
@@ -99,6 +122,8 @@ class Config:
     copies_key: str | None = None  # Copies of the gateway know each other by it.
     training: tuple[TrainingConfig, ...] = ()  # The most important job first.
     training_key: str | None = None  # Training jobs identify themselves with it.
+    building: BuildingSettings | None = None  # Without it, only the machines count.
+    building_key: str | None = None  # The building management system identifies itself with it.
     default_priority: Priority = Priority.URGENT
     grid: GridConfig | None = None
     cluster: ClusterConfig | None = None  # Look for servers in Kubernetes.
@@ -154,6 +179,8 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
             "copies_key_env",
             "training",
             "training_key_env",
+            "building",
+            "building_key_env",
             "default_priority",
             "openadr",
             "kubernetes",
@@ -198,6 +225,10 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
         _known(entry, {field.name for field in fields(TrainingConfig)}, "training")
         agents = tuple(url.rstrip("/") for url in entry.get("agents", []))
         training.append(TrainingConfig(**{**entry, "agents": agents}))
+    building = None
+    if (entry := table.get("building")) is not None:
+        _known(entry, {field.name for field in fields(BuildingSettings)}, "building")
+        building = BuildingSettings(**entry)
     cluster = None
     if (entry := table.get("kubernetes")) is not None:
         names = {"servers", "namespace", "server_port", "agents", "agent_port", "agent_namespace"}
@@ -212,6 +243,8 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
         copies_key=secret(table["copies_key_env"]) if "copies_key_env" in table else None,
         training=tuple(training),
         training_key=secret(table["training_key_env"]) if "training_key_env" in table else None,
+        building=building,
+        building_key=secret(table["building_key_env"]) if "building_key_env" in table else None,
         default_priority=parse_priority(table.get("default_priority", "urgent")),
         grid=grid,
         cluster=cluster,

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ebb import __version__
-from ebb._engine import Priority, Replay, TrainingJobConfig
+from ebb._engine import BuildingConfig, Priority, Replay, TrainingJobConfig
 from ebb.events import run_event
 from ebb.replay import PriorityMix, encode, load_azure, with_mix
 from ebb.sources import SOURCES, ChecksumError, data_dir, fetch
@@ -91,11 +91,22 @@ def _event(args: argparse.Namespace) -> int:
     start = replay.common_start + round(args.hour * 3600)
     job = TrainingJobConfig()
     training = [job] * args.training
-    result = run_event(replay, start, args.cut, args.minutes, recovery_minutes=0, training=training)
+    building = BuildingConfig() if args.building else None
+    result = run_event(
+        replay,
+        start,
+        args.cut,
+        args.minutes,
+        recovery_minutes=0,
+        training=training,
+        building=building,
+    )
     reached = "never" if result.reached_after is None else f"after {result.reached_after} s"
     gpus = "1,000 GPUs"
     if training:
         gpus += f" that answer and {job.servers * job.hardware.gpus * len(training):,} that train"
+    if building is not None:
+        gpus += ", with cooling"
     print(f"Simulated: {gpus}, a {args.cut:.0%} cut for {args.minutes} minutes")
     print(f"  power before               {result.baseline / 1e3:7.0f} kW")
     print(f"  target                     {result.target / 1e3:7.0f} kW, reached {reached}")
@@ -312,6 +323,9 @@ def _parser() -> argparse.ArgumentParser:
     event.add_argument("--minutes", type=int, default=30, help="how long it lasts")
     event.add_argument(
         "--training", type=int, default=0, help="training jobs with 512 GPUs each (default: none)"
+    )
+    event.add_argument(
+        "--building", action="store_true", help="count power losses and cooling as well"
     )
     event.add_argument("--replay", type=Path, default=Path("data/replays/azure-2024.ebbr"))
     event.set_defaults(run=_event)
