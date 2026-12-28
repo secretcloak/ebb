@@ -8,6 +8,10 @@
 // later. So the machines may never use more than what is left once cooling has caught up with them,
 // and in the first minutes they have to make up for cooling that still runs as before. Letting the
 // cooling water get a little warmer during the event takes over a part of that.
+//
+// A battery covers whatever is above the limit in the same second. The machines still go all the
+// way down, so it only has to last until they are there. It is charged again after the event, where
+// there is room below the earlier peak.
 #pragma once
 
 #include <cstddef>
@@ -74,6 +78,7 @@ class SiteController {
   // What the machines may draw so that the whole site stays within the target, now and later.
   double machines_within_target(const SiteObservation& seen) const;
   void learn(const SiteObservation& seen);
+  BatteryOrder use_battery(const SiteObservation& seen) const;
 
   // The gentlest level that asks for no more than `effort` of the requests.
   std::size_t gentlest(const SiteObservation& seen, double effort) const;
@@ -84,12 +89,14 @@ class SiteController {
   std::vector<Level> levels_;
   std::size_t level_ = 0;
   std::optional<BuildingConfig> building_;
+  std::optional<BatteryConfig> battery_;
   double target_ = 0;           // Of the whole site.
   double machines_target_ = 0;  // What that leaves for the machines.
   double warmer_ = 0;           // How much warmer the cooling water may be, in kelvin.
   // Measured power of the building as a multiple of the expected one. Hot days need more cooling.
   double building_scale_ = 1;
-  double minute_watts_ = 0;  // Average power of the site in about the last minute.
+  // Average power of the site in about the last minute, without its battery.
+  double minute_watts_ = 0;
   double ceiling_ = 0;       // Its highest value before the event.
   double longest_step_ = 0;  // Of any job, in seconds.
   double obeyed_at_ = 0;     // When the jobs will have done what they were told.

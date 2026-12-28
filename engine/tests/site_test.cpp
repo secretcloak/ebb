@@ -182,7 +182,7 @@ TEST_CASE("another controller of a site carries on in the middle of an event") {
     seen.serving.now += kShift;
     const ebb::SiteOrders others = second.step(seen);
     same = same && others.serving == orders.serving && others.training == orders.training &&
-           others.warmer_kelvin == orders.warmer_kelvin;
+           others.warmer_kelvin == orders.warmer_kelvin && others.battery == orders.battery;
   }
   CHECK(same);
   std::vector<double> saved = second.save();
@@ -262,4 +262,40 @@ TEST_CASE("a controller that forgets the building breaks its promise") {
   trial.controller.start_event(trial.site.now(), 0.6 * machines, 3600);
   const std::vector<double> during = trial.run(3590);
   CHECK(mean(during, 60, 300) > target);
+}
+
+TEST_CASE("with a battery a cut is there in a second, and does not have to be deeper at first") {
+  SiteConfig config = with_building();
+  Trial without{config};
+  config.battery.emplace();
+  config.battery->most_watts = 1.5e5;
+  config.battery->capacity_joules = 1.5e5 * 600;
+  Trial with{config};
+  double lowest[2] = {1e9, 1e9};
+  int which = 0;
+  for (Trial* trial : {&without, &with}) {
+    const std::vector<double> before = trial->run(2400);
+    const double target = 0.75 * mean(before, 2100, 300);
+    trial->controller.start_event(trial->site.now(), target, 1800);
+    const std::vector<double> during = trial->run(1790);
+    const auto below =
+        std::find_if(during.begin(), during.end(), [&](double watts) { return watts <= target; });
+    const auto reached = below - during.begin() + 1;
+    if (which == 0) CHECK(reached > 2);
+    if (which == 1) CHECK(reached <= 2);
+    if (which == 1) CHECK(*std::max_element(during.begin() + 2, during.end()) <= target);
+    for (std::size_t i = 60; i < 600; ++i) {
+      lowest[which] = std::min(lowest[which], mean(during, i, 60) / target);
+    }
+    if (which == 1) {
+      // The machines went down by themselves, so most of its energy is left.
+      CHECK(trial->site.battery()->left_joules() >
+            0.5 * ebb::Battery{*config.battery}.left_joules());
+      const std::vector<double> after = trial->run(9000);
+      CHECK(trial->site.battery()->full());
+      CHECK(highest_minute(after) <= 1.03 * highest_minute(before));
+    }
+    ++which;
+  }
+  CHECK(lowest[1] > lowest[0]);
 }

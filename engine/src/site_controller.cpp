@@ -23,6 +23,13 @@ constexpr double kLearnSeconds = 600;
 constexpr double kFreeShare = 0.03;
 constexpr double kSlowest = 0.1;
 
+// If the battery can help for this long, the machines need not make up for cooling that is late.
+constexpr double kBridgeSeconds = 600;
+
+// Shares of the target or the earlier peak at which the battery helps, and up to which it charges.
+constexpr double kCoverAbove = 0.998;
+constexpr double kChargeBelow = 0.97;
+
 // The weight of the newest value in an average over about `seconds`.
 double weight(double period, double seconds) { return std::min(1.0, period / seconds); }
 
@@ -37,6 +44,7 @@ double machines_watts(const SiteObservation& seen) {
 SiteController::SiteController(const SiteControllerConfig& config, const SiteConfig& site)
     : config_(config), serving_(config.serving, site.fleet) {
   if (site.building) building_ = building_of(site);
+  battery_ = site.battery;
   const std::size_t jobs = site.training.size();
   const auto add = [&](double lowest, std::size_t stopped) {
     Level level;
@@ -84,15 +92,30 @@ void SiteController::learn(const SiteObservation& seen) {
 }
 
 double SiteController::machines_within_target(const SiteObservation& seen) const {
-  if (!building_) return target_;
+  const double battery = battery_ ? battery_->own_share * battery_->most_watts : 0;
+  const double target = target_ - battery;
+  if (!building_) return target;
   const double idle = building_scale_ * Building::steady(*building_, 0).total();
   const double each = building_scale_ * Building::steady(*building_, 1).total() - idle;
-  const double lasting = (target_ - idle) / (1 + each);
+  const double lasting = (target - idle) / (1 + each);
+  const double bridge =
+      battery_ ? std::min(battery_->most_watts, seen.battery.left_joules / kBridgeSeconds) : 0;
   // Losses follow the machines at once, but cooling is still what it is.
   const double losses = building_scale_ * building_->fixed_loss * building_->rated_watts;
-  const double at_once =
-      (target_ - seen.building.cooling - losses) / (1 + building_scale_ * building_->loss_share);
+  const double at_once = (target + bridge - seen.building.cooling - losses) /
+                         (1 + building_scale_ * building_->loss_share);
   return std::max(0.0, std::min(lasting, at_once));
+}
+
+BatteryOrder SiteController::use_battery(const SiteObservation& seen) const {
+  BatteryOrder order;
+  if (phase() == Phase::kEvent) {
+    order.cover_above = kCoverAbove * target_;
+    if (!seen.battery.full) order.charge_below = kChargeBelow * target_;
+  } else if (phase() == Phase::kNormal && warmer_ == 0 && !seen.battery.full) {
+    order.charge_below = kChargeBelow * ceiling_;
+  }
+  return order;
 }
 
 double SiteController::watts_at(const Level& level, const SiteObservation& seen) const {
@@ -151,24 +174,22 @@ SiteOrders SiteController::step(const SiteObservation& seen) {
   SiteOrders orders;
   orders.serving = serving_.step(seen.serving);
   if (phase() != Phase::kEvent) level_ = 0;
-  if (building_) {
-    const double most = building_->most_warmer_kelvin;
+  const double period = seen.serving.seconds;
+  const double watts = machines_watts(seen) + seen.building.total();
+  minute_watts_ += (minute_watts_ > 0 ? weight(period, 60) : 1.0) * (watts - minute_watts_);
+  if (building_ && phase() == Phase::kEvent) {
+    warmer_ = building_->most_warmer_kelvin;
+  } else if (phase() == Phase::kNormal && warmer_ > 0) {
     // Cooling the water down again takes extra power, so it waits for the held work to be done.
-    const double period = seen.serving.seconds;
-    const double watts = machines_watts(seen) + seen.building.total();
-    minute_watts_ += (minute_watts_ > 0 ? weight(period, 60) : 1.0) * (watts - minute_watts_);
-    if (phase() == Phase::kEvent) {
-      warmer_ = most;
-    } else if (phase() == Phase::kNormal && warmer_ > 0) {
-      const double free = (ceiling_ - minute_watts_) / (kFreeShare * ceiling_);
-      const double speed = most / config_.cool_down_seconds * std::clamp(free, kSlowest, 1.0);
-      warmer_ = std::max(0.0, warmer_ - speed * period);
-    } else if (phase() == Phase::kNormal) {
-      ceiling_ =
-          std::max(minute_watts_, ceiling_ + weight(period, 3600) * (minute_watts_ - ceiling_));
-    }
-    orders.warmer_kelvin = warmer_;
+    const double free = (ceiling_ - minute_watts_) / (kFreeShare * ceiling_);
+    const double speed = building_->most_warmer_kelvin / config_.cool_down_seconds;
+    warmer_ = std::max(0.0, warmer_ - speed * std::clamp(free, kSlowest, 1.0) * period);
+  } else if (phase() == Phase::kNormal) {
+    ceiling_ =
+        std::max(minute_watts_, ceiling_ + weight(period, 3600) * (minute_watts_ - ceiling_));
   }
+  orders.warmer_kelvin = warmer_;
+  if (battery_) orders.battery = use_battery(seen);
   orders.training = levels_[level_].orders;
   return orders;
 }
