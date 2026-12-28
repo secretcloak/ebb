@@ -9,6 +9,7 @@ import asyncio
 import base64
 import contextlib
 import json
+import re
 import socket
 import subprocess
 import time
@@ -39,12 +40,13 @@ def pods(part: str) -> list[dict[str, Any]]:
     return items
 
 
-@pytest.fixture(scope="module")
-def gateway() -> Iterator[str]:
+@contextlib.contextmanager
+def tunnel(target: str) -> Iterator[str]:
+    """A way into the cluster, to one pod."""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    tunnel = subprocess.Popen(["kubectl", "-n", "ebb", "port-forward", "svc/ebb", f"{port}:80"])
+    process = subprocess.Popen(["kubectl", "-n", "ebb", "port-forward", target, f"{port}:http"])
     try:
         for _ in range(100):
             with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", port)):
@@ -52,7 +54,18 @@ def gateway() -> Iterator[str]:
             time.sleep(0.1)
         yield f"http://127.0.0.1:{port}"
     finally:
-        tunnel.terminate()
+        process.terminate()
+
+
+@pytest.fixture(scope="module")
+def gateway() -> Iterator[str]:
+    with tunnel("svc/ebb") as address:
+        yield address
+
+
+def steering() -> str:
+    """The copy of the gateway that steers."""
+    return kubectl("get", "lease", "ebb", "-o", "jsonpath={.spec.holderIdentity}")
 
 
 class Watcher:
@@ -63,7 +76,9 @@ class Watcher:
         self._url = f"{url}/ebb/status"
         encoded = kubectl("get", "secret", "ebb", "-o", "jsonpath={.data.operator-key}")
         self._headers = {"Authorization": f"Bearer {base64.b64decode(encoded).decode()}"}
+        self._metrics = f"{url}/metrics"
         self.seen: list[tuple[float, dict[str, Any]]] = []
+        self.watts: list[tuple[float, float]] = []
 
     async def look(self) -> dict[str, Any]:
         async with self._http.get(self._url, headers=self._headers) as reply:
@@ -74,11 +89,17 @@ class Watcher:
 
     async def run(self) -> None:
         while True:
-            await self.look()
+            # For a moment, nobody may know how things are. The power goes on.
+            with contextlib.suppress(aiohttp.ClientResponseError):
+                await self.look()
+            async with self._http.get(self._metrics) as reply:
+                (watts,) = re.findall(r"^ebb_power_watts (.*)$", await reply.text(), re.M)
+            self.watts.append((time.time(), float(watts)))
             await asyncio.sleep(1)
 
     def average(self, start: float, end: float) -> float:
-        watts = [status["watts"] for moment, status in self.seen if start <= moment < end]
+        watts = [watts for moment, watts in self.watts if start <= moment < end]
+        assert len(watts) > 0.9 * (end - start) - 2
         return sum(watts) / len(watts)
 
 
@@ -126,6 +147,44 @@ def test_nobody_else_reaches_the_servers_or_the_secrets() -> None:
         assert done.stdout.strip() == "no", forbidden
 
 
+def crash(name: str) -> None:
+    """Kill the program in this pod without a warning, the way running out of memory would."""
+    (pod,) = [pod for pod in pods("gateway") if pod["metadata"]["name"] == name]
+    (status,) = pod["status"]["containerStatuses"]
+    container = status["containerID"].removeprefix("containerd://")
+    find = f"crictl inspect --output go-template --template '{{{{.info.pid}}}}' {container}"
+    command = ["docker", "exec", pod["spec"]["nodeName"], "sh", "-c", f"kill -9 $({find})"]
+    subprocess.run(command, check=True)
+
+
+def ready(pod: dict[str, Any]) -> bool:
+    return all(status["ready"] for status in pod["status"]["containerStatuses"])
+
+
+async def call_event(watcher: Watcher, *minutes: float) -> tuple[str, float]:
+    """Ask for a cut below the power of the last 45 seconds."""
+    now = time.time()
+    usual = watcher.average(now - 45, now)
+    limit = usual * (1 - CUT)
+    print(f"usual {usual:.0f} W, limit {limit:.0f} W")
+    levels = [f"{limit / 1e3:.3f}"] * len(minutes)
+    desk = ("exec", "deploy/ebb-practice-grid", "--", "ebb", "grid", "call")
+    name = kubectl(*desk, *levels, "--minutes", str(minutes[0])).strip()
+    return name, limit
+
+
+def check_power(watcher: Watcher, start: float, end: float, limit: float) -> None:
+    watts = watcher.average(start, end)
+    print(f"afterwards {watts:.0f} W")
+    if watts > limit * 1.01:
+        print([(round(at - start), round(watts)) for at, watts in watcher.watts])
+    assert watts <= limit * 1.01
+
+
+def reports() -> str:
+    return kubectl("exec", "deploy/ebb-practice-grid", "--", "ebb", "grid", "reports")
+
+
 def test_a_grid_event_during_which_a_server_dies(gateway: str) -> None:
     async def main() -> None:
         replay = Replay.parse((ROOT / "data/replays/azure-2024.ebbr").read_bytes())
@@ -134,14 +193,7 @@ def test_a_grid_event_during_which_a_server_dies(gateway: str) -> None:
         traffic = asyncio.create_task(play(gateway, replay, start, 0.04 * SERVERS, length))
         async with watching(gateway) as watcher:
             await asyncio.sleep(90)
-            now = time.time()
-            usual = watcher.average(now - 45, now)
-            limit = usual * (1 - CUT)
-            order = ["ebb", "grid", "call", f"{limit / 1e3:.3f}", f"{limit / 1e3:.3f}"]
-            name = kubectl(
-                *["exec", "deploy/ebb", "-c", "practice-grid", "--"],
-                *[*order, "--minutes", str(STEP / 60)],
-            ).strip()
+            name, limit = await call_event(watcher, STEP / 60, STEP / 60)
             begins = time.time()
             await asyncio.sleep(STEP)
             assert watcher.seen[-1][1]["phase"] == "event"
@@ -155,11 +207,7 @@ def test_a_grid_event_during_which_a_server_dies(gateway: str) -> None:
             victim = pods("stand-in")[0]["metadata"]["name"]
             kubectl("delete", "pod", victim, "--grace-period=0", "--force")
             await asyncio.sleep(STEP + 15)
-            second = watcher.average(begins + STEP, begins + 2 * STEP)
-            print(f"usual {usual:.0f} W, limit {limit:.0f} W, second half {second:.0f} W")
-            if second > limit * 1.01:
-                print([(round(at - begins), status["watts"]) for at, status in watcher.seen])
-            assert second <= limit * 1.01
+            check_power(watcher, begins + STEP, begins + 2 * STEP, limit)
             assert watcher.seen[-1][1]["phase"] != "event"
             assert len(watcher.seen[-1][1]["servers"]) == SERVERS  # Kubernetes sent a new one.
             assert all(s["state"] == "awake" for s in watcher.seen[-1][1]["servers"])
@@ -170,10 +218,55 @@ def test_a_grid_event_during_which_a_server_dies(gateway: str) -> None:
         # Only answers that the dead server had begun may be lost. It ran 40 at the very most.
         assert len(failed) <= 40
         assert len(answers) > 1000
-        report = kubectl(
-            "exec", "deploy/ebb", "-c", "practice-grid", "--", "ebb", "grid", "reports"
-        )
+        report = reports()
         assert f"practice-site during {name}" in report
         assert report.count("demand   MEAN") == 2
 
     asyncio.run(main())
+
+
+def test_another_gateway_takes_over_during_a_grid_event() -> None:
+    """The goal of stage 3: kill the copy that steers, and the promise is still kept."""
+    leader = steering()
+    names = [pod["metadata"]["name"] for pod in pods("gateway")]
+    assert leader in names
+    assert len(names) == 2
+    other = next(name for name in names if name != leader)
+
+    async def main(address: str) -> None:
+        replay = Replay.parse((ROOT / "data/replays/azure-2024.ebbr").read_bytes())
+        start = replay.common_start + round(14.5 * 3600)
+        length = 90 + 2 * STEP + 30
+        traffic = asyncio.create_task(play(address, replay, start, 0.04 * SERVERS, length))
+        async with watching(address) as watcher:
+            await asyncio.sleep(90)
+            name, limit = await call_event(watcher, STEP / 30)
+            begins = time.time()
+            await asyncio.sleep(STEP)
+            assert watcher.seen[-1][1]["phase"] == "event"
+            assert watcher.seen[-1][1]["copies"]["leader"] == leader
+
+            crash(leader)
+            killed = time.time()
+            while steering() != other:
+                assert time.time() - killed < 20
+                await asyncio.sleep(0.1)
+            took = time.time() - killed
+            print(f"another copy took over within {took:.1f} s")
+            await asyncio.sleep(STEP + 15 - took)
+            assert took < 5
+            check_power(watcher, begins + STEP, begins + 2 * STEP, limit)
+            assert watcher.seen[-1][1]["phase"] != "event"
+            # Kubernetes has started it again, and now it follows.
+            assert [ready(pod) for pod in pods("gateway")] == [True, True]
+            assert steering() == other
+
+        answers = await traffic
+        failed = [answer for answer in answers if answer.status != 200]
+        print(f"{len(answers)} requests, {len(failed)} failed")
+        assert not failed
+        assert len(answers) > 1000
+        assert f"practice-site during {name}" in reports()
+
+    with tunnel(f"pod/{other}") as address:
+        asyncio.run(main(address))

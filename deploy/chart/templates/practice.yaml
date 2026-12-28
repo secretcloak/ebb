@@ -40,4 +40,74 @@ spec:
             runAsUser: 0   # It shares a folder of the machine with the agent.
           volumeMounts: [{ name: gpus, mountPath: /gpus }]
       volumes: [{ name: gpus, hostPath: { path: /var/run/ebb-fake-gpus-{{ .Release.Name }}, type: DirectoryOrCreate } }]
+---
+# A practice grid operator, with a certificate of its own.
+{{- $grid := printf "%s-practice-grid" (include "ebb.name" .) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $grid }}
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "ebb.select" . | nindent 6 }}
+      app.kubernetes.io/component: practice-grid
+  template:
+    metadata:
+      labels:
+        {{- include "ebb.labels" . | nindent 8 }}
+        app.kubernetes.io/component: practice-grid
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: practice-grid
+          image: "{{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.gateway.image.pullPolicy }}
+          args: [grid, serve, --host, 0.0.0.0, --certificate, /tls/tls.crt, --certificate-key, /tls/tls.key]
+          env:
+            - { name: EBB_GRID_URL, value: "https://{{ $grid }}:8090" }
+            - { name: EBB_GRID_CA, value: /tls/ca.crt }
+            - name: EBB_GRID_SITE_SECRET
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: openadr-secret } }
+            - name: EBB_GRID_STAFF_SECRET
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: staff-secret } }
+          ports: [{ name: https, containerPort: 8090 }]
+          readinessProbe: { tcpSocket: { port: https }, periodSeconds: 2 }
+          securityContext: {{- include "ebb.locked" . | nindent 12 }}
+          volumeMounts: [{ name: tls, mountPath: /tls, readOnly: true }]
+      volumes: [{ name: tls, secret: { secretName: {{ $grid }} } }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $grid }}
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "ebb.select" . | nindent 4 }}
+    app.kubernetes.io/component: practice-grid
+  ports: [{ name: https, port: 8090, targetPort: https }]
+---
+{{- $old := (lookup "v1" "Secret" .Release.Namespace $grid).data }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $grid }}
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+type: kubernetes.io/tls
+data:
+  {{- if $old }}
+  {{- toYaml $old | nindent 2 }}
+  {{- else }}
+  {{- $ca := genCA (printf "%s-ca" $grid) 3650 }}
+  {{- $own := genSignedCert $grid nil (list $grid) 3650 $ca }}
+  ca.crt: {{ $ca.Cert | b64enc }}
+  tls.crt: {{ $own.Cert | b64enc }}
+  tls.key: {{ $own.Key | b64enc }}
+  {{- end }}
 {{- end }}

@@ -9,6 +9,9 @@ servers:
   protect: false
 
 gateway:
+  # All copies answer requests. One of them steers, and another takes over if it falls silent.
+  copies: 2
+  leaseSeconds: 3   # For this long.
   image: { repository: ghcr.io/secretcloak/ebb, tag: "", pullPolicy: IfNotPresent }
   defaultPriority: urgent   # For requests that do not say: urgent, standard or flexible.
   # Who may send requests. Empty: everyone who can reach the gateway. The keys are in the secret
@@ -17,8 +20,9 @@ gateway:
   clients: []
   keysSecret: ""
   # The secret that holds the key for `/ebb/event` under `operator-key`, the key for the agents
-  # under `agent-key` and, with OpenADR, the client secret under `openadr-secret`. Empty: Ebb makes
-  # the first two up and keeps them.
+  # under `agent-key`, the one that copies of the gateway know each other by under `copies-key` and,
+  # with OpenADR, the client secret under `openadr-secret`. Empty: Ebb makes the first three up and
+  # keeps them.
   existingSecret: ""
   service: { type: ClusterIP, port: 80, annotations: {} }
   resources:
@@ -26,7 +30,7 @@ gateway:
     limits: { memory: 1Gi }
   nodeSelector: {}
   tolerations: []
-  affinity: {}
+  affinity: {}   # Empty: on different machines, if possible.
 
 # The agent runs on every machine with GPUs. It reads the energy meters and sets the GPU clocks.
 agent:

@@ -7,6 +7,7 @@ import asyncio
 import logging
 import os
 import re
+import ssl
 import sys
 import time
 from collections.abc import Awaitable, Callable, Sequence
@@ -20,6 +21,7 @@ from ebb.replay import PriorityMix, encode, load_azure, with_mix
 from ebb.sources import SOURCES, ChecksumError, data_dir, fetch
 
 if TYPE_CHECKING:
+    from ebb.gateway.config import Config
     from ebb.gateway.grid_desk import Desk
 
 
@@ -103,24 +105,45 @@ def _event(args: argparse.Namespace) -> int:
     return 0 if result.kept else 3
 
 
-def _serve(app: Any, host: str, port: int, patience: int = 5) -> int:
-    """Answer HTTP requests. Idle connections are closed after ``patience`` seconds."""
+def _serve(app: Any, host: str, port: int, **options: Any) -> int:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-    uvicorn.run(
-        app,
-        host=host,
-        port=port,
-        access_log=False,
-        log_level="warning",
-        timeout_keep_alive=patience,
-    )
+    uvicorn.run(app, host=host, port=port, access_log=False, log_level="warning", **options)
+    return 0
+
+
+def serve_gateway(config: Config, host: str, port: int) -> int:
+    """Run the gateway until it is told to stop."""
+    import uvicorn
+
+    from ebb.gateway.app import create_app
+
+    app = create_app(config)
+
+    class Server(uvicorn.Server):
+        def handle_exit(self, *signal: Any) -> None:
+            # Answers that have begun may take a while. Another copy need not wait for that.
+            app.state.gateway.retire()
+            super().handle_exit(*signal)
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    # A client loses the request that it sends just when an idle connection is closed. Clients and
+    # load balancers usually close theirs after a minute, so the gateway waits longer than that.
+    Server(
+        uvicorn.Config(
+            app,
+            host=host,
+            port=port,
+            access_log=False,
+            log_level="warning",
+            timeout_keep_alive=75,
+        )
+    ).run()
     return 0
 
 
 def _gateway(args: argparse.Namespace) -> int:
-    from ebb.gateway.app import create_app
     from ebb.gateway.config import Config, GridConfig, ServerConfig, load
     from ebb.gateway.grid_operator import SITE
 
@@ -134,9 +157,7 @@ def _gateway(args: argparse.Namespace) -> int:
             grid=args.grid and GridConfig(args.grid, SITE, _secret("SITE"), "practice-site"),
         )
     print(f"gateway: http://{args.host}:{args.port}/v1", file=sys.stderr)
-    # A client loses the request that it sends just when an idle connection is closed. Clients and
-    # load balancers usually close theirs after a minute, so the gateway waits longer than that.
-    return _serve(create_app(config), args.host, args.port, patience=75)
+    return serve_gateway(config, args.host, args.port)
 
 
 def _stand_ins(args: argparse.Namespace) -> int:
@@ -178,8 +199,14 @@ def _grid_serve(args: argparse.Namespace) -> int:
     from ebb.gateway.grid_operator import create_app
 
     app = create_app(_secret("STAFF"), _secret("SITE"))
-    print(f"practice grid operator: http://{args.host}:{args.port}", file=sys.stderr)
-    return _serve(app, args.host, args.port)
+    options = {}
+    if args.certificate is not None:
+        options = {"ssl_certfile": args.certificate, "ssl_keyfile": args.certificate_key}
+    print(
+        f"practice grid operator: http{'s' if options else ''}://{args.host}:{args.port}",
+        file=sys.stderr,
+    )
+    return _serve(app, args.host, args.port, **options)
 
 
 def _at_the_desk(url: str, work: Callable[[Desk], Awaitable[None]]) -> int:
@@ -189,7 +216,10 @@ def _at_the_desk(url: str, work: Callable[[Desk], Awaitable[None]]) -> int:
     from ebb.gateway.grid_operator import STAFF
 
     async def main() -> None:
-        async with aiohttp.ClientSession() as session:
+        trusted = os.environ.get("EBB_GRID_CA")  # If the server made its own certificate.
+        context = ssl.create_default_context(cafile=trusted)
+        connector = aiohttp.TCPConnector(ssl=context)
+        async with aiohttp.ClientSession(connector=connector) as session:
             desk = Desk(session, url)
             await desk.sign_in(STAFF, _secret("STAFF"))
             await work(desk)
@@ -312,6 +342,8 @@ def _parser() -> argparse.ArgumentParser:
     actions = grid.add_subparsers(required=True, metavar="action")
     serve = actions.add_parser("serve", help="run a practice server")
     address(serve, 8090)
+    serve.add_argument("--certificate", type=Path, help="a PEM file, for https")
+    serve.add_argument("--certificate-key", type=Path)
     serve.set_defaults(run=_grid_serve)
     call = actions.add_parser("call", help="ask the sites to stay below a limit")
     call.add_argument(
@@ -326,7 +358,9 @@ def _parser() -> argparse.ArgumentParser:
     reports = actions.add_parser("reports", help="show what the sites reported")
     reports.set_defaults(run=_grid_reports)
     for command in (call, cancel, reports):
-        command.add_argument("--url", default="http://127.0.0.1:8090")
+        command.add_argument(
+            "--url", default=os.environ.get("EBB_GRID_URL", "http://127.0.0.1:8090")
+        )
     return parser
 
 

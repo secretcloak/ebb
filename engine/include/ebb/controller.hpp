@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "ebb/fleet.hpp"
 #include "ebb/planner.hpp"
@@ -59,10 +60,21 @@ class Controller {
   // The highest one-minute average before the event. Recovery stays below it.
   double ceiling_watts() const { return ceiling_; }
 
+  // Everything the controller remembers, as plain numbers, so that another one can carry on.
+  std::vector<double> save() const;
+
+  // Carries on where the saved controller was. The clock given to this one is ahead of the clock
+  // of the other by `shift` seconds. Throws std::invalid_argument if another version saved it.
+  void restore(const std::vector<double>& saved, double shift);
+
   // Requests and tokens per second, as the controller sees them.
   const std::array<Demand, kPriorities>& demand() const { return demand_; }
 
  private:
+  // Calls `visit` with every number that changes over time, always in the same order.
+  template <typename Self, typename Visit>
+  static void each_number(Self& self, Visit visit);
+
   void measure(const Observation& seen);
   Settings run_event(const Observation& seen);
   Settings run_recovery(const Observation& seen);

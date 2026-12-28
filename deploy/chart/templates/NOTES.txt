@@ -10,5 +10,5 @@ Power, servers and grid events right now:
 
 This is a practice installation. Send it recorded traffic, and play the grid operator:
   ebb traffic http://127.0.0.1:8080 --scale {{ mulf 0.04 .Values.practice.servers }}
-  kubectl -n {{ .Release.Namespace }} exec deploy/{{ $name }} -c practice-grid -- ebb grid call 5 --minutes 5
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ $name }}-practice-grid -- ebb grid call 5 --minutes 5
 {{- end }}

@@ -2,14 +2,16 @@ groups:
   - name: ebb
     rules:
       - alert: EbbPromiseAtRisk
-        expr: ebb_event_active == 1 and avg_over_time(ebb_power_watts[1m]) > 1.01 * ebb_target_watts
+        expr: >-
+          max by (namespace, job) (ebb_event_active) == 1 and max by (namespace, job) (avg_over_time(ebb_power_watts[1m]))
+          > 1.01 * max by (namespace, job) (ebb_target_watts)
         for: 1m
         labels: { severity: critical }
         annotations:
           summary: Power is above the limit that the grid asked for
           description: The last minute's average has been more than 1% above the limit for a minute.
       - alert: EbbTargetOutOfReach
-        expr: ebb_shortfall_watts > 0
+        expr: max by (namespace, job) (ebb_shortfall_watts) > 0
         for: 1m
         labels: { severity: critical }
         annotations:
@@ -18,21 +20,22 @@ groups:
             Even the deepest allowed cut would leave power {{ $value | humanize }}W above the limit.
             Tell the grid operator, or stop work that does not go through Ebb.
       - alert: EbbServerBroken
-        expr: ebb_servers{state="broken"} > 0
+        expr: max by (namespace, job) (ebb_servers{state="broken"}) > 0
         for: 5m
         labels: { severity: warning }
         annotations:
           summary: "{{ $value }} AI servers do not answer"
           description: The others do their work. During a grid event there is less room to cut power.
       - alert: EbbNoServers
-        expr: sum without (state) (ebb_servers{state=~"awake|waking"}) == 0
+        expr: max by (namespace, job) (sum without (state) (ebb_servers{state=~"awake|waking"})) == 0
         for: 30s
         labels: { severity: critical }
         annotations:
           summary: No AI server can take requests
           description: Every request that arrives at the gateway will fail.
       - alert: EbbPowerIsEstimated
-        expr: ebb_metered_servers < sum without (state) (ebb_servers)
+        expr: >-
+          max by (namespace, job) (ebb_metered_servers) < max by (namespace, job) (sum without (state) (ebb_servers))
         for: 5m
         labels: { severity: warning }
         annotations:
@@ -41,8 +44,15 @@ groups:
             Their agent does not answer, so Ebb estimates their power. The report of a grid event in
             this time will say so.
       - alert: EbbGridOperatorSilent
-        expr: ebb_grid_silence_seconds > 300
+        expr: min by (namespace, job) (ebb_grid_silence_seconds) > 300
         labels: { severity: critical }
         annotations:
           summary: The grid operator's server has not answered for five minutes
           description: A new grid event would go unnoticed.
+      - alert: EbbNobodySteers
+        expr: max by (namespace, job) (ebb_leading) == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: No copy of the gateway steers
+          description: Requests are answered, but a grid event would not be followed.

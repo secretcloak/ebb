@@ -4,8 +4,13 @@ import asyncio
 import contextlib
 import json
 import re
+import socket
+import subprocess
+import sys
 import time
 from collections.abc import AsyncIterator
+from dataclasses import replace
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
 
@@ -290,6 +295,60 @@ def test_the_commands_of_the_grid_operator(
     asyncio.run(main())
 
 
+def test_a_grid_operator_with_its_own_certificate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    certificate, key = tmp_path / "tls.crt", tmp_path / "tls.key"
+    make = "openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=grid"
+    names = [
+        "-addext",
+        "subjectAltName=IP:127.0.0.1",
+        "-keyout",
+        str(key),
+        "-out",
+        str(certificate),
+    ]
+    subprocess.run([*make.split(), *names], check=True, capture_output=True)
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    url = f"https://127.0.0.1:{port}"
+    monkeypatch.setenv("EBB_GRID_STAFF_SECRET", "staff")
+    monkeypatch.setenv("EBB_GRID_SITE_SECRET", "site-secret")
+    serve = ["grid", "serve", "--port", str(port), "--certificate", str(certificate)]
+    command = "import sys; from ebb.cli import main; sys.exit(main())"
+    server = subprocess.Popen(
+        [sys.executable, "-c", command, *serve, "--certificate-key", str(key)]
+    )
+
+    def reached() -> bool:
+        with socket.socket() as probe:
+            return probe.connect_ex(("127.0.0.1", port)) == 0
+
+    async def main() -> None:
+        await until(reached, 20)
+        call = ["grid", "call", "1", "--url", url]  # Two idle servers draw 1.28 kW.
+        assert await asyncio.to_thread(cli.main, call) == 1  # Nobody vouches for this server.
+        monkeypatch.setenv("EBB_GRID_CA", str(certificate))
+        assert await asyncio.to_thread(cli.main, call) == 0
+        for trusted in (None, certificate):
+            grid = GridConfig(url, grid_operator.SITE, "site-secret", "hall", ca_file=trusted)
+            async with rig(2, grid=replace(grid, poll_seconds=0.1)) as r:
+                link = r.gateway.grid
+                assert link is not None
+                if trusted:
+                    await until(lambda: r.gateway.operator.phase is Phase.EVENT, 5)
+                else:
+                    await asyncio.sleep(1)
+                assert link.status()["enrolled"] is bool(trusted)
+
+    try:
+        asyncio.run(main())
+    finally:
+        server.terminate()
+        server.wait()
+
+
 def test_a_push_message_is_faster_than_asking() -> None:
     async def main() -> None:
         async with linked(poll=600, push=True) as staff:
@@ -330,3 +389,6 @@ def test_the_link_is_configured_without_secrets_and_with_encryption() -> None:
     assert config.grid == GridConfig("https://vtn.example/3.1.0", "me", "s", "north-hall")
     with pytest.raises(ValueError, match="https"):
         parse(text.replace("https", "http"), {"SECRET": "s"})
+    private = parse(text + 'ca_file = "/etc/ca.crt"\n', {"SECRET": "s"}).grid
+    assert private is not None
+    assert private.ca_file == Path("/etc/ca.crt")
