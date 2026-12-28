@@ -211,6 +211,16 @@ function intervals(start, readings) {
   return found;
 }
 
+/** What a private receipt has to prove: energies that these runs of readings do not exceed. */
+export function limitsOf({ watts, start }, readings, reached) {
+  const first = { from: reached, to: reached + 1, seconds: readings[reached].seconds };
+  return [first, ...intervals(start, readings)].map(({ from, to, seconds }) => ({
+    from,
+    to,
+    joules: watts * seconds,
+  }));
+}
+
 const secondsUntilEnd = (reading, start) => reading.start + reading.seconds - start;
 
 function judge({ watts, start }, readings) {
@@ -256,10 +266,7 @@ function judgeSealed({ promise, call }, readings, { proof, energy }, seals) {
   );
   demand(typeof proof.bytes === "string" && /^([0-9a-f]{2})+$/.test(proof.bytes), "the proof is malformed");
   const first = readings[proof.reached];
-  const limits = [
-    { from: proof.reached, to: proof.reached + 1, seconds: first.seconds },
-    ...intervals(promise.start, readings),
-  ].map(({ from, to, seconds }) => ({ from, to, joules: promise.watts * seconds }));
+  const limits = limitsOf(promise, readings, proof.reached);
   demand(
     seals.holds(encode(call.text), sealed, limits, fromHex(proof.bytes)),
     "the proof does not hold for these sealed readings",

@@ -12,7 +12,8 @@ set(EBB_SITE ${CMAKE_CURRENT_BINARY_DIR}/site)
 add_custom_target(ebb_site ALL
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/site ${EBB_SITE}
   COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:ebb_web> $<TARGET_FILE_DIR:ebb_web>/ebb.wasm
-          ${PROJECT_SOURCE_DIR}/data/replays/azure-2024.ebbr ${PROJECT_SOURCE_DIR}/checker/check.js ${EBB_SITE}
+          ${PROJECT_SOURCE_DIR}/data/replays/azure-2024.ebbr ${PROJECT_SOURCE_DIR}/checker/check.js
+          ${PROJECT_SOURCE_DIR}/checker/seal.js ${PROJECT_SOURCE_DIR}/checker/seal.wasm ${EBB_SITE}
   VERBATIM
 )
 add_dependencies(ebb_site ebb_web)

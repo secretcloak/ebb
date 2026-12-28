@@ -10,6 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { check } from "../../checker/check.js";
+import { loadSeals } from "../../checker/seal.js";
 
 const site = process.env.EBB_SITE ?? fileURLToPath(new URL("../../build-wasm/web/site", import.meta.url));
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
@@ -107,6 +108,38 @@ describe("the demo", { concurrency: true }, () => {
     const receipt = JSON.parse(await readFile(await download.path(), "utf8"));
     const result = await check(receipt, command.split(" ").at(-1));
     assert.deepEqual([result.genuine, result.kept, result.readings], [true, true, 180]);
+    await done();
+  });
+
+  test("a visitor can keep the readings secret and still prove the promise", async () => {
+    const { page, verdict, done } = await open({ ...laptop, acceptDownloads: true });
+    await page.click("#emergency");
+    assert.match(await verdict(), /^Promise kept/);
+    const answer = (text) => page.waitForSelector(`#receipt .answer:has-text("${text}")`, { timeout: 90_000 });
+    await answer("Genuine.");
+    await page.click("[data-part=private]");
+    await answer("The 180 readings are sealed and only you can see them.");
+    const statement = await page.locator("[data-part=statement]").innerText();
+    assert.match(statement, /^ebb sealed 1\n(.*\n)*seal [0-9a-f]{64}\nsigned /);
+    for (const [cheat, problem] of Object.entries({
+      lower: "Refused: reading number 90 does not match its signature.",
+      delete: "Refused: a reading is missing or out of order after number 89.",
+      promise: "Refused: the grid operator called on a different promise.",
+    })) {
+      await page.click(`[data-cheat=${cheat}]`);
+      await answer(problem);
+    }
+    await page.click("[data-cheat=none]");
+    await answer("Genuine, and the promise was kept.");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.click("[data-part=save]")]);
+    const command = await page.locator("[data-part=command]").innerText();
+    const saved = await readFile(await download.path(), "utf8");
+    assert.doesNotMatch(saved, /joules/);
+    const seals = await loadSeals(await readFile(new URL("../../checker/seal.wasm", import.meta.url)));
+    const result = await check(JSON.parse(saved), command.split(" ").at(-1), seals);
+    assert.deepEqual([result.genuine, result.kept, result.private], [true, true, true]);
+    await page.click("[data-part=private]");
+    await answer("Genuine. 182 signatures");
     await done();
   });
 

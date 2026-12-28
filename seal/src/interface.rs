@@ -56,7 +56,9 @@ fn number(part: &[u8]) -> u64 {
 /// Every opening has 40 bytes: the joules, and then the secret.
 unsafe fn openings(at: *const u8, count: usize) -> Vec<Opening> {
     bytes(at, 40 * count)
-        .chunks_exact(40)
+        .as_chunks::<40>()
+        .0
+        .iter()
         .map(|part| Opening {
             joules: number(&part[..8]),
             secret: part[8..].try_into().unwrap(),
@@ -67,7 +69,9 @@ unsafe fn openings(at: *const u8, count: usize) -> Vec<Opening> {
 /// Every limit has 24 bytes: from, to and the joules.
 unsafe fn limits(at: *const u8, count: usize) -> Vec<Limit> {
     bytes(at, 24 * count)
-        .chunks_exact(24)
+        .as_chunks::<24>()
+        .0
+        .iter()
         .map(|part| Limit {
             from: number(&part[..8]) as usize,
             to: number(&part[8..16]) as usize,
@@ -77,10 +81,7 @@ unsafe fn limits(at: *const u8, count: usize) -> Vec<Limit> {
 }
 
 unsafe fn seals(at: *const u8, count: usize) -> Vec<Seal> {
-    bytes(at, 32 * count)
-        .chunks_exact(32)
-        .map(|part| part.try_into().unwrap())
-        .collect()
+    bytes(at, 32 * count).as_chunks::<32>().0.to_vec()
 }
 
 /// Memory for a caller that has none in here, such as a browser.
