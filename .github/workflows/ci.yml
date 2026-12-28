@@ -153,6 +153,26 @@ jobs:
       - run: npm test
         working-directory: checker
 
+  seal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: cargo fmt --check && cargo clippy --release --locked --all-targets -- -D warnings
+        working-directory: seal
+      - run: cargo test --release --locked
+        working-directory: seal
+      - run: seal/build.sh
+      - name: The library of the checker is what this source makes
+        run: git diff --exit-code --stat checker/seal.wasm
+      - run: pip install '.[dev]'
+      - run: EBB_SEAL_LIBRARY=$PWD/seal/target/release/libebb_seal.so pytest tests/test_seal.py
+
   agent:
     runs-on: ubuntu-24.04
     defaults:
