@@ -29,6 +29,7 @@ Outlook hour(double target) {
   outlook.target = target;
   outlook.serving_now = {kServing, kServing - 1e4, kServing - 2e4, kServing - 3e4};
   outlook.serving_later = outlook.serving_now;
+  outlook.flexible_gpus = 12;  // 1.2 tenths of a GPU for every 100 watts.
   outlook.training = {{kTraining, true}, {kTraining, true}};
   return outlook;
 }
@@ -44,15 +45,19 @@ TEST_CASE("without a need nothing is given up") {
   CHECK(course.shortfall < 1);
 }
 
-TEST_CASE("first flexible requests wait, and then training runs a little slower") {
-  const double target = kServing + 2 * kTraining - 1e4 - 6400;
+TEST_CASE("first training runs a little slower, and then flexible requests wait") {
+  const double target = kServing + 2 * kTraining - 6400;
   const Course course = SitePlanner(two_jobs()).plan(hour(target));
   REQUIRE(course.found);
   CHECK(course.paused == 0);
-  CHECK(course.serving_effort == doctest::Approx(1).epsilon(0.02));
+  CHECK(course.serving_effort < 0.01);
   CHECK(course.machines == doctest::Approx(target).epsilon(1e-4));
   // Half of the way from 700 to 600 watts, which costs 1.7% of the speed of 128 GPUs.
   CHECK(course.lost == doctest::Approx(0.0169 * 128 * 3600).epsilon(0.05));
+  const double slow = kServing + 2 * (kTraining - 64 * 300);
+  const Course more = SitePlanner(two_jobs()).plan(hour(slow - 5000));
+  CHECK(more.paused == 0);
+  CHECK(more.serving_effort == doctest::Approx(0.5).epsilon(0.03));
 }
 
 TEST_CASE("a job stands still only for as long as it has to") {

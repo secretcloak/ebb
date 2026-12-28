@@ -69,6 +69,7 @@ class SiteController {
   std::size_t deepest_training_level() const {
     return config_.plan_ahead ? jobs_.size() : levels_.size() - 1;
   }
+  double waiting_gpus() const { return serving_.waiting_gpus(); }
   const Course& course() const { return course_; }
 
   // Like those of the controller of a fleet.

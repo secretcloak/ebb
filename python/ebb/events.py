@@ -37,7 +37,8 @@ class EventResult:
 
     The slowdowns compare the slowest 1% of requests with the twin: 1.1 means 10% slower. For every
     training job, ``training_delay`` is how far it is behind the twin at the end, and
-    ``repeated_steps`` how much work it had to do twice.
+    ``repeated_steps`` how much work it had to do twice. ``waiting_gpu_seconds`` is the GPU time that
+    flexible requests would have used if they had not waited.
     """
 
     baseline: float
@@ -56,6 +57,7 @@ class EventResult:
     highest_minute_after: float
     highest_minute_after_twin: float
     training_delay: list[float]
+    waiting_gpu_seconds: float
     repeated_steps: list[int]
     power: npt.NDArray[np.float64]
     twin_power: npt.NDArray[np.float64]
@@ -165,10 +167,12 @@ def run_event(
     shortfalls = []
     held = 0
     longest_hold = 0.0
+    waiting = 0.0
     for _ in range(minutes * 60):
         second()
         shortfalls.append(controller.shortfall_watts)
         held = max(held, fleet.held)
+        waiting += controller.waiting_gpus
         longest_hold = max(longest_hold, fleet.longest_hold)
     twin_power = [twin.advance(1).total for _ in range(minutes * 60)]
 
@@ -209,6 +213,7 @@ def run_event(
         highest_minute_after_twin=(
             _highest_mean(np.array(twin_power[minutes * 60 :]), 60) if after.size else 0.0
         ),
+        waiting_gpu_seconds=waiting,
         training_delay=[
             (usual.steps - job.steps) * kind.step_seconds
             for job, usual, kind in zip(site.training, twin.training, training, strict=True)

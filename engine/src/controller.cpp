@@ -34,6 +34,7 @@ double weight(double step, double over) { return 1.0 - ebb::exp(-step / over); }
 Controller::Controller(const ControllerConfig& config, const FleetConfig& fleet)
     : config_(config),
       planner_(fleet.hardware, config.limits, fleet.servers),
+      gpus_(fleet.hardware.gpus),
       servers_(fleet.servers) {}
 
 void Controller::start_event(double now, double watts, double seconds) {
@@ -62,6 +63,16 @@ double Controller::effort_within(double watts, int asleep) const {
 double Controller::target_for(double effort, int asleep) const {
   return (planner_.at_effort(demand_, effort, asleep).watts + correction_) /
          (1.0 - config_.safety_margin);
+}
+
+double Controller::flexible_gpus() const {
+  return gpus_ * planner_.at_effort(demand_, 0, 0).flexible_servers;
+}
+
+double Controller::waiting_gpus() const {
+  const double usual = demand_[static_cast<std::size_t>(Priority::kFlexible)].requests;
+  if (phase_ != Phase::kEvent || usual <= 0) return 0;
+  return flexible_gpus() * std::max(0.0, 1.0 - plan_.flexible_per_second / usual);
 }
 
 void Controller::measure(const Observation& seen) {

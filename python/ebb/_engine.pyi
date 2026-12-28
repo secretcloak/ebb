@@ -257,6 +257,7 @@ class PlanLimits:
     flexible_slowdown: float
     most_reading_share: float
     most_running: float
+    standard_from: float
     def __init__(self) -> None: ...
 
 class Planner:
@@ -504,6 +505,8 @@ class SiteController:
     def target_watts(self) -> float: ...
     @property
     def shortfall_watts(self) -> float: ...
+    @property
+    def waiting_gpus(self) -> float: ...
     @property
     def training_level(self) -> int: ...
     @property

@@ -371,7 +371,8 @@ NB_MODULE(_engine, m) {
       .def_rw("standard_slowdown", &ebb::PlanLimits::standard_slowdown)
       .def_rw("flexible_slowdown", &ebb::PlanLimits::flexible_slowdown)
       .def_rw("most_reading_share", &ebb::PlanLimits::most_reading_share)
-      .def_rw("most_running", &ebb::PlanLimits::most_running);
+      .def_rw("most_running", &ebb::PlanLimits::most_running)
+      .def_rw("standard_from", &ebb::PlanLimits::standard_from);
 
   nb::class_<ebb::Planner>(m, "Planner", "Weighs ways to run a fleet within a power limit.")
       .def(nb::init<const ebb::Hardware&, const ebb::PlanLimits&, int>(), "hardware"_a, "limits"_a,
@@ -648,6 +649,8 @@ NB_MODULE(_engine, m) {
       .def_prop_ro("phase", &ebb::SiteController::phase)
       .def_prop_ro("target_watts", &ebb::SiteController::target_watts)
       .def_prop_ro("shortfall_watts", &ebb::SiteController::shortfall_watts)
+      .def_prop_ro("waiting_gpus", &ebb::SiteController::waiting_gpus,
+                   "GPUs that the flexible requests that wait now would have kept busy.")
       .def_prop_ro("training_level", &ebb::SiteController::training_level)
       .def_prop_ro("deepest_training_level", &ebb::SiteController::deepest_training_level)
       .def_prop_ro("serving", &ebb::SiteController::serving, nb::rv_policy::reference_internal);

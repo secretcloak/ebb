@@ -50,6 +50,11 @@ class Controller {
 
   int working() const { return servers_; }
 
+  // GPUs that flexible requests would keep busy if none had to wait, and those that they would
+  // keep busy on top of now.
+  double flexible_gpus() const;
+  double waiting_gpus() const;
+
   // Looks at the fleet and says how it should run from now on, or nothing if it may stay as it is.
   // Call it about once every period.
   std::optional<Settings> step(const Observation& seen);
@@ -95,6 +100,7 @@ class Controller {
 
   ControllerConfig config_;
   Planner planner_;
+  int gpus_;     // Of each server.
   int servers_;  // Those that work.
   Phase phase_ = Phase::kNormal;
   Plan plan_;

@@ -31,11 +31,10 @@ enum : int { kStored = 0, kWater = 1 };
 
 constexpr std::array<double, 4> kCaps = {700, 600, 500, 400};
 
-// What giving up power costs. Training counts as it is: the share of its speed that a GPU loses for
-// 100 watts, about 0.3 to 0.9 in these units. Waiting flexible requests cost a little less, and
-// people who wait far more.
+// Giving up power costs GPU time that would have done something useful, in tenths of a GPU for
+// every 100 watts. Slowing training costs 0.3 to 0.9 of these, pausing it 1.4, and holding back
+// flexible requests about 1.5 to 3. People who wait cost far more than any of this.
 constexpr double kPerSpeed = 10;
-constexpr double kFlexiblePrice = 0.2;
 constexpr double kStandardPrice = 10;
 constexpr double kUrgentPrice = 30;
 constexpr double kMissingPrice = 300;
@@ -142,7 +141,8 @@ SitePlanner::Problem SitePlanner::describe(const Outlook& outlook, const Pauses&
       power.input[input] = -(1 + lost_each);
       step.b[kWater][input] = -(1 + each);
     };
-    give_up(kFlexible, serving[0] - serving[1], kFlexiblePrice);
+    const double held = serving[0] - serving[1];
+    give_up(kFlexible, held, kPerSpeed * 100 * outlook.flexible_gpus / held);
     give_up(kStandard, serving[1] - serving[2], kStandardPrice);
     give_up(kUrgent, serving[2] - serving[3], kUrgentPrice);
     std::array<double, 3> watts{};

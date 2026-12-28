@@ -127,6 +127,8 @@ def _event(args: argparse.Namespace) -> int:
     print(f"  slowest 1% of urgent       {result.urgent_total:7.2f} x a normal day")
     print(f"  slowest 1% of standard     {result.standard_total:7.2f} x a normal day")
     print(f"  most flexible work waiting {result.held:7,} requests")
+    postponed = result.waiting_gpu_seconds / 3600
+    print(f"  waiting work would take    {postponed:7.0f} GPU-hours")
     if training:
         delay = sum(result.training_delay) / len(training) / 60
         print(f"  training is behind by      {delay:7.1f} minutes")

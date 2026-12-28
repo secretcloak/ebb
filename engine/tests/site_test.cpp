@@ -188,7 +188,7 @@ TEST_CASE("another controller of a site carries on in the middle of an event") {
   }
   CHECK(same);
   std::vector<double> saved = second.save();
-  saved[saved.size() - 8] = 99;
+  saved[saved.size() - 10] = 99;
   CHECK_THROWS_AS(second.restore(saved, 0), std::invalid_argument);
   CHECK_THROWS_AS(second.restore({}, 0), std::invalid_argument);
 }
@@ -302,13 +302,13 @@ TEST_CASE("with a battery a cut is there in a second, and does not have to be de
   CHECK(lowest[1] > lowest[0]);
 }
 
-TEST_CASE("planning ahead reaches the same cut and training loses less time") {
+TEST_CASE("planning ahead reaches the same cut and AI work loses less time") {
   SiteConfig config = with_building();
   config.battery.emplace();
   config.battery->most_watts = 1e5;
   config.battery->capacity_joules = 1e5 * 900;
   for (const double cut : {0.15, 0.3, 0.4}) {
-    std::int64_t steps[2] = {};
+    double lost[2] = {};  // In GPU-seconds.
     for (const bool plan : {false, true}) {
       ebb::SiteControllerConfig settings;
       settings.plan_ahead = plan;
@@ -322,16 +322,20 @@ TEST_CASE("planning ahead reaches the same cut and training loses less time") {
       };
       const std::int64_t start = done();
       trial.controller.start_event(trial.site.now(), target, 3600);
-      const std::vector<double> during = trial.run(3590);
-      steps[plan] = done() - start;
+      std::vector<double> during;
+      for (int i = 0; i < 3590; ++i) {
+        during.push_back(trial.run(1)[0]);
+        lost[plan] += trial.controller.waiting_gpus();
+      }
+      const double usual = 2 * 3590 / 5.0;
+      lost[plan] += (usual - static_cast<double>(done() - start)) * 5 * 64;
       for (std::size_t i = 60; i + 300 <= during.size(); i += 60) {
         CHECK(mean(during, i, 300) <= target);
       }
       const std::vector<double> after = trial.run(5400);
       CHECK(highest_minute(after) <= 1.03 * highest_minute(before));
     }
-    MESSAGE(cut << ": " << steps[0] << " and " << steps[1] << " steps");
-    CHECK(steps[1] > steps[0]);
+    CHECK(lost[1] < 0.8 * lost[0]);
   }
 }
 

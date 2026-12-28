@@ -38,6 +38,13 @@ constexpr double kCapRoom = 10;
 // The weight of the newest value in an average over about `seconds`.
 double weight(double period, double seconds) { return std::min(1.0, period / seconds); }
 
+// With a plan, waiting flexible requests are something else than slower standard ones.
+ControllerConfig serving_settings(const SiteControllerConfig& config) {
+  ControllerConfig serving = config.serving;
+  if (config.plan_ahead) serving.limits.standard_from = std::max(1.0, serving.limits.standard_from);
+  return serving;
+}
+
 double machines_watts(const SiteObservation& seen) {
   double watts = seen.serving.watts;
   for (const TrainingSeen& job : seen.training) watts += job.watts;
@@ -48,7 +55,7 @@ double machines_watts(const SiteObservation& seen) {
 
 SiteController::SiteController(const SiteControllerConfig& config, const SiteConfig& site)
     : config_(config),
-      serving_(config.serving, site.fleet),
+      serving_(serving_settings(config), site.fleet),
       planner_(site),
       jobs_(site.training),
       cap_(kCaps.front()),
@@ -188,6 +195,7 @@ void SiteController::plan_ahead(const SiteObservation& seen) {
     outlook.serving_later[effort] =
         lowest(serving_.target_for(e, serving_.working()), outlook.serving_later);
   }
+  outlook.flexible_gpus = serving_.flexible_gpus();
   outlook.training = seen.training;
   outlook.paused = level_;
   outlook.building_scale = building_scale_;

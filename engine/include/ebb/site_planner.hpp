@@ -27,6 +27,7 @@ struct Outlook {
   // as well, or everything that is allowed is done. Now, and once unused servers are asleep.
   std::array<double, 4> serving_now{};
   std::array<double, 4> serving_later{};
+  double flexible_gpus = 0;  // That flexible requests keep busy if none waits.
   std::vector<TrainingSeen> training;
   std::size_t paused = 0;  // Jobs that stand still now, from the last one on.
   double building_scale = 1;
