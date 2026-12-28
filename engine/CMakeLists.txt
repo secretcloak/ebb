@@ -7,6 +7,7 @@ add_library(ebb_engine STATIC
   src/histogram.cpp
   src/horizon.cpp
   src/math.cpp
+  src/network.cpp
   src/planner.cpp
   src/random.cpp
   src/replay.cpp
@@ -35,6 +36,7 @@ if(EBB_BUILD_TESTS)
     tests/horizon_test.cpp
     tests/main.cpp
     tests/math_test.cpp
+    tests/network_test.cpp
     tests/planner_test.cpp
     tests/random_test.cpp
     tests/replay_test.cpp
