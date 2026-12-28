@@ -19,6 +19,10 @@ add_library(ebb_engine STATIC
 )
 target_include_directories(ebb_engine PUBLIC include)
 target_link_libraries(ebb_engine PRIVATE ebb_options)
+if(NOT EMSCRIPTEN)
+  find_package(Threads REQUIRED)
+  target_link_libraries(ebb_engine PUBLIC Threads::Threads)
+endif()
 target_compile_definitions(ebb_engine PUBLIC EBB_VERSION="${PROJECT_VERSION}")
 
 if(EBB_BUILD_TESTS)

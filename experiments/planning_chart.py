@@ -102,9 +102,7 @@ def main() -> None:
         if not plan:
             axes.text(2, result.target / 1e3 + 25, "Limit from the grid", color=INK, va="bottom")
     both[0].set_ylabel("Power of a simulated site, kW", color=QUIET)
-    handles = [
-        Rectangle((0, 0), 1, 1, color=c) for c in (REQUESTS, TRAINING, BUILDING, BATTERY)
-    ]
+    handles = [Rectangle((0, 0), 1, 1, color=c) for c in (REQUESTS, TRAINING, BUILDING, BATTERY)]
     figure.legend(
         handles,
         ["Requests", "Training", "Cooling and losses", "Covered by the battery"],

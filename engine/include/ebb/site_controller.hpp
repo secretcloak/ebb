@@ -19,6 +19,7 @@
 #pragma once
 
 #include <cstddef>
+#include <future>
 #include <optional>
 #include <vector>
 
@@ -36,6 +37,9 @@ struct SiteControllerConfig {
   double cool_down_seconds = 1800;   // In which the cooling water gets back to normal afterwards.
   bool plan_ahead = false;
   double replan_seconds = 30;
+  // A plan can take a tenth of a second. If that is too long for the caller, all but the first plan
+  // of an event are made in another thread, and followed from the first step after they are ready.
+  bool plan_in_background = false;
 };
 
 class SiteController {
@@ -110,6 +114,7 @@ class SiteController {
 
   // The other way.
   void take(const Course& course);
+  void plan();
   double traffic_at(double time) const;
   double extra_watts(const SiteObservation& seen) const;
   void follow_plan(const SiteObservation& seen);
@@ -137,6 +142,9 @@ class SiteController {
   Course course_;
   SiteObservation seen_;  // Of the last step.
   double plan_again_at_ = 0;
+  std::shared_future<Course> coming_;  // The plan that is being made.
+  // Not if there is another event by now, or somebody else has chosen a course.
+  bool coming_counts_ = false;
   double event_end_ = 0;
   std::vector<double> traffic_;  // Expected, for every minute from this moment on:
   double traffic_from_ = 0;

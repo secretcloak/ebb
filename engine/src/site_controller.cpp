@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
+#include <future>
 #include <stdexcept>
 #include <utility>
 
@@ -25,6 +27,12 @@ constexpr double kSlowest = 0.1;
 
 // If the battery can help for this long, the machines need not make up for cooling that is late.
 constexpr double kBridgeSeconds = 600;
+
+#ifdef __EMSCRIPTEN__
+constexpr bool kThreads = false;
+#else
+constexpr bool kThreads = true;
+#endif
 
 // Shares of the target or the earlier peak at which the battery helps, and up to which it charges.
 constexpr double kCoverAbove = 0.998;
@@ -93,6 +101,8 @@ void SiteController::start_event(double now, double watts, double seconds) {
   target_ = watts;
   tight_until_ = now;
   plan_again_at_ = now;
+  course_ = {};
+  coming_counts_ = false;
   event_end_ = now + seconds;
   serving_.start_event(now, watts, seconds);
 }
@@ -247,6 +257,26 @@ void SiteController::take(const Course& course) {
   level_ = course.paused;
 }
 
+void SiteController::plan() {
+  const double now = seen_.serving.now;
+  if (coming_.valid() && coming_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+    const Course course = coming_.get();
+    coming_ = {};
+    if (course.found && coming_counts_) take(course);
+  }
+  if (now < plan_again_at_) return;
+  if (kThreads && config_.plan_in_background && course_.found) {
+    if (coming_.valid()) return;  // The one before is still being made.
+    coming_counts_ = true;
+    coming_ = std::async(std::launch::async,
+                         [planner = planner_, ahead = outlook()] { return planner.plan(ahead); });
+  } else {
+    const Course course = planner_.plan(outlook());
+    if (course.found) take(course);
+  }
+  plan_again_at_ = now + config_.replan_seconds;
+}
+
 bool SiteController::propose(const Course& course, double seconds) {
   if (phase() != Phase::kEvent || seen_.serving.working == 0 || course.paused > jobs_.size()) {
     return false;
@@ -255,6 +285,7 @@ bool SiteController::propose(const Course& course, double seconds) {
   const double best = planner_.plan(ahead).shortfall;
   if (planner_.shortfall_after(ahead, course) > best + kUnnoticed * target_) return false;
   take(course);
+  coming_counts_ = false;
   plan_again_at_ = seen_.serving.now + seconds;
   return true;
 }
@@ -306,11 +337,7 @@ SiteOrders SiteController::step(const SiteObservation& seen) {
   if (phase() == Phase::kEvent) {
     if (config_.plan_ahead) {
       seen_ = seen;
-      if (seen.serving.now >= plan_again_at_) {
-        const Course course = planner_.plan(outlook());
-        if (course.found) take(course);
-        plan_again_at_ = seen.serving.now + config_.replan_seconds;
-      }
+      plan();
       follow_plan(seen);
     } else {
       machines_target_ = machines_within_target(seen);

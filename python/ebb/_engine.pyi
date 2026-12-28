@@ -517,6 +517,7 @@ class SiteControllerConfig:
     cool_down_seconds: float
     plan_ahead: bool
     replan_seconds: float
+    plan_in_background: bool
     def __init__(self) -> None: ...
 
 class SiteController:

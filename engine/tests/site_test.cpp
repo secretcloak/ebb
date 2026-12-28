@@ -3,9 +3,11 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 #include "ebb/site_controller.hpp"
@@ -354,6 +356,38 @@ TEST_CASE("another controller carries on with the plan of the first one") {
   const std::vector<double> during = trial.run(1190);
   for (std::size_t i = 0; i + 300 <= during.size(); i += 60) CHECK(mean(during, i, 300) <= target);
 }
+
+#ifndef __EMSCRIPTEN__  // It has no threads.
+TEST_CASE("plans can be made in the background") {
+  SiteConfig config = with_building();
+  config.battery.emplace();
+  config.battery->most_watts = 1e5;
+  config.battery->capacity_joules = 1e5 * 900;
+  ebb::SiteControllerConfig settings;
+  settings.plan_ahead = true;
+  settings.plan_in_background = true;
+  Trial trial{config, settings};
+  const double usual = mean(trial.run(1200), 900, 300);
+  trial.controller.start_event(trial.site.now(), 0.7 * usual, 1800);
+  trial.run(1);
+  // The first plan of an event is there at once.
+  const ebb::Course first = trial.controller.course();
+  REQUIRE(first.found);
+  bool changed = false;
+  std::vector<double> watts;
+  for (int i = 0; i < 300; ++i) {
+    watts.push_back(trial.run(1)[0]);
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    changed = changed || trial.controller.course().lost != first.lost;
+  }
+  CHECK(changed);
+  CHECK(mean(watts, 60, 240) <= 0.7 * usual);
+  // So is the first one of an event that replaces it.
+  trial.controller.start_event(trial.site.now(), 0.45 * usual, 1800);
+  trial.run(1);
+  CHECK(trial.controller.course().paused == 2);
+}
+#endif
 
 TEST_CASE("a careless proposal is refused, and a good one is followed") {
   SiteConfig config = with_building();

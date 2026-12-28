@@ -103,6 +103,7 @@ class Operator:
         site = SiteConfig(simulated, training, building, battery)
         settings = SiteControllerConfig()
         settings.plan_ahead = config.plan_ahead and bool(training or building or battery)
+        settings.plan_in_background = True  # Requests must not wait for it.
         self._controller = SiteController(settings, site)
         self._passing_on: asyncio.Future[None] | None = None
         self._recent: deque[float] = deque(maxlen=round(_BASELINE_SECONDS / self._period))
