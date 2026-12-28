@@ -3,6 +3,11 @@
 //
 // The gentlest order is: hold flexible requests, slow the training jobs, stop them one after the
 // other, and only then slow requests that somebody waits for.
+//
+// The limit of the grid counts for the building as well, and cooling follows the machines minutes
+// later. So the machines may never use more than what is left once cooling has caught up with them,
+// and in the first minutes they have to make up for cooling that still runs as before. Letting the
+// cooling water get a little warmer during the event takes over a part of that.
 #pragma once
 
 #include <cstddef>
@@ -19,6 +24,7 @@ struct SiteControllerConfig {
   ControllerConfig serving;
   double most_serving_effort = 1.0;  // What requests give up before training gives up more.
   double ease_seconds = 300;         // Training gets power back only if it will last.
+  double cool_down_seconds = 1800;   // In which the cooling water gets back to normal afterwards.
 };
 
 class SiteController {
@@ -44,7 +50,7 @@ class SiteController {
   double target_watts() const { return target_; }
 
   // How far the deepest allowed cut would still be above the target.
-  double shortfall_watts() const { return serving_.shortfall_watts(); }
+  double shortfall_watts() const;
 
   // How much training gives up: 0 is nothing, and at the last level every job is stopped.
   std::size_t training_level() const { return level_; }
@@ -65,6 +71,10 @@ class SiteController {
   // What all jobs will draw at this level. A job that does not listen just goes on as it is.
   double watts_at(const Level& level, const SiteObservation& seen) const;
 
+  // What the machines may draw so that the whole site stays within the target, now and later.
+  double machines_within_target(const SiteObservation& seen) const;
+  void learn(const SiteObservation& seen);
+
   // The gentlest level that asks for no more than `effort` of the requests.
   std::size_t gentlest(const SiteObservation& seen, double effort) const;
   void choose_level(const SiteObservation& seen);
@@ -73,7 +83,14 @@ class SiteController {
   Controller serving_;
   std::vector<Level> levels_;
   std::size_t level_ = 0;
-  double target_ = 0;
+  std::optional<BuildingConfig> building_;
+  double target_ = 0;           // Of the whole site.
+  double machines_target_ = 0;  // What that leaves for the machines.
+  double warmer_ = 0;           // How much warmer the cooling water may be, in kelvin.
+  // Measured power of the building as a multiple of the expected one. Hot days need more cooling.
+  double building_scale_ = 1;
+  double minute_watts_ = 0;  // Average power of the site in about the last minute.
+  double ceiling_ = 0;       // Its highest value before the event.
   double longest_step_ = 0;  // Of any job, in seconds.
   double obeyed_at_ = 0;     // When the jobs will have done what they were told.
   double tight_until_ = 0;   // Until then a gentler level would not last.

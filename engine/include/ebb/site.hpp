@@ -1,4 +1,5 @@
-// A whole data center: the fleet that answers requests, and the training jobs next to it.
+// A whole data center: the fleet that answers requests, the training jobs next to it, and the
+// building around them.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +8,7 @@
 #include <optional>
 #include <vector>
 
+#include "ebb/building.hpp"
 #include "ebb/fleet.hpp"
 #include "ebb/replay.hpp"
 #include "ebb/settings.hpp"
@@ -17,14 +19,20 @@ namespace ebb {
 struct SiteConfig {
   FleetConfig fleet;
   std::vector<TrainingJobConfig> training;  // The most important job first.
+  std::optional<BuildingConfig> building;   // Without it, only the machines count.
 };
+
+// The building of a site, with its rated power filled in. Only for sites that have one.
+BuildingConfig building_of(const SiteConfig& config);
 
 // Average power, in watts.
 struct SitePower {
   double serving = 0;
   std::vector<double> training;  // Of each job.
+  BuildingPower building{};
 
-  double total() const { return std::accumulate(training.begin(), training.end(), serving); }
+  double machines() const { return std::accumulate(training.begin(), training.end(), serving); }
+  double total() const { return machines() + building.total(); }
 };
 
 struct TrainingSeen {
@@ -36,12 +44,14 @@ struct TrainingSeen {
 struct SiteObservation {
   Observation serving;  // Its power is that of the servers that answer requests.
   std::vector<TrainingSeen> training;
+  BuildingPower building{};
 };
 
 // What the controller wants to change.
 struct SiteOrders {
   std::optional<Settings> serving;      // Nothing if the fleet may stay as it is.
   std::vector<TrainingOrder> training;  // One for each job.
+  double warmer_kelvin = 0;             // How much warmer than usual the cooling water may get.
 };
 
 // Like a fleet, a copy of a site is an independent twin.
@@ -58,6 +68,8 @@ class Site {
   const Fleet& fleet() const { return fleet_; }
   std::vector<TrainingJob>& training() { return training_; }
   const std::vector<TrainingJob>& training() const { return training_; }
+  std::optional<Building>& building() { return building_; }
+  const std::optional<Building>& building() const { return building_; }
   double now() const { return fleet_.now(); }
 
   // What a controller gets to see, given the average power in the last `seconds`.
@@ -66,6 +78,7 @@ class Site {
  private:
   Fleet fleet_;
   std::vector<TrainingJob> training_;
+  std::optional<Building> building_;
 };
 
 }  // namespace ebb

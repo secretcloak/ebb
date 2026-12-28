@@ -94,6 +94,15 @@ class TrainingReport(BaseModel):
     saved_steps: int = Field(ge=0)
 
 
+class BuildingReport(BaseModel):
+    """What the building management system measured, about every five seconds."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    cooling_watts: float = Field(ge=0)
+    losses_watts: float | None = Field(None, ge=0)
+
+
 class Metrics:
     def __init__(
         self, fleet: LiveFleet, operator: Operator, grid: GridLink | None, copies: Copies | None
@@ -107,7 +116,7 @@ class Metrics:
         def gauge(name: str, about: str, labels: tuple[str, ...] = ()) -> Gauge:
             return Gauge(name, about, labels, registry=self.registry)
 
-        self._watts = gauge("ebb_power_watts", "Average power of all servers in the last second")
+        self._watts = gauge("ebb_power_watts", "Average power of the site in the last second")
         self._target = gauge("ebb_target_watts", "Most power allowed during a grid event, or 0")
         self._shortfall = gauge("ebb_shortfall_watts", "How far the target is out of reach")
         self._event = gauge("ebb_event_active", "1 during a grid event")
@@ -122,6 +131,9 @@ class Metrics:
         self._training = gauge("ebb_training_watts", "Power of a training job", ("job",))
         self._paused = gauge("ebb_training_paused", "1 if the job waits at a saved point", ("job",))
         self._steps = gauge("ebb_training_steps", "Steps that the job has done", ("job",))
+        self._cooling = gauge("ebb_cooling_watts", "Power of the cooling")
+        self._losses = gauge("ebb_losses_watts", "Power lost on the way to the machines")
+        self._warmer = gauge("ebb_cooling_warmer_kelvin", "How much warmer the water may be")
         self._started = time.monotonic()
         self.requests = Counter(
             "ebb_requests", "Requests answered", ("priority", "status"), registry=self.registry
@@ -164,6 +176,10 @@ class Metrics:
             self._training.labels(job["name"]).set(job["watts"])
             self._paused.labels(job["name"]).set(job["state"] == "paused")
             self._steps.labels(job["name"]).set(job["steps"])
+        if (building := status["building"]) is not None:
+            self._cooling.set(building["cooling_watts"])
+            self._losses.set(building["losses_watts"])
+            self._warmer.set(building["warmer_kelvin"])
         return generate_latest(self.registry)
 
 
@@ -228,6 +244,11 @@ class Gateway:
         key = self.config.training_key
         if key is not None and not _same(key, _bearer(request)):
             raise ApiError(401, "Incorrect training key", "invalid_api_key")
+
+    def check_building(self, request: Request) -> None:
+        key = self.config.building_key
+        if key is not None and not _same(key, _bearer(request)):
+            raise ApiError(401, "Incorrect building key", "invalid_api_key")
 
     async def ask_leader(self, request: Request) -> Response | None:
         """Pass a question about steering on to the copy that steers, unless this one does."""
@@ -688,6 +709,17 @@ def create_app(config: Config) -> FastAPI:
             "pause": job.order.pause,
             "seconds_left": found.operator.seconds_left / found.operator.speed,
         }
+
+    @app.post("/ebb/building")
+    async def building(request: Request, report: BuildingReport) -> Any:
+        found = gateway(request)
+        found.check_building(request)
+        if (answer := await found.ask_leader(request)) is not None:
+            return answer
+        if (live := found.fleet.building) is None:
+            raise ApiError(404, "There is no building in the settings", "not_found")
+        live.hear(report.cooling_watts, report.losses_watts)
+        return {"warmer_kelvin": live.warmer_kelvin}
 
     # The grid operator's server may tell the gateway that something has changed. The message itself
     # is not trusted. It only makes the gateway look at once.

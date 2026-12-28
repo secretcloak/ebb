@@ -13,6 +13,9 @@ data:
     {{- if .Values.training }}
     training_key_env = "EBB_TRAINING_KEY"
     {{- end }}
+    {{- if .Values.building.ratedWatts }}
+    building_key_env = "EBB_BUILDING_KEY"
+    {{- end }}
 
     [kubernetes]
     servers = {{ include "ebb.serverLabels" . | quote }}
@@ -22,6 +25,14 @@ data:
     copies = "app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=gateway"
     lease = {{ include "ebb.name" . | quote }}
     lease_seconds = {{ .Values.gateway.leaseSeconds }}
+    {{- with .Values.building }}
+    {{- if .ratedWatts }}
+
+    [building]
+    rated_watts = {{ float64 .ratedWatts }}
+    most_warmer_kelvin = {{ .mostWarmerKelvin }}
+    {{- end }}
+    {{- end }}
     {{- range $i, $client := .Values.gateway.clients }}
 
     [[clients]]
