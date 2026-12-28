@@ -54,7 +54,9 @@ if(EBB_BUILD_TESTS)
   target_link_libraries(ebb_tests PRIVATE ebb_engine ebb_options)
   if(EMSCRIPTEN)
     target_compile_options(ebb_tests PRIVATE -fexceptions)
-    target_link_options(ebb_tests PRIVATE -fexceptions -sALLOW_MEMORY_GROWTH -sEXIT_RUNTIME)
+    # Some tests keep several fleets on the stack, which has only 64 KB unless told otherwise.
+    target_link_options(ebb_tests PRIVATE -fexceptions -sALLOW_MEMORY_GROWTH -sEXIT_RUNTIME
+      -sSTACK_SIZE=1MB)
   endif()
   add_test(NAME engine COMMAND ebb_tests)
 endif()
