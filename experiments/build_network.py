@@ -1,7 +1,8 @@
 """Turns the public Illinois test network into the file that Ebb reads.
 
     pip install matpower zipcodes
-    python experiments/build_network.py data/networks/illinois-200.json
+    python experiments/build_network.py data/networks/illinois-200.json \\
+        --solution tests/data/illinois-200-solution.json
 
 The network and its load come from ACTIVSg200, which belongs to MATPOWER. It is synthetic: it looks
 like a real one, but no line in it exists. Its substations have the names of real towns, so the
@@ -82,6 +83,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--source", type=Path, help="the folder with MATPOWER's case files")
+    parser.add_argument("--solution", type=Path, help="where to put the published power flow")
     args = parser.parse_args()
     source = args.source or Path(str(files("matpower"))) / "data"
     case = (source / "case_ACTIVSg200.m").read_text()
@@ -143,6 +145,14 @@ def main() -> None:
         "reference": int(np.flatnonzero(bus[:, 1] == 3)[0]),
         "area_load": loads((source / "scenarios_ACTIVSg200.m").read_text()),
     }
+    if args.solution is not None:
+        # The answer of another program, PowerWorld, which was published together with the case.
+        solution = {
+            "voltage": [row[7] for row in bus],
+            "degrees": [row[8] for row in bus],
+            "megawatts": [row[13] for row in branch if row[10] > 0],
+        }
+        args.solution.write_text(json.dumps(solution, separators=(",", ":")) + "\n")
     args.output.write_text(json.dumps(network, separators=(",", ":")) + "\n")
     print(
         f"{len(bus)} buses at {len(where)} substations, {len(network['branches'])} branches, "
