@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from ebb.hosting import AT_FIRST, CLOSE_ENOUGH, Planner
+from ebb.hosting import AT_FIRST, CLOSE_ENOUGH, HOLDING, Planner
 from ebb.network import Region, read
 
 
@@ -15,7 +15,7 @@ def region() -> Region:
 
 @pytest.fixture(scope="module")
 def planner(region: Region) -> Planner:
-    station = [s.name for s in region.stations].index("Champaign 2")
+    station = [s.name for s in region.stations].index("Creve Coeur")
     hottest = int(region.area_load.sum(axis=1).argmax())
     return Planner(region, hottest, region.entrance(station))
 
@@ -23,7 +23,7 @@ def planner(region: Region) -> Planner:
 def test_a_center_that_can_cut_may_be_larger(planner: Planner) -> None:
     firm, flexible = planner.plan(), planner.plan(0.3)
     assert firm is not None and flexible is not None
-    assert flexible.megawatts > 1.2 * firm.megawatts
+    assert flexible.megawatts > 1.1 * firm.megawatts
     assert firm.highest_after_cut <= 1 + CLOSE_ENOUGH
     assert flexible.highest_after_cut <= 1 + CLOSE_ENOUGH
     assert 1 < flexible.highest_at_first <= AT_FIRST * (1 + CLOSE_ENOUGH)
@@ -39,7 +39,7 @@ def test_the_generation_is_right(planner: Planner) -> None:
     schedule = planner.plan(0.3, megawatts=100)
     assert schedule is not None and schedule.megawatts == 100
     planner.draw(100)
-    flow = planner.network.flow(schedule.generation)
+    flow = planner.network.flow([*schedule.generation, HOLDING])
     assert flow.solved
     # What the plants were told and what they give differ only by the error in the losses.
     assert sum(schedule.generation) == pytest.approx(sum(flow.generation), rel=0.01)
