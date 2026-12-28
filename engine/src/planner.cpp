@@ -162,12 +162,14 @@ Plan Planner::at_effort(const std::array<Demand, kPriorities>& demand, double ef
   const double normal = normal_token_seconds(demand);
   const double held = ramp(effort, 0.0, 1.0);
   const double flexible_slowdown = 1.0 + (limits_.flexible_slowdown - 1.0) * held;
-  const double standard_slowdown = 1.0 + (limits_.standard_slowdown - 1.0) * ramp(effort, 0.5, 2.0);
+  const double standard_slowdown =
+      1.0 + (limits_.standard_slowdown - 1.0) * ramp(effort, limits_.standard_from, 2.0);
   const double urgent_slowdown = 1.0 + (limits_.urgent_slowdown - 1.0) * ramp(effort, 1.0, 3.0);
 
   Plan plan = combine(
       smallest_pool(demand[kUrgent], normal, urgent_slowdown, 1.0),
-      smallest_pool(demand[kStandard], normal, standard_slowdown, effort > 0.5 ? 0.5 : 1.0),
+      smallest_pool(demand[kStandard], normal, standard_slowdown,
+                    effort > limits_.standard_from ? 0.5 : 1.0),
       smallest_pool(demand[kFlexible] * (1.0 - held), normal, flexible_slowdown, 0.5), asleep);
   plan.effort = effort;
   plan.flexible_per_second = demand[kFlexible].requests * (1.0 - held);

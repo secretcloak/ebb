@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
-from ebb._engine import ServiceRecording
+from ebb._engine import Replay, ServiceRecording
 
 STEP = 300  # Seconds in one step of a series.
 DAY = 86_400 // STEP
@@ -109,3 +109,23 @@ def same_kind_of_day(past: Load, steps: int) -> Load:
     return Load(
         past.end, extend(past.requests), extend(past.prompt_tokens), extend(past.answer_tokens)
     )
+
+
+def work_ahead(replay: Replay, start: int, minutes: int, known: bool = False) -> Series:
+    """The answer tokens that both services will be asked for in each minute after ``start``.
+
+    This is a forecast from what came before. If the future is ``known``, it is what really came.
+    """
+    work = np.zeros(minutes)
+    first = start // STEP * STEP  # The last step that was complete.
+    steps = -(-(start - first + 60 * minutes) // STEP) + 1
+    middles = first + STEP * (np.arange(steps) + 0.5)
+    times = start + 60 * (np.arange(minutes) + 0.5)
+    for service in replay.services:
+        load = recorded_load(service, replay.bin_seconds)
+        if known:
+            ahead = load.between(first, first + STEP * steps)
+        else:
+            ahead = same_kind_of_day(load.until(first), steps)
+        work += np.interp(times, middles, ahead.answer_tokens)
+    return work

@@ -86,6 +86,10 @@ all 40.
 A [battery next to the machines](docs/battery.md) covers the seconds until they have slowed down. In simulation cuts
 of 20% and 30% were there after two seconds instead of seven, and took less than 2% of what the battery held.
 
+Ebb also [plans the whole event ahead](docs/planning.md), with a solver of its own. It decides when to slow training,
+when to use the battery and when to let the cooling water get warmer. In 50 pairs of simulated events it always kept
+the same limit and always lost less work than a simple controller: 65% less for a cut of 10%, 21% less for 30%.
+
 ![Promised and measured power of 73 simulated grid events](docs/promises.svg)
 
 | Stage | What it adds | State |

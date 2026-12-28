@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -37,7 +37,8 @@ class EventResult:
 
     The slowdowns compare the slowest 1% of requests with the twin: 1.1 means 10% slower. For every
     training job, ``training_delay`` is how far it is behind the twin at the end, and
-    ``repeated_steps`` how much work it had to do twice.
+    ``repeated_steps`` how much work it had to do twice. ``waiting_gpu_seconds`` is the GPU time
+    that flexible requests would have used if they had not waited.
     """
 
     baseline: float
@@ -56,10 +57,12 @@ class EventResult:
     highest_minute_after: float
     highest_minute_after_twin: float
     training_delay: list[float]
+    waiting_gpu_seconds: float
     repeated_steps: list[int]
     power: npt.NDArray[np.float64]
     twin_power: npt.NDArray[np.float64]
     machines: npt.NDArray[np.float64]  # Without losses, cooling and battery.
+    training: npt.NDArray[np.float64]  # The part of the machines that train.
     battery: npt.NDArray[np.float64]  # What it adds, so less than zero while it helps.
 
     @property
@@ -109,6 +112,9 @@ def run_event(
     building: BuildingConfig | None = None,
     battery: BatteryConfig | None = None,
     believed: SiteConfig | None = None,
+    plan_ahead: bool = False,
+    traffic: Sequence[float] = (),
+    adviser: Callable[[SiteController, int], None] | None = None,
 ) -> EventResult:
     """Asks the simulated data center for a power cut and measures what happens.
 
@@ -119,7 +125,10 @@ def run_event(
 
     The controller sees only what an operator could measure. It takes the site for what it is, or
     for what is ``believed``. If it does not know about a building, it gets the target of the
-    machines, as if the building always took the same share.
+    machines, as if the building always took the same share. With ``plan_ahead`` it plans the whole
+    event, and otherwise it goes through a list of levels. For its plan it expects as much
+    ``traffic`` as this says, minute by minute from ``start`` on in any unit, or as much as now. An
+    ``adviser`` is called in every minute of the event, and may propose something else.
     """
     if (cut is None) == (watts is None):
         raise ValueError("give either a cut or a level in watts")
@@ -129,6 +138,7 @@ def run_event(
         raise ValueError("an event must last at least 6 minutes")
     whole = SiteConfig(config or FleetConfig(), training, building, battery)
     settings = SiteControllerConfig()
+    settings.plan_ahead = plan_ahead
     settings.serving = controller_config or ControllerConfig()
     site = Site(whole, replay, start - WARM_UP_SECONDS)
     fleet = site.fleet
@@ -136,12 +146,14 @@ def run_event(
     power: list[float] = []
     machines: list[float] = []
     from_battery: list[float] = []
+    for_training: list[float] = []
 
     def second() -> None:
         drawn = site.advance(1)
         power.append(drawn.total)
         machines.append(drawn.machines)
         from_battery.append(drawn.battery)
+        for_training.append(sum(drawn.training))
         controller.step(site, drawn)
 
     for _ in range(WARM_UP_SECONDS - BASELINE_SECONDS):
@@ -158,14 +170,19 @@ def run_event(
 
     forgotten = building is not None and believed is not None and believed.building is None
     share = float(np.mean(machines[-BASELINE_SECONDS:])) / baseline if forgotten else 1.0
+    controller.expect_traffic(site.now, list(traffic))
     controller.start_event(site.now, share * target, minutes * 60)
     shortfalls = []
     held = 0
     longest_hold = 0.0
-    for _ in range(minutes * 60):
+    waiting = 0.0
+    for i in range(minutes * 60):
         second()
+        if adviser is not None and i % 60 == 0:
+            adviser(controller, i // 60)
         shortfalls.append(controller.shortfall_watts)
         held = max(held, fleet.held)
+        waiting += controller.waiting_gpus
         longest_hold = max(longest_hold, fleet.longest_hold)
     twin_power = [twin.advance(1).total for _ in range(minutes * 60)]
 
@@ -206,6 +223,7 @@ def run_event(
         highest_minute_after_twin=(
             _highest_mean(np.array(twin_power[minutes * 60 :]), 60) if after.size else 0.0
         ),
+        waiting_gpu_seconds=waiting,
         training_delay=[
             (usual.steps - job.steps) * kind.step_seconds
             for job, usual, kind in zip(site.training, twin.training, training, strict=True)
@@ -214,5 +232,6 @@ def run_event(
         power=drawn,
         twin_power=np.array(twin_power),
         machines=np.array(machines[WARM_UP_SECONDS:]),
+        training=np.array(for_training[WARM_UP_SECONDS:]),
         battery=np.array(from_battery[WARM_UP_SECONDS:]),
     )

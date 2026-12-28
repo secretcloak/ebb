@@ -14,6 +14,7 @@ gateway:
   leaseSeconds: 3   # For this long.
   image: { repository: ghcr.io/secretcloak/ebb, tag: "", pullPolicy: IfNotPresent }
   defaultPriority: urgent   # For requests that do not say: urgent, standard or flexible.
+  planAhead: true   # With training, a building or a battery: plan the whole event.
   # Who may send requests. Empty: everyone who can reach the gateway. The keys are in the secret
   # `keysSecret`, each under the name of its client.
   #   - { name: support-chat, priority: urgent }

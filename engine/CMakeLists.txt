@@ -5,6 +5,7 @@ add_library(ebb_engine STATIC
   src/fleet.cpp
   src/hardware.cpp
   src/histogram.cpp
+  src/horizon.cpp
   src/math.cpp
   src/planner.cpp
   src/random.cpp
@@ -13,10 +14,15 @@ add_library(ebb_engine STATIC
   src/settings.cpp
   src/site.cpp
   src/site_controller.cpp
+  src/site_planner.cpp
   src/training.cpp
 )
 target_include_directories(ebb_engine PUBLIC include)
 target_link_libraries(ebb_engine PRIVATE ebb_options)
+if(NOT EMSCRIPTEN)
+  find_package(Threads REQUIRED)
+  target_link_libraries(ebb_engine PUBLIC Threads::Threads)
+endif()
 target_compile_definitions(ebb_engine PUBLIC EBB_VERSION="${PROJECT_VERSION}")
 
 if(EBB_BUILD_TESTS)
@@ -26,6 +32,7 @@ if(EBB_BUILD_TESTS)
     tests/building_test.cpp
     tests/controller_test.cpp
     tests/fleet_test.cpp
+    tests/horizon_test.cpp
     tests/main.cpp
     tests/math_test.cpp
     tests/planner_test.cpp
@@ -33,6 +40,7 @@ if(EBB_BUILD_TESTS)
     tests/replay_test.cpp
     tests/server_test.cpp
     tests/settings_test.cpp
+    tests/site_planner_test.cpp
     tests/site_test.cpp
     tests/training_test.cpp
   )
