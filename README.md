@@ -19,8 +19,8 @@ Ebb has three parts:
 
 ## Status
 
-Ebb is being built in the open, in six stages. Today the repository has the foundation: the engine's
-base library, the Python package, and the downloader for the public data.
+Ebb is being built in the open, in six stages. Today the repository can
+replay 44 million real AI requests from a 0.9 MB file. The GPU fleet that will serve them comes next.
 
 | Stage | What it adds | State |
 | --- | --- | --- |
@@ -61,7 +61,8 @@ needs no server. The engine gives the same bits on both, which is why it has its
 ## Data
 
 [`data/README.md`](data/README.md) lists where each data set comes from and its licence. Raw files are
-never committed.
+never committed. [`docs/assumptions.md`](docs/assumptions.md) separates what is measured from what is
+assumed.
 
 ## License
 

@@ -13,6 +13,14 @@ against a fixed SHA-256, so results always start from the same bytes. The checks
 
 None of them contain any text. They hold only the time of each request and its size in tokens.
 
+## Replay files
+
+[`replays/azure-2024.ebbr`](replays/azure-2024.ebbr) is made from the two Azure traces by
+`ebb replay build data/replays/azure-2024.ebbr`. The format is described in
+[`python/ebb/replay.py`](../python/ebb/replay.py), and how closely it follows the raw traces in
+[`docs/assumptions.md`](../docs/assumptions.md#traffic). It is shared under the same CC-BY 4.0 licence as
+the traces.
+
 ## Credit
 
 - Azure traces: J. Stojkovic, C. Zhang, Í. Goiri, J. Torrellas and E. Choukse,
