@@ -21,8 +21,9 @@ gateway:
   keysSecret: ""
   # The secret that holds the key for `/ebb/event` under `operator-key`, the key for the agents
   # under `agent-key`, the one that copies of the gateway know each other by under `copies-key`,
-  # with training jobs their key under `training-key` and, with OpenADR, the client secret under
-  # `openadr-secret`. Empty: Ebb makes all but the last one up and keeps them.
+  # with training jobs their key under `training-key`, with a building its key under `building-key`
+  # and, with OpenADR, the client secret under `openadr-secret`. Empty: Ebb makes all but the last
+  # one up and keeps them.
   existingSecret: ""
   service: { type: ClusterIP, port: 80, annotations: {} }
   resources:
@@ -59,6 +60,12 @@ agent:
 #     holdingWatts: 2276   # Of a machine whose job is paused.
 #     stepSeconds: 5
 training: []
+
+# Fill this in if the limit of the grid counts for power losses and cooling too. The building
+# management system reports to /ebb/building with `building-key`, as docs/cooling.md explains.
+building:
+  ratedWatts: 0         # The most that all machines draw. Zero: only the machines count.
+  mostWarmerKelvin: 0   # How much warmer than usual the cooling water may get during a grid event.
 
 # The grid operator's OpenADR 3 server. Empty url: grid events are started through /ebb/event.
 openadr:

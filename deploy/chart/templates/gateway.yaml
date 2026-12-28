@@ -47,6 +47,10 @@ spec:
             - name: EBB_TRAINING_KEY
               valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: training-key } }
             {{- end }}
+            {{- if .Values.building.ratedWatts }}
+            - name: EBB_BUILDING_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: building-key } }
+            {{- end }}
             {{- if or .Values.practice.enabled .Values.openadr.url }}
             - name: EBB_GRID_SECRET
               valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: openadr-secret } }

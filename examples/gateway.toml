@@ -4,6 +4,7 @@
 default_priority = "standard"         # For requests that do not say.
 operator_key_env = "EBB_OPERATOR_KEY" # Who has it may start and end grid events.
 training_key_env = "EBB_TRAINING_KEY" # For the training jobs.
+building_key_env = "EBB_BUILDING_KEY" # For the building management system.
 
 [[servers]]
 url = "http://10.0.0.11:8000"   # vLLM, started with --enable-sleep-mode and VLLM_SERVER_DEV_MODE=1.
@@ -34,6 +35,13 @@ agents = ["http://10.0.0.21:9101", "http://10.0.0.22:9101"] # Without them it ca
 # watts = 7920           # Of a machine that trains.
 # holding_watts = 2276   # Of a machine whose job is paused.
 # step_seconds = 5
+
+# Leave this out if only the power of the machines counts for the grid. docs/cooling.md explains it.
+[building]
+rated_watts = 40_000        # The most that all machines draw.
+most_warmer_kelvin = 3      # How much warmer than usual the cooling water may get during an event.
+# delay_seconds = 60        # Until the chillers notice that there is less heat.
+# heat_per_watt = 5.5       # Heat that they move with one watt.
 
 # The grid operator's OpenADR 3 server. Leave this out to start events by hand.
 [openadr]
