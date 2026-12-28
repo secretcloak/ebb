@@ -3,9 +3,11 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 #include "ebb/site_controller.hpp"
@@ -38,11 +40,13 @@ SiteConfig with_building() {
 }
 
 struct Trial {
-  explicit Trial(const SiteConfig& c) : config(c) {}
+  explicit Trial(const SiteConfig& c, const ebb::SiteControllerConfig& s = {})
+      : config(c), settings(s) {}
 
   SiteConfig config;
+  ebb::SiteControllerConfig settings;
   Site site{config, steady_replay(120), kReplayStart};
-  SiteController controller{{}, config};
+  SiteController controller{settings, config};
 
   // Returns the power of every second.
   std::vector<double> run(int seconds) {
@@ -186,7 +190,7 @@ TEST_CASE("another controller of a site carries on in the middle of an event") {
   }
   CHECK(same);
   std::vector<double> saved = second.save();
-  saved[saved.size() - 8] = 99;
+  saved[saved.size() - 10] = 99;
   CHECK_THROWS_AS(second.restore(saved, 0), std::invalid_argument);
   CHECK_THROWS_AS(second.restore({}, 0), std::invalid_argument);
 }
@@ -298,4 +302,110 @@ TEST_CASE("with a battery a cut is there in a second, and does not have to be de
     ++which;
   }
   CHECK(lowest[1] > lowest[0]);
+}
+
+TEST_CASE("planning ahead reaches the same cut and AI work loses less time") {
+  SiteConfig config = with_building();
+  config.battery.emplace();
+  config.battery->most_watts = 1e5;
+  config.battery->capacity_joules = 1e5 * 900;
+  for (const double cut : {0.15, 0.3, 0.4}) {
+    double lost[2] = {};  // In GPU-seconds.
+    for (const bool plan : {false, true}) {
+      ebb::SiteControllerConfig settings;
+      settings.plan_ahead = plan;
+      Trial trial{config, settings};
+      const std::vector<double> before = trial.run(2400);
+      const double target = (1 - cut) * mean(before, 2100, 300);
+      const auto done = [&] {
+        std::int64_t sum = 0;
+        for (const TrainingJob& job : trial.site.training()) sum += job.steps();
+        return sum;
+      };
+      const std::int64_t start = done();
+      trial.controller.start_event(trial.site.now(), target, 3600);
+      std::vector<double> during;
+      for (int i = 0; i < 3590; ++i) {
+        during.push_back(trial.run(1)[0]);
+        lost[plan] += trial.controller.waiting_gpus();
+      }
+      const double usual = 2 * 3590 / 5.0;
+      lost[plan] += (usual - static_cast<double>(done() - start)) * 5 * 64;
+      for (std::size_t i = 60; i + 300 <= during.size(); i += 60) {
+        CHECK(mean(during, i, 300) <= target);
+      }
+      const std::vector<double> after = trial.run(5400);
+      CHECK(highest_minute(after) <= 1.03 * highest_minute(before));
+    }
+    CHECK(lost[1] < 0.8 * lost[0]);
+  }
+}
+
+TEST_CASE("another controller carries on with the plan of the first one") {
+  SiteConfig config = with_building();
+  ebb::SiteControllerConfig settings;
+  settings.plan_ahead = true;
+  Trial trial{config, settings};
+  const double target = 0.7 * mean(trial.run(1200), 900, 300);
+  trial.controller.start_event(trial.site.now(), target, 1800);
+  trial.run(600);
+  SiteController second{settings, config};
+  second.restore(trial.controller.save(), 0);
+  CHECK(second.training_level() == trial.controller.training_level());
+  trial.controller = second;
+  const std::vector<double> during = trial.run(1190);
+  for (std::size_t i = 0; i + 300 <= during.size(); i += 60) CHECK(mean(during, i, 300) <= target);
+}
+
+#ifndef __EMSCRIPTEN__  // It has no threads.
+TEST_CASE("plans can be made in the background") {
+  SiteConfig config = with_building();
+  config.battery.emplace();
+  config.battery->most_watts = 1e5;
+  config.battery->capacity_joules = 1e5 * 900;
+  ebb::SiteControllerConfig settings;
+  settings.plan_ahead = true;
+  settings.plan_in_background = true;
+  Trial trial{config, settings};
+  const double usual = mean(trial.run(1200), 900, 300);
+  trial.controller.start_event(trial.site.now(), 0.7 * usual, 1800);
+  trial.run(1);
+  // The first plan of an event is there at once.
+  const ebb::Course first = trial.controller.course();
+  REQUIRE(first.found);
+  bool changed = false;
+  std::vector<double> watts;
+  for (int i = 0; i < 300; ++i) {
+    watts.push_back(trial.run(1)[0]);
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    changed = changed || trial.controller.course().lost != first.lost;
+  }
+  CHECK(changed);
+  CHECK(mean(watts, 60, 240) <= 0.7 * usual);
+  // So is the first one of an event that replaces it.
+  trial.controller.start_event(trial.site.now(), 0.45 * usual, 1800);
+  trial.run(1);
+  CHECK(trial.controller.course().paused == 2);
+}
+#endif
+
+TEST_CASE("a careless proposal is refused, and a good one is followed") {
+  SiteConfig config = with_building();
+  config.battery.emplace();
+  config.battery->most_watts = 1e5;
+  config.battery->capacity_joules = 1e5 * 900;
+  ebb::SiteControllerConfig settings;
+  settings.plan_ahead = true;
+  Trial trial{config, settings};
+  const double target = 0.45 * mean(trial.run(1200), 900, 300);
+  CHECK_FALSE(trial.controller.propose({}, 60));
+  trial.controller.start_event(trial.site.now(), target, 1800);
+  trial.run(300);
+  ebb::Course course = trial.controller.course();
+  REQUIRE(course.paused == 2);
+  CHECK(trial.controller.propose(course, 60));
+  // Starting a job again would leave no way to stay below the limit.
+  course.paused = 0;
+  CHECK_FALSE(trial.controller.propose(course, 60));
+  CHECK(trial.controller.course().paused == 2);
 }

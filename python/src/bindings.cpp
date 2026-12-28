@@ -371,7 +371,8 @@ NB_MODULE(_engine, m) {
       .def_rw("standard_slowdown", &ebb::PlanLimits::standard_slowdown)
       .def_rw("flexible_slowdown", &ebb::PlanLimits::flexible_slowdown)
       .def_rw("most_reading_share", &ebb::PlanLimits::most_reading_share)
-      .def_rw("most_running", &ebb::PlanLimits::most_running);
+      .def_rw("most_running", &ebb::PlanLimits::most_running)
+      .def_rw("standard_from", &ebb::PlanLimits::standard_from);
 
   nb::class_<ebb::Planner>(m, "Planner", "Weighs ways to run a fleet within a power limit.")
       .def(nb::init<const ebb::Hardware&, const ebb::PlanLimits&, int>(), "hardware"_a, "limits"_a,
@@ -616,18 +617,66 @@ NB_MODULE(_engine, m) {
           "battery", [](ebb::Site& site) { return site.battery() ? &*site.battery() : nullptr; },
           nb::rv_policy::reference_internal);
 
+  nb::class_<ebb::ServingAhead>(m, "ServingAhead", "Requests in one step of the time ahead.")
+      .def(
+          "__init__",
+          [](ebb::ServingAhead* self, const std::array<double, 4>& watts, double flexible_gpus) {
+            new (self) ebb::ServingAhead{watts, flexible_gpus};
+          },
+          "watts"_a, "flexible_gpus"_a)
+      .def_ro("watts", &ebb::ServingAhead::watts)
+      .def_ro("flexible_gpus", &ebb::ServingAhead::flexible_gpus);
+
+  nb::class_<ebb::Outlook>(m, "Outlook", "What a plan knows about this moment and the time ahead.")
+      .def(nb::init<>())
+      .def_rw("seconds", &ebb::Outlook::seconds)
+      .def_rw("target", &ebb::Outlook::target)
+      .def_rw("serving", &ebb::Outlook::serving)
+      .def_rw("training", &ebb::Outlook::training)
+      .def_rw("paused", &ebb::Outlook::paused)
+      .def_rw("building_scale", &ebb::Outlook::building_scale)
+      .def_rw("cooling", &ebb::Outlook::cooling)
+      .def_rw("water_kelvin", &ebb::Outlook::water_kelvin)
+      .def_rw("battery_joules", &ebb::Outlook::battery_joules);
+
+  nb::class_<ebb::Course>(m, "Course", "How a site runs from now on.")
+      .def(nb::init<>())
+      .def_rw("found", &ebb::Course::found)
+      .def_rw("paused", &ebb::Course::paused)
+      .def_rw("machines", &ebb::Course::machines)
+      .def_rw("serving_effort", &ebb::Course::serving_effort)
+      .def_rw("battery_watts", &ebb::Course::battery_watts)
+      .def_rw("warmer_kelvin", &ebb::Course::warmer_kelvin)
+      .def_rw("shortfall", &ebb::Course::shortfall)
+      .def_rw("lost", &ebb::Course::lost)
+      .def_rw("tried", &ebb::Course::tried);
+
+  nb::class_<ebb::SitePlanner>(m, "SitePlanner", "Plans the rest of a grid event for a whole site.")
+      .def(nb::init<const ebb::SiteConfig&>(), "site"_a)
+      .def("plan", &ebb::SitePlanner::plan, "outlook"_a, nb::call_guard<nb::gil_scoped_release>())
+      .def("shortfall_after", &ebb::SitePlanner::shortfall_after, "outlook"_a, "course"_a);
+
   nb::class_<ebb::SiteControllerConfig>(m, "SiteControllerConfig")
       .def(nb::init<>())
       .def_rw("serving", &ebb::SiteControllerConfig::serving)
       .def_rw("most_serving_effort", &ebb::SiteControllerConfig::most_serving_effort)
       .def_rw("ease_seconds", &ebb::SiteControllerConfig::ease_seconds)
-      .def_rw("cool_down_seconds", &ebb::SiteControllerConfig::cool_down_seconds);
+      .def_rw("cool_down_seconds", &ebb::SiteControllerConfig::cool_down_seconds)
+      .def_rw("plan_ahead", &ebb::SiteControllerConfig::plan_ahead)
+      .def_rw("replan_seconds", &ebb::SiteControllerConfig::replan_seconds)
+      .def_rw("plan_in_background", &ebb::SiteControllerConfig::plan_in_background);
 
   nb::class_<ebb::SiteController>(m, "SiteController", "Runs a whole site through a grid event.")
       .def(nb::init<const ebb::SiteControllerConfig&, const ebb::SiteConfig&>(), "config"_a,
            "site"_a)
       .def("start_event", &ebb::SiteController::start_event, "now"_a, "watts"_a, "seconds"_a)
       .def("end_event", &ebb::SiteController::end_event)
+      .def("propose", &ebb::SiteController::propose, "course"_a, "seconds"_a,
+           "Choose the course for the next `seconds`. Return whether it is safe and was taken.")
+      .def("outlook", &ebb::SiteController::outlook, "What a plan knows after the last step.")
+      .def_prop_ro("course", &ebb::SiteController::course, nb::rv_policy::copy)
+      .def("expect_traffic", &ebb::SiteController::expect_traffic, "now"_a, "minutes"_a,
+           "How much work is expected in every minute from `now` on, in any unit.")
       .def("step", nb::overload_cast<ebb::Site&, const ebb::SitePower&>(&ebb::SiteController::step),
            "site"_a, "power"_a)
       .def(
@@ -646,6 +695,8 @@ NB_MODULE(_engine, m) {
       .def_prop_ro("phase", &ebb::SiteController::phase)
       .def_prop_ro("target_watts", &ebb::SiteController::target_watts)
       .def_prop_ro("shortfall_watts", &ebb::SiteController::shortfall_watts)
+      .def_prop_ro("waiting_gpus", &ebb::SiteController::waiting_gpus,
+                   "GPUs that the flexible requests that wait now would have kept busy.")
       .def_prop_ro("training_level", &ebb::SiteController::training_level)
       .def_prop_ro("deepest_training_level", &ebb::SiteController::deepest_training_level)
       .def_prop_ro("serving", &ebb::SiteController::serving, nb::rv_policy::reference_internal);

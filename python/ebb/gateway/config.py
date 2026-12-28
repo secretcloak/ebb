@@ -139,6 +139,7 @@ class Config:
     building_key: str | None = None  # The building management system identifies itself with it.
     battery: BatterySettings | None = None
     battery_key: str | None = None  # The controls of the battery identify themselves with it.
+    plan_ahead: bool = True  # Where there is more than AI servers. Otherwise it changes nothing.
     default_priority: Priority = Priority.URGENT
     grid: GridConfig | None = None
     cluster: ClusterConfig | None = None  # Look for servers in Kubernetes.
@@ -198,6 +199,7 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
             "building_key_env",
             "battery",
             "battery_key_env",
+            "plan_ahead",
             "default_priority",
             "openadr",
             "kubernetes",
@@ -268,10 +270,17 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
         building_key=secret(table["building_key_env"]) if "building_key_env" in table else None,
         battery=battery,
         battery_key=secret(table["battery_key_env"]) if "battery_key_env" in table else None,
+        plan_ahead=_yes_or_no(table, "plan_ahead", True),
         default_priority=parse_priority(table.get("default_priority", "urgent")),
         grid=grid,
         cluster=cluster,
     )
+
+
+def _yes_or_no(table: dict[str, Any], name: str, default: bool) -> bool:
+    if not isinstance(value := table.get(name, default), bool):
+        raise ValueError(f"{name} has to be true or false")
+    return value
 
 
 def _cluster(entry: dict[str, Any], environment: Mapping[str, str]) -> ClusterConfig:

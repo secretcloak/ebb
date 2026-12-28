@@ -44,3 +44,8 @@ scores of the longer ones ([`experiments/settlement.py`](../experiments/settleme
 
 `results/gateway-event-power.csv` holds the power of the live gateway, second by second, through a grid
 event in real time ([`experiments/gateway_event.py`](../experiments/gateway_event.py)).
+
+`results/training-events.csv`, `results/cooling-events.csv`, `results/battery-events.csv` and
+`results/planning-events.csv` hold simulated grid events for a whole site: with
+[training jobs](../docs/training.md), with [cooling](../docs/cooling.md), with a
+[battery](../docs/battery.md) and with [plans](../docs/planning.md).

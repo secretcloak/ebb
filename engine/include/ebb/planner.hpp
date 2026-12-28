@@ -55,6 +55,7 @@ struct PlanLimits {
   double flexible_slowdown = 4.0;
   double most_reading_share = 0.80;  // Leaves room for bursts.
   double most_running = 256;
+  double standard_from = 0.5;  // The effort at which standard answers begin to slow down.
 };
 
 class Planner {
@@ -78,7 +79,7 @@ class Planner {
 
   // The plan for a given effort between 0 and 3.
   //   0 to 1: hold back flexible work, and pack together what is let through.
-  //   0.5 to 2: pack standard work together, and slow its GPUs where that saves power.
+  //   `standard_from` to 2: pack standard work together, and slow its GPUs where that saves power.
   //   1 to 3: pack urgent work together, up to its own small limit.
   Plan at_effort(const std::array<Demand, kPriorities>& demand, double effort, int asleep) const;
 

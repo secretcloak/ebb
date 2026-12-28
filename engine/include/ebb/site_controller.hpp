@@ -12,14 +12,20 @@
 // A battery covers whatever is above the limit in the same second. The machines still go all the
 // way down, so it only has to last until they are there. It is charged again after the event, where
 // there is room below the earlier peak.
+//
+// There are two ways to decide. The simple one goes through a fixed list of levels. The other one
+// plans the rest of the event every half a minute and then follows that plan every second, with the
+// power limit of the training GPUs to make up for what turned out differently.
 #pragma once
 
 #include <cstddef>
+#include <future>
 #include <optional>
 #include <vector>
 
 #include "ebb/controller.hpp"
 #include "ebb/site.hpp"
+#include "ebb/site_planner.hpp"
 #include "ebb/training.hpp"
 
 namespace ebb {
@@ -29,6 +35,11 @@ struct SiteControllerConfig {
   double most_serving_effort = 1.0;  // What requests give up before training gives up more.
   double ease_seconds = 300;         // Training gets power back only if it will last.
   double cool_down_seconds = 1800;   // In which the cooling water gets back to normal afterwards.
+  bool plan_ahead = false;
+  double replan_seconds = 30;
+  // A plan can take a tenth of a second. If that is too long for the caller, all but the first plan
+  // of an event are made in another thread, and followed from the first step after they are ready.
+  bool plan_in_background = false;
 };
 
 class SiteController {
@@ -37,6 +48,18 @@ class SiteController {
 
   // Asks for at most `watts` from `now` until `seconds` later, for the whole site.
   void start_event(double now, double watts, double seconds);
+
+  // How much work is expected, minute by minute from `now` on, in any unit. Without this, a plan
+  // takes it that there will be as much as at the moment.
+  void expect_traffic(double now, std::vector<double> minutes);
+
+  // Lets somebody else choose the course for the next `seconds`, such as a controller that has
+  // learned to. It is taken only if the target can still be reached afterwards, and otherwise the
+  // plan stays. Either way the limit is kept every second. Returns whether it was taken.
+  bool propose(const Course& course, double seconds);
+
+  // What a plan knows after the last step. Only during an event.
+  Outlook outlook() const;
 
   // Ends the event early.
   void end_event() { serving_.end_event(); }
@@ -56,9 +79,14 @@ class SiteController {
   // How far the deepest allowed cut would still be above the target.
   double shortfall_watts() const;
 
-  // How much training gives up: 0 is nothing, and at the last level every job is stopped.
+  // How much training gives up: 0 is nothing, and at the last level every job is stopped. With a
+  // plan it is the number of stopped jobs.
   std::size_t training_level() const { return level_; }
-  std::size_t deepest_training_level() const { return levels_.size() - 1; }
+  std::size_t deepest_training_level() const {
+    return config_.plan_ahead ? jobs_.size() : levels_.size() - 1;
+  }
+  double waiting_gpus() const { return serving_.waiting_gpus(); }
+  const Course& course() const { return course_; }
 
   // Like those of the controller of a fleet.
   std::vector<double> save() const;
@@ -84,6 +112,13 @@ class SiteController {
   std::size_t gentlest(const SiteObservation& seen, double effort) const;
   void choose_level(const SiteObservation& seen);
 
+  // The other way.
+  void take(const Course& course);
+  void plan();
+  double traffic_at(double time) const;
+  double extra_watts(const SiteObservation& seen) const;
+  void follow_plan(const SiteObservation& seen);
+
   SiteControllerConfig config_;
   Controller serving_;
   std::vector<Level> levels_;
@@ -101,6 +136,20 @@ class SiteController {
   double longest_step_ = 0;  // Of any job, in seconds.
   double obeyed_at_ = 0;     // When the jobs will have done what they were told.
   double tight_until_ = 0;   // Until then a gentler level would not last.
+
+  SitePlanner planner_;
+  std::vector<TrainingJobConfig> jobs_;
+  Course course_;
+  SiteObservation seen_;  // Of the last step.
+  double plan_again_at_ = 0;
+  std::shared_future<Course> coming_;  // The plan that is being made.
+  // Not if there is another event by now, or somebody else has chosen a course.
+  bool coming_counts_ = false;
+  double event_end_ = 0;
+  std::vector<double> traffic_;  // Expected, for every minute from this moment on:
+  double traffic_from_ = 0;
+  double cap_ = 0;  // Of the GPUs of all jobs that run, in watts.
+  std::vector<TrainingOrder> told_;
 };
 
 }  // namespace ebb

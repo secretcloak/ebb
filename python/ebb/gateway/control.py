@@ -101,7 +101,10 @@ class Operator:
         building = fleet.building.simulated() if fleet.building else None
         battery = fleet.battery.simulated() if fleet.battery else None
         site = SiteConfig(simulated, training, building, battery)
-        self._controller = SiteController(SiteControllerConfig(), site)
+        settings = SiteControllerConfig()
+        settings.plan_ahead = config.plan_ahead and bool(training or building or battery)
+        settings.plan_in_background = True  # Requests must not wait for it.
+        self._controller = SiteController(settings, site)
         self._passing_on: asyncio.Future[None] | None = None
         self._recent: deque[float] = deque(maxlen=round(_BASELINE_SECONDS / self._period))
         self._ends = 0.0
@@ -145,6 +148,11 @@ class Operator:
 
     def end_event(self) -> None:
         self._controller.end_event()
+
+    @property
+    def plans(self) -> bool:
+        """Whether a plan for the whole event is being followed."""
+        return self._controller.course.found
 
     # The copies of the gateway that do not lead know all of this too, so that they can take over.
 
@@ -272,6 +280,7 @@ class Operator:
             "shortfall_watts": round(controller.shortfall_watts),
             "ceiling_watts": round(serving.ceiling_watts),
             "effort": round(serving.plan.effort, 2),
+            "plans_ahead": self.plans,
             "training": self._fleet.training.status(),
             "building": self._fleet.building.status() if self._fleet.building else None,
             "battery": self._fleet.battery.status() if self._fleet.battery else None,

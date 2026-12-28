@@ -257,6 +257,7 @@ class PlanLimits:
     flexible_slowdown: float
     most_reading_share: float
     most_running: float
+    standard_from: float
     def __init__(self) -> None: ...
 
 class Planner:
@@ -473,16 +474,60 @@ class Site:
     @property
     def battery(self) -> Battery | None: ...
 
+class ServingAhead:
+    def __init__(self, watts: Sequence[float], flexible_gpus: float) -> None: ...
+    @property
+    def watts(self) -> list[float]: ...
+    @property
+    def flexible_gpus(self) -> float: ...
+
+class Outlook:
+    seconds: float
+    target: float
+    serving: list[ServingAhead]
+    training: list[TrainingSeen]
+    paused: int
+    building_scale: float
+    cooling: float
+    water_kelvin: float
+    battery_joules: float
+    def __init__(self) -> None: ...
+
+class Course:
+    found: bool
+    paused: int
+    machines: float
+    serving_effort: float
+    battery_watts: float
+    warmer_kelvin: float
+    shortfall: float
+    lost: float
+    tried: int
+    def __init__(self) -> None: ...
+
+class SitePlanner:
+    def __init__(self, site: SiteConfig) -> None: ...
+    def plan(self, outlook: Outlook) -> Course: ...
+    def shortfall_after(self, outlook: Outlook, course: Course) -> float: ...
+
 class SiteControllerConfig:
     serving: ControllerConfig
     most_serving_effort: float
     ease_seconds: float
     cool_down_seconds: float
+    plan_ahead: bool
+    replan_seconds: float
+    plan_in_background: bool
     def __init__(self) -> None: ...
 
 class SiteController:
     def __init__(self, config: SiteControllerConfig, site: SiteConfig) -> None: ...
     def start_event(self, now: float, watts: float, seconds: float) -> None: ...
+    def expect_traffic(self, now: float, minutes: Sequence[float]) -> None: ...
+    def propose(self, course: Course, seconds: float) -> bool: ...
+    def outlook(self) -> Outlook: ...
+    @property
+    def course(self) -> Course: ...
     def end_event(self) -> None: ...
     @overload
     def step(self, site: Site, power: SitePower) -> None: ...
@@ -502,6 +547,8 @@ class SiteController:
     def target_watts(self) -> float: ...
     @property
     def shortfall_watts(self) -> float: ...
+    @property
+    def waiting_gpus(self) -> float: ...
     @property
     def training_level(self) -> int: ...
     @property
