@@ -84,10 +84,11 @@ class EventRequest(BaseModel):
 
 
 class Metrics:
-    def __init__(self, fleet: LiveFleet, operator: Operator) -> None:
+    def __init__(self, fleet: LiveFleet, operator: Operator, grid: GridLink | None) -> None:
         self.registry = CollectorRegistry()
         self._fleet = fleet
         self._operator = operator
+        self._grid = grid
 
         def gauge(name: str, about: str, labels: tuple[str, ...] = ()) -> Gauge:
             return Gauge(name, about, labels, registry=self.registry)
@@ -98,6 +99,11 @@ class Metrics:
         self._event = gauge("ebb_event_active", "1 during a grid event")
         self._held = gauge("ebb_held_requests", "Flexible requests waiting in line")
         self._servers = gauge("ebb_servers", "Servers in each state", ("state",))
+        self._metered = gauge("ebb_metered_servers", "Servers whose power is measured by an agent")
+        self._silence = gauge(
+            "ebb_grid_silence_seconds", "Since the grid operator's server last answered"
+        )
+        self._started = time.monotonic()
         self.requests = Counter(
             "ebb_requests", "Requests answered", ("priority", "status"), registry=self.registry
         )
@@ -126,6 +132,10 @@ class Metrics:
         self._shortfall.set(status["shortfall_watts"])
         self._event.set(status["phase"] == "event")
         self._held.set(status["held_requests"])
+        self._metered.set(status["metered_servers"])
+        if self._grid is not None:
+            silence = self._grid.status()["seconds_since_contact"]
+            self._silence.set(time.monotonic() - self._started if silence is None else silence)
         for state in State:
             count = sum(server.state is state for server in self._fleet.servers)
             self._servers.labels(state.value).set(count)
@@ -138,13 +148,13 @@ class Gateway:
         self.session = session
         self.fleet = LiveFleet(config, session)
         self.operator = Operator(config, self.fleet)
-        self.metrics = Metrics(self.fleet, self.operator)
         self.cluster = (
             Cluster(config.cluster, self.fleet, session, config.agent_key)
             if config.cluster
             else None
         )
         self.grid = GridLink(config.grid, self.operator, session) if config.grid else None
+        self.metrics = Metrics(self.fleet, self.operator, self.grid)
         self._characters_per_token = 4.0
 
     # Who is asking, and how soon do they need it?

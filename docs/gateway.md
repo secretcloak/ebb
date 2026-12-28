@@ -36,9 +36,9 @@ control loop and the failures.
 ## With real servers
 
 [`examples/gateway.toml`](../examples/gateway.toml) shows a configuration. Each server is a vLLM with
-[sleep mode](https://docs.vllm.ai/en/latest/features/sleep_mode/) switched on. Next to it runs an agent
-that reads the power and sets the clocks of the GPUs, which is the next step but one in the plan. Without
-an agent the gateway estimates power with the simulator's formulas, and leaves the clocks alone.
+[sleep mode](https://docs.vllm.ai/en/latest/features/sleep_mode/) switched on. Next to it runs
+[an agent](kubernetes.md#the-agent) that reads the power and sets the clocks of the GPUs. Without an
+agent the gateway estimates power with the simulator's formulas, and leaves the clocks alone.
 
 vLLM's sleep and wake-up addresses have no password of their own. Only the gateway should be able to
 reach the servers.

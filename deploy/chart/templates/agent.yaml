@@ -1,0 +1,78 @@
+{{- if .Values.agent.enabled }}
+{{- $practice := .Values.practice.enabled }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "ebb.name" . }}-agent
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "ebb.select" . | nindent 6 }}
+      app.kubernetes.io/component: agent
+  template:
+    metadata:
+      labels:
+        {{- include "ebb.labels" . | nindent 8 }}
+        app.kubernetes.io/component: agent
+    spec:
+      automountServiceAccountToken: false
+      {{- if $practice }}
+      # Agents run where stand-ins run, because only there are simulated GPUs.
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "ebb.select" . | nindent 18 }}
+                  app.kubernetes.io/component: stand-in
+      {{- else }}
+      {{- with .Values.agent.runtimeClassName }}
+      runtimeClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.agent.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- end }}
+      {{- with .Values.agent.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: agent
+          image: "{{ .Values.agent.image.repository }}:{{ .Values.agent.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
+          args:
+            - -lease={{ .Values.agent.lease }}
+            - -other-watts={{ .Values.agent.otherWatts }}
+            {{- if $practice }}
+            - -nvml=/opt/ebb/libnvidia-fake.so
+            - -powercap=/none   # The simulated GPUs already include the processors.
+            {{- end }}
+          env:
+            - name: EBB_AGENT_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "ebb.secret" . }}, key: agent-key } }
+            {{- if $practice }}
+            - { name: EBB_FAKE_GPUS, value: /gpus }
+            {{- else }}
+            # The agent has to see every GPU, without keeping any of them from the AI servers.
+            - { name: NVIDIA_VISIBLE_DEVICES, value: all }
+            - { name: NVIDIA_DRIVER_CAPABILITIES, value: utility }
+            {{- end }}
+          ports: [{ name: agent, containerPort: 9101 }]
+          readinessProbe: { httpGet: { path: /healthz, port: agent }, periodSeconds: 5 }
+          securityContext:
+            runAsUser: 0   # Only root may read the processors' meters.
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: {{ not $practice }}
+            capabilities:
+              drop: [ALL]
+              {{- if not $practice }}
+              add: [SYS_ADMIN]   # NVIDIA's driver demands it for setting clocks.
+              {{- end }}
+          resources: {{- toYaml .Values.agent.resources | nindent 12 }}
+          {{- if $practice }}
+          volumeMounts: [{ name: gpus, mountPath: /gpus }]
+      volumes: [{ name: gpus, hostPath: { path: /var/run/ebb-fake-gpus-{{ .Release.Name }}, type: DirectoryOrCreate } }]
+          {{- end }}
+{{- end }}

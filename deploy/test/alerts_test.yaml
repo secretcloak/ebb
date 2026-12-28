@@ -1,0 +1,62 @@
+# promtool test rules deploy/test/alerts_test.yaml
+rule_files: [../chart/files/alerts.yaml]
+evaluation_interval: 15s
+tests:
+  - name: A quiet day
+    interval: 15s
+    input_series:
+      - { series: ebb_event_active, values: "0x40" }
+      - { series: ebb_power_watts, values: "9000x40" }
+      - { series: ebb_target_watts, values: "0x40" }
+      - { series: ebb_shortfall_watts, values: "0x40" }
+      - { series: 'ebb_servers{state="awake"}', values: "4x40" }
+      - { series: 'ebb_servers{state="broken"}', values: "0x40" }
+      - { series: ebb_metered_servers, values: "4x40" }
+      - { series: ebb_grid_silence_seconds, values: "3x40" }
+    alert_rule_test:
+      - { eval_time: 9m, alertname: EbbPromiseAtRisk }
+      - { eval_time: 9m, alertname: EbbTargetOutOfReach }
+      - { eval_time: 9m, alertname: EbbServerBroken }
+      - { eval_time: 9m, alertname: EbbNoServers }
+      - { eval_time: 9m, alertname: EbbPowerIsEstimated }
+      - { eval_time: 9m, alertname: EbbGridOperatorSilent }
+
+  - name: Power stays above the limit
+    interval: 15s
+    input_series:
+      - { series: ebb_event_active, values: "1x40" }
+      - { series: ebb_target_watts, values: "8000x40" }
+      - { series: ebb_power_watts, values: "7900x20 8200x20" }
+    alert_rule_test:
+      - { eval_time: 5m, alertname: EbbPromiseAtRisk }
+      - eval_time: 8m
+        alertname: EbbPromiseAtRisk
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: Power is above the limit that the grid asked for
+              description: The last minute's average has been more than 1% above the limit for a minute.
+
+  - name: All servers fail, and the grid operator is gone
+    interval: 15s
+    input_series:
+      - { series: 'ebb_servers{state="awake"}', values: "0x40" }
+      - { series: 'ebb_servers{state="broken"}', values: "4x40" }
+      - { series: ebb_metered_servers, values: "4x40" }
+      - { series: ebb_grid_silence_seconds, values: "0+15x40" }
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: EbbNoServers
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: No AI server can take requests
+              description: Every request that arrives at the gateway will fail.
+      - { eval_time: 4m, alertname: EbbGridOperatorSilent }
+      - eval_time: 6m
+        alertname: EbbGridOperatorSilent
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: The grid operator's server has not answered for five minutes
+              description: A new grid event would go unnoticed.

@@ -21,8 +21,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install ruff mypy numpy pytest cryptography aiohttp fastapi prometheus-client uvicorn
-      - run: ruff format --check python tests experiments checker
-      - run: ruff check python tests experiments checker
+      - run: ruff format --check python tests experiments checker deploy
+      - run: ruff check python tests experiments checker deploy
       - run: mypy
       - name: Check C++ formatting
         run: git ls-files 'engine/include/*.hpp' 'engine/src/*' 'engine/tests/*.cpp' 'python/src/*' 'web/src/*' | xargs clang-format-18 --dry-run -Werror
@@ -135,3 +135,48 @@ jobs:
           node-version: 20
       - run: npm test
         working-directory: checker
+
+  agent:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: agent
+    env:
+      CGO_CFLAGS: -O2 -Wno-deprecated-declarations
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet .
+      - run: go test -race .
+
+  kubernetes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Check the alerts
+        run: >
+          docker run --rm -v "$PWD/deploy:/deploy" --entrypoint promtool prom/prometheus:v3.5.0
+          test rules /deploy/test/alerts_test.yaml
+      - run: docker build -t ebb:test -f deploy/gateway.Dockerfile .
+      - run: docker build -t ebb-agent:test -f deploy/agent.Dockerfile .
+      - run: kind create cluster --name ebb --config deploy/test/kind.yaml --wait 120s
+      - run: kind load docker-image --name ebb ebb:test ebb-agent:test
+      - run: helm lint deploy/chart
+      - run: >
+          helm install ebb deploy/chart -n ebb --create-namespace -f deploy/test/values.yaml
+          --wait --timeout 3m
+      - run: pip install '.[dev]'
+      - run: pytest deploy/test -s
+      - name: What happened in the cluster
+        if: failure()
+        run: |
+          kubectl -n ebb get pods -o wide
+          kubectl -n ebb logs deploy/ebb -c gateway --tail=100
+          kubectl -n ebb logs -l app.kubernetes.io/component=agent --tail=30 --prefix

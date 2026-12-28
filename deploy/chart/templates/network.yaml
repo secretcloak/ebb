@@ -1,0 +1,20 @@
+{{- if .Values.servers.protect }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ebb.name" . }}-servers
+  namespace: {{ include "ebb.serverNamespace" . }}
+  labels: {{- include "ebb.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "ebb.serverMatch" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: {{ .Values.servers.port }} }]
+      from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ .Release.Namespace }} } }
+          podSelector:
+            matchLabels:
+              {{- include "ebb.select" . | nindent 14 }}
+              app.kubernetes.io/component: gateway
+{{- end }}

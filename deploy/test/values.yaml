@@ -1,0 +1,5 @@
+# Ebb with images that were built on this machine, and simulated servers.
+gateway: { image: { repository: ebb, tag: test, pullPolicy: Never } }
+agent: { image: { repository: ebb-agent, tag: test, pullPolicy: Never } }
+servers: { protect: true }
+practice: { enabled: true, servers: 4 }

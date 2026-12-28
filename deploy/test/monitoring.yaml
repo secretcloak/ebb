@@ -1,0 +1,73 @@
+# Prometheus and Grafana for the practice cluster. They keep nothing and have no password, so do not
+# use this anywhere else. The dashboard has to be there first:
+#   kubectl -n ebb create configmap ebb-dashboard --from-file deploy/chart/files/dashboard.json
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: monitoring, namespace: ebb }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: monitoring, namespace: ebb }
+rules:
+  - { apiGroups: [""], resources: [pods], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: monitoring, namespace: ebb }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: monitoring }
+subjects: [{ kind: ServiceAccount, name: monitoring, namespace: ebb }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: monitoring, namespace: ebb }
+data:
+  prometheus.yml: |
+    global: { scrape_interval: 2s }
+    scrape_configs:
+      - job_name: ebb
+        kubernetes_sd_configs: [{ role: pod, namespaces: { names: [ebb] } }]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component]
+            regex: gateway|agent
+            action: keep
+          - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: http|agent, action: keep }
+          - { source_labels: [__meta_kubernetes_pod_node_name], target_label: node }
+  source.yaml: |
+    apiVersion: 1
+    datasources:
+      - { name: Prometheus, type: prometheus, url: "http://localhost:9090", isDefault: true, jsonData: { timeInterval: 2s } }
+  folder.yaml: |
+    apiVersion: 1
+    providers: [{ name: ebb, options: { path: /dashboards } }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: monitoring, namespace: ebb }
+spec:
+  selector: { matchLabels: { app: monitoring } }
+  template:
+    metadata: { labels: { app: monitoring } }
+    spec:
+      serviceAccountName: monitoring
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.5.0
+          args: [--config.file=/etc/ebb/prometheus.yml]
+          volumeMounts: [{ name: config, mountPath: /etc/ebb }]
+        - name: grafana
+          image: grafana/grafana:12.1.1
+          env:
+            - { name: GF_AUTH_ANONYMOUS_ENABLED, value: "true" }
+            - { name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /dashboards/dashboard.json }
+            - { name: GF_ANALYTICS_REPORTING_ENABLED, value: "false" }
+            - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false" }
+            - { name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES, value: "false" }
+            - { name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true" }
+          ports: [{ name: grafana, containerPort: 3000 }]
+          volumeMounts:
+            - { name: config, mountPath: /etc/grafana/provisioning/datasources/source.yaml, subPath: source.yaml }
+            - { name: config, mountPath: /etc/grafana/provisioning/dashboards/folder.yaml, subPath: folder.yaml }
+            - { name: dashboard, mountPath: /dashboards }
+      volumes:
+        - { name: config, configMap: { name: monitoring } }
+        - { name: dashboard, configMap: { name: ebb-dashboard } }

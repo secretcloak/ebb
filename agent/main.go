@@ -28,9 +28,15 @@ func run() error {
 	powercap := flag.String("powercap", "/sys/class/powercap", "where Linux keeps the processors' energy counters")
 	other := flag.Float64("other-watts", 0, "constant power of parts without a meter, such as fans")
 	lease := flag.Duration("lease", time.Minute, "full speed returns if the gateway is silent for this long")
+	patience := flag.Duration("wait", time.Minute, "how long the GPU driver may take to appear")
 	flag.Parse()
 
 	gpus, stop, err := openNVML(*library)
+	for wait := time.Now().Add(*patience); err != nil && time.Now().Before(wait); {
+		slog.Warn("waiting for the GPUs", "reason", err)
+		time.Sleep(2 * time.Second)
+		gpus, stop, err = openNVML(*library)
+	}
 	if err != nil {
 		return err
 	}
@@ -67,9 +73,9 @@ func run() error {
 	select {
 	case err = <-failed:
 	case <-ctx.Done():
-		patience, done := context.WithTimeout(context.Background(), 3*time.Second)
+		deadline, done := context.WithTimeout(context.Background(), 3*time.Second)
 		defer done()
-		err = server.Shutdown(patience)
+		err = server.Shutdown(deadline)
 	}
 	return errors.Join(err, clocks.Release())
 }
