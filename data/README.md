@@ -59,4 +59,5 @@ event in real time ([`experiments/gateway_event.py`](../experiments/gateway_even
 `results/training-events.csv`, `results/cooling-events.csv`, `results/battery-events.csv` and
 `results/planning-events.csv` hold simulated grid events for a whole site: with
 [training jobs](../docs/training.md), with [cooling](../docs/cooling.md), with a
-[battery](../docs/battery.md) and with [plans](../docs/planning.md).
+[battery](../docs/battery.md) and with [plans](../docs/planning.md). `results/learned-events.csv` holds the same
+events with a [controller that learned by itself](../docs/learning.md).

@@ -25,7 +25,11 @@ proposal, the planner checks: if the site did this for a minute, could it still 
 not, the proposal is refused and the planner's own course continues. The fast controller, which compares the
 measured power with the limit every second, works underneath in any case.
 
-HOSTILE
+Two careless controllers put that to the test. One proposes anything at random. The other one always asks for the
+impossible: nothing waits, and the battery gives all it has. In 18 simulated events with cuts of 20%, 35% and 50%
+**the limit was kept every time**. At 20% Ebb followed every random proposal, because all of them were safe. At 50%
+it refused almost nine out of ten of them, and every impossible one. [Try
+it](../experiments/learning/careless.py).
 
 ## What it found
 
@@ -37,13 +41,42 @@ If one in ten of the flexible requests waits, that saves more than a third of wh
 then fit on fewer servers. The planner had taken a straight line for this. So it let all of them wait near the end
 of an event, or none, where a few all the time would have been cheaper.
 
-The planner now knows this curve. That also showed three small errors that had not mattered before: it took the
-water for warmer than it was while the chillers were still catching up, it counted on slightly warmer water than
-allowed, and it kept nothing of the battery's power for sudden changes. All are corrected.
+The planner now knows this curve. With it and what follows, it postpones 3% less work than before in the same 50
+events, and 9% less for a cut of 20%.
 
-It found a hole in the check as well. In two deep cuts it emptied the battery 50 seconds too early, and requests
-could not take over at once. A proposal must now leave enough energy for one more minute.
+Following the curve showed small errors that had not mattered before. The planner took the water for warmer than it
+was while the chillers were still catching up, it counted on slightly warmer water than allowed, and it kept nothing
+of the battery's power for sudden changes. It also started a paused job for a single minute now and then, which
+loses more than it gains. All are corrected.
+
+The learner found a hole in the check as well. In two deep cuts it emptied the battery 50 seconds too early, and
+requests could not take over at once. A proposal must now leave enough energy for one more minute.
 
 ## The comparison
 
-RESULT
+Both ran through the same 50 simulated events: cuts of 10% to 50% for an hour, at ten different hours that the
+learner had never seen. The second learner, which knew the curve from the start as well, is the one in this table.
+
+| Cut | Planner, work postponed | Learned | Difference |
+| ---: | ---: | ---: | ---: |
+| 10% | **41 GPU-hours** | 45 | +9% |
+| 20% | **153** | 173 | +13% |
+| 30% | **462** | 561 | +22% |
+| 40% | **810** | 865 | +7% |
+| 50% | **1,144** | 1,156 | +1% |
+
+- Both kept all 50 cuts. Between 53% and 98% of the learner's proposals passed the check, depending on the cut. In
+  the other minutes the planner's course continued.
+- The planner was better in 46 events. The learned one was better in four cuts of 50%, by about 2%. So the plans for
+  the deepest cuts are not perfect yet.
+- **By the rule, Ebb ships the planner.** The learner stays in the repository as an experiment, and the door through
+  which it proposed stays open: anything may propose, and nothing it proposes can break a promise.
+
+[All events of the learner](../data/results/learned-events.csv) are in the repository. To repeat everything, with
+PyTorch installed:
+
+```sh
+python experiments/learning/learn.py data/replays/azure-2024.ebbr build/learned.pt --rounds 400
+python experiments/learning/compare.py data/replays/azure-2024.ebbr build/learned.pt build/learned-events.csv
+python experiments/learning/careless.py data/replays/azure-2024.ebbr
+```

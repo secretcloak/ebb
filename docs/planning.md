@@ -24,16 +24,16 @@ ten different hours of five days. **This is simulated.**
 
 | Cut | The simple controller | Plans ahead | Work saved |
 | ---: | ---: | ---: | ---: |
-| 10% | 125 GPU-hours postponed | **44** | 65% |
-| 20% | 266 | **168** | 37% |
-| 30% | 613 | **485** | 21% |
-| 40% | 1,017 | **840** | 17% |
-| 50% | 1,222 | **1,155** | 5% |
+| 10% | 125 GPU-hours postponed | **41** | 67% |
+| 20% | 266 | **153** | 43% |
+| 30% | 613 | **462** | 25% |
+| 40% | 1,017 | **810** | 20% |
+| 50% | 1,222 | **1,144** | 6% |
 
 - Both controllers kept all 50 cuts, and the planner lost less work in every single one. [All 100
   events](../data/results/planning-events.csv) are in the repository.
 - **Requests are not worse off.** The slowest 1% of urgent requests took at most 1.08 times as long with a plan,
-  and 1.20 times with the simple controller. For standard requests it was 1.52 and 1.96 times.
+  and 1.20 times with the simple controller. For standard requests it was 1.32 and 1.96 times.
 - **The deeper the cut, the less there is to choose.** For half of the power nearly everything has to stop
   anyway.
 - After the event the highest minute was at most 2.0% above the highest one before. Without any event it would
@@ -64,12 +64,16 @@ milliseconds to two tenths of a second, in the background.
 - **What it loses is measured in the same unit.** A slower GPU loses a little time for each watt, a paused job
   loses all of its time, and a waiting request will need its GPU time later. Slowing requests that somebody
   waits for has a price so high that it is the last resort.
+- **A few waiting requests save the most.** The first tenth of the flexible requests that waits saves more than a
+  third of what is possible. [A learning controller](learning.md) found that, and the planner now uses it.
+- **Jobs do not flicker.** Starting a paused job again counts as a minute lost, so a job does not start for one
+  minute only because there is room for it.
 - **Every event starts afresh.** If a new event replaces one that is still going on, it plans again at once.
 
 ### Would a better forecast help?
 
 Hardly. The planner expects as many requests as now. With Ebb's [forecast](forecasting.md) or even perfect
-knowledge of the hour ahead, it saved at most 0.1% more on average, in 18 simulated events. Traffic changes
+knowledge of the hour ahead, it saved at most 0.1% more on average, in 18 simulated events with an earlier version. Traffic changes
 little within an hour, and a new plan comes every 30 seconds.
 
 ## In a real data center

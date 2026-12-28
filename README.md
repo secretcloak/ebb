@@ -88,7 +88,10 @@ of 20% and 30% were there after two seconds instead of seven, and took less than
 
 Ebb also [plans the whole event ahead](docs/planning.md), with a solver of its own. It decides when to slow training,
 when to use the battery and when to let the cooling water get warmer. In 50 pairs of simulated events it always kept
-the same limit and always lost less work than a simple controller: 65% less for a cut of 10%, 21% less for 30%.
+the same limit and always lost less work than a simple controller: 67% less for a cut of 10%, 25% less for 30%.
+
+A [neural network that taught itself](docs/learning.md) to do the same did not beat the planner, so Ebb does not use
+it. But it found a trick that the planner did not know, and with that the planner became better.
 
 Next, Ebb looks at the power lines outside. Its own [solver for power networks](docs/network.md) agrees with the
 published solution of a 200-bus test network of Illinois within 0.02 MW on every line.
