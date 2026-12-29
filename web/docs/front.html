@@ -1,0 +1,27 @@
+<h1>How an AI data center can give power back to the grid, and prove it</h1>
+<figure class="recorder">
+<div class="paper">$recorder<span>40 kW</span><span>20 kW</span></div>
+<figcaption>One hour of a test in real time. Two identical sets of 16 simulated servers answer the same recorded requests. The grid asks one of them for a fifth of its power for half an hour (<b class="red">red</b>), and the other carries on (<b class="grey">grey</b>). Of 110,709 requests, none failed.</figcaption>
+</figure>
+<ol class="steps">
+  <li><h2><a href="promises.html">Promise</a></h2><p>An hour ahead, Ebb says how low the power will go. It adds a margin that it learned from its own past errors. In simulation it kept <a href="events.html">191 of 198</a>.</p></li>
+  <li><h2><a href="planning.html">Keep</a></h2><p>It plans the whole event: which work waits, which servers sleep, when training pauses and when the battery helps. People who wait for an answer come first.</p></li>
+  <li><h2><a href="evidence.html">Prove</a></h2><p>A receipt shows that the promise was kept. Anyone can check it with 300 lines of code, and the meter readings can stay secret.</p></li>
+</ol>
+<h2 id="film">A grid emergency in 90 seconds</h2>
+<video controls preload="none" poster="poster.png" width="1920" height="1080" src="ebb.mp4" aria-describedby="film-text"></video>
+<details id="film-text"><summary>What the film shows</summary>$film</details>
+<h2>Check it yourself</h2>
+<p>Every result is simulated, and nearly all of them can be made again on your computer, to the last digit. The main ones take a few minutes and need no GPU.</p>
+<pre><code>git clone https://github.com/secretcloak/ebb &amp;&amp; cd ebb
+pip install -e '.[experiments,network]'
+python experiments/reproduce.py --quick</code></pre>
+<p><a href="start.html">What you need, and what you will see</a></p>
+<h2>Where to go next</h2>
+<ul class="ways">
+  <li><a href="gateway.html">You run AI servers</a> and want to try it in front of them.</li>
+  <li><a href="hosting.html">You run a grid</a> and ask what a promise is worth.</li>
+  <li><a href="benchmark.html">You have a better controller</a> and want to prove that it is.</li>
+  <li><a href="assumptions.html">You do not believe a word</a> and want to know what is measured and what is assumed.</li>
+  <li><a href="ebb.pdf">You prefer a paper.</a> It says all of this in a few pages.</li>
+</ul>

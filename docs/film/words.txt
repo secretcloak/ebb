@@ -1,0 +1,17 @@
+For a few hours a year, the power grid is full.
+AI data centers could step back in those hours. But who would believe them?
+1,000 simulated GPUs answer real recorded requests.
+The grid asks for 25% less power.
+Ebb packs the work onto fewer servers and lets the empty ones sleep.
+Work that can wait, waits. Urgent requests go on.
+Red is the power with Ebb. Grey is the same data center without it.
+The slowest 1% of urgent requests hardly notice.
+Every ten seconds the meter signs what it saw.
+Change one reading, and the receipt no longer adds up.
+Anyone can check it. It takes no trust in the data center.
+Why does the grid care? Because any power line can fail.
+In slow motion: another line has to carry its power, and is overloaded.
+Ebb gives up power within seconds. The line is safe again.
+Without Ebb it stays overloaded, so the grid must always keep room for this.
+The same 54 emergencies for everyone. Ebb: 78. PowerSlider style: 56. Emerald AI style: 49. Same cap for every GPU: 47. POLCA style: 24. Score of 100. We rebuilt the rivals from their papers. On small cuts some of them beat Ebb's first planner, so Ebb learned from them.
+Promise a power cut. Keep it. Prove it. Open source. One command makes the results again. All of it is simulated so far. secretcloak.github.io/ebb

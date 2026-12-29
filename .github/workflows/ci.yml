@@ -21,8 +21,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install ruff mypy numpy pytest cryptography aiohttp fastapi prometheus-client uvicorn
-      - run: ruff format --check python tests experiments examples benchmark checker deploy models
-      - run: ruff check python tests experiments examples benchmark checker deploy models
+      - run: ruff format --check python tests experiments examples benchmark checker deploy models web docs
+      - run: ruff check python tests experiments examples benchmark checker deploy models web docs
       - run: mypy
       - name: Check C++ formatting
         run: git ls-files 'engine/include/*.hpp' 'engine/src/*' 'engine/tests/*.cpp' 'python/src/*' 'web/src/*' | xargs clang-format-18 --dry-run -Werror
@@ -67,11 +67,31 @@ jobs:
       - run: node build/engine/ebb_tests.js
       - uses: actions/upload-artifact@v4
         with:
-          name: site
+          name: demo
           path: build/web/site
 
-  demo:
+  # Puts the documentation next to the demo.
+  site:
     needs: webassembly
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo
+          path: site
+      - run: pip install -r web/docs/requirements.txt
+      - run: python web/docs/build.py site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site
+
+  demo:
+    needs: site
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -91,7 +111,7 @@ jobs:
         env:
           EBB_SITE: ${{ github.workspace }}/site-built
 
-  # Publishes the demo that was just tested.
+  # Publishes the demo and the documentation that were just tested.
   publish:
     if: github.ref == 'refs/heads/main'
     needs: demo
