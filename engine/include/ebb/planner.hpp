@@ -34,20 +34,26 @@ struct PoolForecast {
 PoolForecast forecast_pool(const Hardware& hardware, const Demand& demand, double servers,
                            double clock);
 
-// How the fleet should run. Urgent servers never slow their clock.
+// How the fleet should run. Urgent servers slow their clock only if their users agreed to it.
 struct Plan {
   bool pooled = false;  // False: every server takes every request, at full speed.
   int urgent_servers = 0;
   int standard_servers = 0;
   int flexible_servers = 0;
+  double urgent_clock = 1.0;
   double standard_clock = 1.0;
   double flexible_clock = 1.0;
   double flexible_per_second = 0;  // Flexible requests to start; the others wait in line.
   double effort = 0;               // 0: nothing is held back. 3: all that is allowed is done.
+                                   // Below 0: slower than usual, but as users have agreed to.
   double watts = 0;                // Predicted power of the whole fleet.
   double urgent_slowdown = 1.0;    // Predicted time per token, against a normal day.
   double standard_slowdown = 1.0;
+  bool crowded = false;  // The pools need more servers than there are, so each gets fewer.
 };
+
+// The clocks to choose from, as shares of full speed.
+inline constexpr std::array<double, 6> kPoolClocks = {1.0, 0.9, 0.8, 0.7, 0.6, 0.5};
 
 struct PlanLimits {
   double urgent_slowdown = 1.20;  // The most that urgent answers may slow down on average.
@@ -56,6 +62,12 @@ struct PlanLimits {
   double most_reading_share = 0.80;  // Leaves room for bursts.
   double most_running = 256;
   double standard_from = 0.5;  // The effort at which standard answers begin to slow down.
+
+  // What users have agreed to in advance: during an event answers may always be this much slower,
+  // if that helps to keep a limit. 1 means that they have agreed to nothing.
+  double urgent_agreed = 1.0;
+  double standard_agreed = 1.0;
+  double flexible_agreed = 1.0;
 };
 
 class Planner {
@@ -81,11 +93,15 @@ class Planner {
   // Held work runs on its own tightly packed servers, which costs the least power.
   Plan catch_up(const std::array<Demand, kPriorities>& demand, double watts, int asleep) const;
 
-  // The plan for a given effort between 0 and 3.
+  // The plan for a given effort between -1 and 3.
+  //   -1 to 0: pack requests together, and slow answers down as far as users have agreed to.
   //   0 to 1: hold back flexible work, and pack together what is let through.
   //   `standard_from` to 2: pack standard work together, and slow its GPUs where that saves power.
   //   1 to 3: pack urgent work together, up to its own small limit.
   Plan at_effort(const std::array<Demand, kPriorities>& demand, double effort, int asleep) const;
+
+  // How many servers flexible requests take if nothing is held back or slowed.
+  int flexible_servers(const std::array<Demand, kPriorities>& demand) const;
 
  private:
   struct Pool {
@@ -94,6 +110,22 @@ class Planner {
     double watts = 0;  // Whole pool, plus the change in the power of unused servers.
     double slowdown = 1.0;
   };
+
+  // The smallest pool that is fast enough, for every clock at which there is one.
+  struct Menu {
+    std::array<Pool, kPoolClocks.size()> pools;
+    std::size_t count = 0;
+
+    // The one that takes the least power, if every server counts for this much on top.
+    Pool cheapest(double server_watts) const;
+  };
+  Menu pools(const Demand& demand, double normal_token_seconds, double slowdown,
+             double slowest_clock) const;
+
+  bool users_agreed() const;
+
+  void spread(const std::array<Demand, kPriorities>& demand, double normal, double share,
+              int asleep, Plan& plan) const;
 
   // Predicted time between two tokens on a normal day.
   double normal_token_seconds(const std::array<Demand, kPriorities>& demand) const;

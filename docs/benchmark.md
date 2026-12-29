@@ -14,8 +14,13 @@ Everything here is a simulation. [The assumptions](assumptions.md) say how close
 <!-- cuts -->
 | Controller | Score | Limits kept | Urgent requests | Rebound | Work postponed |
 | --- | ---: | ---: | ---: | ---: | ---: |
+| Ebb, planner with agreed slowdowns | 78.2 | 54 of 54 | 1.10 x | 1.00 x | 12,013 GPU-hours |
 | Ebb, planner | 59.4 | 54 of 54 | 1.02 x | 1.00 x | 19,343 GPU-hours |
+| PowerSlider style | 55.6 | 51 of 54 | 1.13 x | 1.00 x | 23,165 GPU-hours |
 | Ebb, simple controller | 51.8 | 54 of 54 | 1.04 x | 1.00 x | 23,064 GPU-hours |
+| Emerald AI style | 48.7 | 45 of 54 | 1.02 x | 1.00 x | 20,441 GPU-hours |
+| Same cap for everyone | 47.2 | 38 of 54 | 3.35 x | 1.00 x | 14,998 GPU-hours |
+| POLCA style | 23.9 | 33 of 54 | 3.48 x | 1.00 x | 17,078 GPU-hours |
 | Stop everything that can wait | 0.0 | 26 of 54 | 0.96 x | 1.28 x | 38,644 GPU-hours |
 | Do nothing | 0.0 | 0 of 54 | 1.00 x | 1.00 x | 0 GPU-hours |
 <!-- end of cuts -->
@@ -33,8 +38,11 @@ event, against the highest without it.
 | Same time yesterday | 0.0 | 49.8% | 100.4% |
 <!-- end of promises -->
 
-The controllers by Ebb are the planner and the simple one. The others are there to compare with: one stops all work
-that can wait, and one ignores the grid. A row can be reproduced with one command, which is
+"With agreed slowdowns" means that users have [accepted somewhat slower
+answers](planning.md#if-users-agree-to-slower-answers) during a grid event. The rows in the style of others are our versions of
+published ideas and not their authors' programs. [This page](rivals.md) says what was kept and what is missing, and
+where they beat Ebb. Two rows are only there to compare with: one stops all work that can wait, and one ignores the
+grid. A row can be reproduced with one command, which is
 [below](#reproduce-a-result).
 
 ## Contest 1: keep the limit
@@ -50,9 +58,9 @@ sees only what an operator could measure, once in every simulated second.
 | `trains` | the same, and 1,024 GPUs that train models in two jobs | 15%, 30%, 45% |
 | `battery` | the same as `trains`, and a battery of 250 kW for 15 minutes | 15%, 30%, 45% |
 
-**The events.** Every cut is called at five moments of the recorded days, which makes 45 events. In nine more,
-something happens after 20 minutes: a tenth of the servers break, or the grid asks for a tenth more, or a training
-job stops listening.
+**The events.** Every cut is called at five moments of the recorded days, which makes 45 events. Nine more
+have a surprise: a tenth of the servers break after 20 minutes, or the grid asks for a tenth more after 20 minutes,
+or one training job does nothing that it is told.
 
 **The score** of an event is 0 unless all of this is true:
 
@@ -145,7 +153,7 @@ recording, other than what the benchmark tells them. That is also why the source
 ## Reproduce a result
 
 ```sh
-ebb bench cuts ebb:planner          # or ebb:simple, ebb:everything, ebb:nothing
+ebb bench cuts ebb:planner          # or agreed, simple, powerslider, tiers, uniform, polca, everything, nothing
 ebb bench promises ebb:ebb          # or ebb:forecast, ebb:yesterday
 ```
 
@@ -153,6 +161,8 @@ ebb bench promises ebb:ebb          # or ebb:forecast, ebb:yesterday
 
 - Ebb's authors chose the events and the rules. The hours were not used to develop Ebb, but the sites are the ones
   that it was built for. If you think that a rule is unfair, open an issue.
+- The score does not see how much slower answers become, as long as they stay within the rules. The column with urgent
+  requests does.
 - The servers, models and power curves are those of one kind of GPU. A controller that does well here still has to be
   tested on real machines.
 - A new version of the events or of the rules gets a new number, and old results are not compared with new ones. This

@@ -103,6 +103,10 @@ class Operator:
         site = SiteConfig(simulated, training, building, battery)
         settings = SiteControllerConfig()
         settings.plan_ahead = config.plan_ahead and bool(training or building or battery)
+        limits = settings.serving.limits
+        limits.urgent_agreed = config.agreed_slowdown.urgent
+        limits.standard_agreed = config.agreed_slowdown.standard
+        limits.flexible_agreed = config.agreed_slowdown.flexible
         settings.plan_in_background = True  # Requests must not wait for it.
         self._controller = SiteController(settings, site)
         self._passing_on: asyncio.Future[None] | None = None

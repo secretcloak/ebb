@@ -76,6 +76,23 @@ Hardly. The planner expects as many requests as now. With Ebb's [forecast](forec
 knowledge of the hour ahead, it saved at most 0.1% more on average, in 18 simulated events with an earlier version. Traffic changes
 little within an hour, and a new plan comes every 30 seconds.
 
+## If users agree to slower answers
+
+Normally Ebb keeps answers as fast as it can and lets flexible requests wait. If users have agreed that answers may
+take somewhat longer during a grid event, there is a much better way: move the requests closer together on fewer
+servers, slow the GPUs a little, and switch the other servers off. A server draws much of its power even when it has
+little to do, so this saves far more than slower GPUs alone. Ebb learned it from [a rival](rivals.md).
+
+```toml
+[agreed_slowdown]   # In the settings of the gateway. 1 is the default and means: not slower than now.
+urgent = 1.1
+standard = 1.4
+flexible = 4
+```
+
+Ebb goes only as far towards these limits as the event needs. In [the benchmark](benchmark.md) these three numbers
+saved 38% of the work that otherwise had to wait, and the slowest 1% of urgent requests took 1.10 times as long at worst.
+
 ## In a real data center
 
 The gateway plans if its [settings](../examples/gateway.toml) name a training job, a building or a battery. With

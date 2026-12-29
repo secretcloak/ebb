@@ -370,6 +370,7 @@ NB_MODULE(_engine, m) {
       .def_ro("pooled", &ebb::Plan::pooled)
       .def_ro("urgent_servers", &ebb::Plan::urgent_servers)
       .def_ro("standard_servers", &ebb::Plan::standard_servers)
+      .def_ro("urgent_clock", &ebb::Plan::urgent_clock)
       .def_ro("standard_clock", &ebb::Plan::standard_clock)
       .def_ro("flexible_servers", &ebb::Plan::flexible_servers)
       .def_ro("flexible_clock", &ebb::Plan::flexible_clock)
@@ -386,7 +387,10 @@ NB_MODULE(_engine, m) {
       .def_rw("flexible_slowdown", &ebb::PlanLimits::flexible_slowdown)
       .def_rw("most_reading_share", &ebb::PlanLimits::most_reading_share)
       .def_rw("most_running", &ebb::PlanLimits::most_running)
-      .def_rw("standard_from", &ebb::PlanLimits::standard_from);
+      .def_rw("standard_from", &ebb::PlanLimits::standard_from)
+      .def_rw("urgent_agreed", &ebb::PlanLimits::urgent_agreed)
+      .def_rw("standard_agreed", &ebb::PlanLimits::standard_agreed)
+      .def_rw("flexible_agreed", &ebb::PlanLimits::flexible_agreed);
 
   nb::class_<ebb::Planner>(m, "Planner", "Weighs ways to run a fleet within a power limit.")
       .def(nb::init<const ebb::Hardware&, const ebb::PlanLimits&, int>(), "hardware"_a, "limits"_a,

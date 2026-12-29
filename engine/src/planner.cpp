@@ -13,7 +13,8 @@ constexpr auto kStandard = static_cast<std::size_t>(Priority::kStandard);
 constexpr auto kFlexible = static_cast<std::size_t>(Priority::kFlexible);
 
 constexpr double kMostEffort = 3.0;
-constexpr std::array<double, 6> kClocks = {1.0, 0.9, 0.8, 0.7, 0.6, 0.5};
+constexpr double kRoomForChance = 1.2;
+constexpr double kDearestServer = 3000;  // Watts. At this price only the fastest clocks pay off.
 
 // Rises from 0 to 1 as `x` goes from `from` to `to`.
 double ramp(double x, double from, double to) {
@@ -86,13 +87,12 @@ Plan Planner::normal(const std::array<Demand, kPriorities>& demand) const {
 
 // The number of servers and the clock that do the work with the least power, without letting the
 // time per token grow beyond `slowdown` times normal.
-Planner::Pool Planner::smallest_pool(const Demand& demand, double normal_token_seconds,
-                                     double slowdown, double slowest_clock) const {
-  Pool best;
-  if (demand.requests <= 0.0) return best;
+Planner::Menu Planner::pools(const Demand& demand, double normal_token_seconds, double slowdown,
+                             double slowest_clock) const {
+  Menu menu;
+  if (demand.requests <= 0.0) return menu;
   const double limit = normal_token_seconds * slowdown * (1.0 + 1e-9);
-  bool found = false;
-  for (const double clock : kClocks) {
+  for (const double clock : kPoolClocks) {
     if (clock < slowest_clock) break;
     const auto good_enough = [&](int n) {
       const PoolForecast f = forecast_pool(hardware_, demand, n, clock);
@@ -107,18 +107,36 @@ Planner::Pool Planner::smallest_pool(const Demand& demand, double normal_token_s
       (good_enough(middle) ? high : low) = middle;
     }
     const PoolForecast f = forecast_pool(hardware_, demand, high, clock);
-    const double watts = high * (f.watts - hardware_.idle_watts);
-    if (!found || watts < best.watts) {
-      best = {high, clock, watts, f.token_seconds / normal_token_seconds};
-      found = true;
+    menu.pools[menu.count++] = {high, clock, high * (f.watts - hardware_.idle_watts),
+                                f.token_seconds / normal_token_seconds};
+  }
+  if (menu.count == 0) {
+    const PoolForecast f = forecast_pool(hardware_, demand, servers_, 1.0);
+    menu.pools[menu.count++] = {servers_, 1.0, servers_ * (f.watts - hardware_.idle_watts),
+                                f.keeps_up ? f.token_seconds / normal_token_seconds : 10.0};
+  }
+  return menu;
+}
+
+Planner::Pool Planner::Menu::cheapest(double server_watts) const {
+  Pool best;
+  for (std::size_t i = 0; i < count; ++i) {
+    const Pool& pool = pools[i];
+    if (i == 0 ||
+        pool.watts + server_watts * pool.servers < best.watts + server_watts * best.servers) {
+      best = pool;
     }
   }
-  if (!found) {
-    const PoolForecast f = forecast_pool(hardware_, demand, servers_, 1.0);
-    best = {servers_, 1.0, servers_ * (f.watts - hardware_.idle_watts),
-            f.keeps_up ? f.token_seconds / normal_token_seconds : 10.0};
-  }
   return best;
+}
+
+Planner::Pool Planner::smallest_pool(const Demand& demand, double normal_token_seconds,
+                                     double slowdown, double slowest_clock) const {
+  return pools(demand, normal_token_seconds, slowdown, slowest_clock).cheapest(0);
+}
+
+bool Planner::users_agreed() const {
+  return std::max({limits_.urgent_agreed, limits_.standard_agreed, limits_.flexible_agreed}) > 1.0;
 }
 
 double Planner::normal_token_seconds(const std::array<Demand, kPriorities>& demand) const {
@@ -135,6 +153,7 @@ Plan Planner::combine(const Pool& urgent, const Pool& standard, const Pool& flex
   plan.urgent_servers = std::max(1, urgent.servers);
   plan.standard_servers = std::max(1, standard.servers);
   plan.flexible_servers = flexible.servers;
+  plan.urgent_clock = urgent.clock;
   plan.standard_clock = standard.clock;
   plan.flexible_clock = flexible.clock;
   plan.urgent_slowdown = urgent.slowdown;
@@ -142,11 +161,13 @@ Plan Planner::combine(const Pool& urgent, const Pool& standard, const Pool& flex
   plan.watts = urgent.watts + standard.watts + flexible.watts + servers_ * hardware_.idle_watts;
 
   const int wanted = plan.urgent_servers + plan.standard_servers + plan.flexible_servers;
-  if (wanted > servers_) {
+  plan.crowded = wanted > servers_;
+  if (plan.crowded) {
     const double share = static_cast<double>(servers_) / wanted;
     plan.standard_servers = std::max(1, static_cast<int>(plan.standard_servers * share));
     plan.flexible_servers = static_cast<int>(plan.flexible_servers * share);
     plan.urgent_servers = servers_ - plan.standard_servers - plan.flexible_servers;
+    plan.urgent_clock = 1.0;
     plan.standard_clock = 1.0;
     plan.flexible_clock = 1.0;
     plan.urgent_slowdown /= share;
@@ -161,28 +182,91 @@ Plan Planner::at_effort(const std::array<Demand, kPriorities>& demand, double ef
                         int asleep) const {
   const double normal = normal_token_seconds(demand);
   const double held = ramp(effort, 0.0, 1.0);
-  const double flexible_slowdown = 1.0 + (limits_.flexible_slowdown - 1.0) * held;
-  const double standard_slowdown =
-      1.0 + (limits_.standard_slowdown - 1.0) * ramp(effort, limits_.standard_from, 2.0);
-  const double urgent_slowdown = 1.0 + (limits_.urgent_slowdown - 1.0) * ramp(effort, 1.0, 3.0);
+  const auto between = [&](double agreed, double most, double part) {
+    agreed = 1.0 + (agreed - 1.0) * ramp(effort, -1.0, 0.0);
+    return agreed + std::max(0.0, most - agreed) * part;
+  };
+  const double flexible_slowdown =
+      between(limits_.flexible_agreed, limits_.flexible_slowdown, held);
+  const double standard_slowdown = between(limits_.standard_agreed, limits_.standard_slowdown,
+                                           ramp(effort, limits_.standard_from, 2.0));
+  const double urgent_slowdown =
+      between(limits_.urgent_agreed, limits_.urgent_slowdown, ramp(effort, 1.0, 3.0));
+  const bool slow_standard = effort > limits_.standard_from || limits_.standard_agreed > 1.0;
 
-  Plan plan = combine(
-      smallest_pool(demand[kUrgent], normal, urgent_slowdown, 1.0),
-      smallest_pool(demand[kStandard], normal, standard_slowdown,
-                    effort > limits_.standard_from ? 0.5 : 1.0),
-      smallest_pool(demand[kFlexible] * (1.0 - held), normal, flexible_slowdown, 0.5), asleep);
+  const Menu urgent =
+      pools(demand[kUrgent], normal, urgent_slowdown, limits_.urgent_agreed > 1.0 ? 0.5 : 1.0);
+  const Menu standard =
+      pools(demand[kStandard], normal, standard_slowdown, slow_standard ? 0.5 : 1.0);
+  const Menu flexible = pools(demand[kFlexible] * (1.0 - held), normal, flexible_slowdown, 0.5);
+  const auto with = [&](double server_watts) {
+    return combine(urgent.cheapest(server_watts), standard.cheapest(server_watts),
+                   flexible.cheapest(server_watts), asleep);
+  };
+  Plan plan;
+  if (users_agreed()) {
+    // Slow clocks need more servers, and there are only so many. So a server has a price, at least
+    // the power that it would save asleep, and it rises until the pools fit.
+    double low = hardware_.idle_watts - hardware_.sleeping_watts;
+    plan = with(low);
+    if (plan.crowded) {
+      double high = kDearestServer;
+      plan = with(high);
+      for (int i = 0; i < 8 && !plan.crowded; ++i) {
+        const double middle = 0.5 * (low + high);
+        const Plan next = with(middle);
+        (next.crowded ? low : high) = middle;
+        if (!next.crowded) plan = next;
+      }
+    }
+    if (effort < 0 || plan.crowded) spread(demand, normal, std::max(0.0, -effort), asleep, plan);
+  } else {
+    plan = with(0);
+  }
   plan.effort = effort;
-  plan.flexible_per_second = demand[kFlexible].requests * (1.0 - held);
+  // If only as many as usual may start, chance alone makes the line longer and longer.
+  const double room = users_agreed() && held == 0.0 ? kRoomForChance : 1.0;
+  plan.flexible_per_second = demand[kFlexible].requests * (1.0 - held) * room;
   return plan;
+}
+
+// Gives this share of the unused servers back to the pools, and works out what that takes.
+void Planner::spread(const std::array<Demand, kPriorities>& demand, double normal, double share,
+                     int asleep, Plan& plan) const {
+  const int used = plan.urgent_servers + plan.standard_servers + plan.flexible_servers;
+  const double wider = 1.0 + share * (servers_ - used) / used;
+  double watts = servers_ * hardware_.idle_watts;
+  int left = servers_;
+  const auto widen = [&](Priority priority, int& servers, double clock) {
+    if (servers == 0) return 1.0;
+    servers = std::min(left, static_cast<int>(servers * wider));
+    left -= servers;
+    const PoolForecast f =
+        forecast_pool(hardware_, demand[static_cast<std::size_t>(priority)], servers, clock);
+    watts += servers * (f.watts - hardware_.idle_watts);
+    return f.token_seconds / normal;
+  };
+  plan.urgent_slowdown = widen(Priority::kUrgent, plan.urgent_servers, plan.urgent_clock);
+  plan.standard_slowdown = widen(Priority::kStandard, plan.standard_servers, plan.standard_clock);
+  widen(Priority::kFlexible, plan.flexible_servers, plan.flexible_clock);
+  plan.watts = watts - std::min(asleep, left) * (hardware_.idle_watts - hardware_.sleeping_watts);
+}
+
+int Planner::flexible_servers(const std::array<Demand, kPriorities>& demand) const {
+  Planner strict = *this;
+  strict.limits_.urgent_agreed = strict.limits_.standard_agreed = 1.0;
+  strict.limits_.flexible_agreed = 1.0;
+  return strict.at_effort(demand, 0, 0).flexible_servers;
 }
 
 Plan Planner::within(const std::array<Demand, kPriorities>& demand, double watts,
                      int asleep) const {
-  Plan best = at_effort(demand, 0.0, asleep);
+  const double least = users_agreed() ? -1.0 : 0.0;
+  Plan best = at_effort(demand, least, asleep);
   if (best.watts <= watts) return best;
   best = at_effort(demand, kMostEffort, asleep);
   if (best.watts > watts) return best;
-  double low = 0.0;  // Too much power.
+  double low = least;  // Too much power.
   double high = kMostEffort;
   for (int i = 0; i < 12; ++i) {
     const double middle = 0.5 * (low + high);

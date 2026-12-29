@@ -85,3 +85,53 @@ TEST_CASE("catching up starts more held work when there is more room") {
   CHECK(roomy.watts <= 1.05 * normal);
   CHECK(roomy.urgent_slowdown <= 1.01);
 }
+
+namespace {
+
+ebb::PlanLimits agreement() {
+  ebb::PlanLimits limits;
+  limits.urgent_agreed = 1.1;
+  limits.standard_agreed = 1.4;
+  limits.flexible_agreed = 4.0;
+  return limits;
+}
+
+}  // namespace
+
+TEST_CASE("slowdowns that users agreed to save power before any request has to wait") {
+  const Planner planner({}, agreement(), kServers);
+  const double usual = planner.normal(kBusy).watts;
+  double last = 1.02 * usual;
+  CHECK(planner.at_effort(kBusy, -1, 0).watts > 0.9 * usual);
+  for (int i = -10; i <= 0; ++i) {
+    const Plan plan = planner.at_effort(kBusy, i / 10.0, 0);
+    CAPTURE(i);
+    CHECK(plan.watts <= 1.05 * last);  // Near a normal day, one more pool can cost a little.
+    CHECK(plan.urgent_slowdown <= 1.1 + 1e-6);
+    CHECK(plan.standard_slowdown <= 1.4 + 1e-6);
+    CHECK(plan.flexible_per_second > kBusy[2].requests);
+    CHECK(pooled(plan) <= kServers);
+    last = plan.watts;
+  }
+  CHECK(last < 0.9 * Planner({}, {}, kServers).at_effort(kBusy, 0, 0).watts);
+}
+
+TEST_CASE("a plan slows answers no more than it must") {
+  const Planner planner({}, agreement(), kServers);
+  const double least = planner.at_effort(kBusy, -1, 0).watts;
+  const double most = planner.at_effort(kBusy, 0, 0).watts;
+  const Plan plan = planner.within(kBusy, 0.5 * (least + most), 0);
+  CHECK(plan.effort > -1);
+  CHECK(plan.effort < 0);
+  CHECK(plan.watts <= 0.5 * (least + most));
+  CHECK(plan.watts > 0.95 * 0.5 * (least + most));
+}
+
+TEST_CASE("without an agreement there is nothing below effort zero") {
+  const Planner planner({}, {}, kServers);
+  CHECK(planner.at_effort(kBusy, -1, 0).watts == planner.at_effort(kBusy, 0, 0).watts);
+  CHECK(planner.within(kBusy, 1e9, 0).effort == 0);
+  // What it costs to let flexible requests wait does not depend on an agreement either.
+  CHECK(planner.flexible_servers(kBusy) ==
+        Planner({}, agreement(), kServers).flexible_servers(kBusy));
+}
