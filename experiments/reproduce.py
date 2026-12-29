@@ -1,8 +1,8 @@
 """Runs the experiments again and compares their results with the published ones.
 
     pip install -e '.[experiments,network]'
-    python experiments/reproduce.py --quick          # what takes a few minutes in all
-    python experiments/reproduce.py                  # everything, for a few hours on four cores
+    python experiments/reproduce.py --quick          # what is done within a minute
+    python experiments/reproduce.py                  # everything, 4.5 hours on four cores
     python experiments/reproduce.py market benchmark-simple
 
 The simulator gives the same bits on every machine, so the files have to be the same to the last
@@ -43,7 +43,7 @@ class Experiment:
     files: dict[str, str] = field(default_factory=dict)  # In {out}, and the published one.
     prints: str | None = None  # The published file with what it prints.
     needs: list[str] = field(default_factory=list)  # Published files to put next to the new ones.
-    minutes: float = 1  # On four cores.
+    minutes: float = 1  # On one of GitHub's machines with four cores.
 
 
 def _script(name: str, *arguments: str) -> list[str]:
@@ -82,29 +82,29 @@ def _bench(contest: str, entry: str, minutes: float) -> Experiment:
 
 EXPERIMENTS = [
     _printed("calibration", "calibrate", "how close the simulated server is", minutes=0.1),
-    _printed("forecasts", "forecast_errors", "forecasts of traffic", REPLAY, minutes=2),
+    _printed("forecasts", "forecast_errors", "forecasts of traffic", REPLAY, minutes=0.2),
     Experiment(
         "usual-power",
         "five days without any event",
         _script("usual_power", REPLAY, "{out}/usual-power.csv"),
         {"usual-power.csv": USUAL},
-        minutes=5,
+        minutes=2.5,
     ),
     Experiment(
         "deepest-cut",
         "the largest cut at any time of the five days",
         _script("deepest_cut", REPLAY, "{out}/deepest-cut.csv"),
         {"deepest-cut.csv": HELD},
-        minutes=5,
+        minutes=1.5,
     ),
     _printed("promises", "promises", "promises an hour ahead", REPLAY, HELD, minutes=0.2),
-    _printed("first-controller", "first_controller", "the first controller", REPLAY, minutes=8),
+    _printed("first-controller", "first_controller", "the first controller", REPLAY, minutes=3),
     Experiment(
         "grid-events",
         "198 events, each promised an hour ahead",
         _script("grid_events", "run", REPLAY, HELD, "{out}"),
         {name: f"{RESULTS}/{name}" for name in ("grid-events.csv", "grid-events-power.csv")},
-        minutes=30,
+        minutes=25,
     ),
     Experiment(
         "settlement",
@@ -115,24 +115,24 @@ EXPERIMENTS = [
         prints=f"{RESULTS}/printed/settlement.txt",
         minutes=0.2,
     ),
-    _events("training", "training jobs that step back", 20),
-    _events("cooling", "cooling that follows the machines", 15),
-    _events("battery", "a battery next to the machines", 15),
-    _events("planning", "planning the whole event ahead", 30),
-    _events("sharing", "sites that answer requests for each other", 30),
+    _events("training", "training jobs that step back", 11),
+    _events("cooling", "cooling that follows the machines", 22),
+    _events("battery", "a battery next to the machines", 20),
+    _events("planning", "planning the whole event ahead", 23),
+    _events("sharing", "sites that answer requests for each other", 17),
     Experiment(
         "pool",
         "one promise for several sites",
         _script("pool_events", REPLAY, HELD, "{out}/pool-promises.csv", "{out}/pool-events.csv"),
         {name: f"{RESULTS}/{name}" for name in ("pool-promises.csv", "pool-events.csv")},
-        minutes=20,
+        minutes=7,
     ),
     Experiment(
         "hosting",
         "how large a data center each place of the network can carry",
         _script("hosting_capacity", NETWORK, "{out}/hosting-capacity.csv"),
         {"hosting-capacity.csv": f"{RESULTS}/hosting-capacity.csv"},
-        minutes=15,
+        minutes=24,
     ),
     Experiment(
         "overload",
@@ -145,7 +145,7 @@ EXPERIMENTS = [
             "{out}/overload-events.csv",
         ),
         {"overload-events.csv": f"{RESULTS}/overload-events.csv"},
-        minutes=20,
+        minutes=22,
     ),
     Experiment(
         "market",
@@ -159,17 +159,17 @@ EXPERIMENTS = [
             f"market-{part}.csv": f"{RESULTS}/market-{part}.csv"
             for part in ("offers", "events", "lies")
         },
-        minutes=60,
+        minutes=22,
     ),
     Experiment(
         "penalties",
         "what a site promises that only wants to earn",
         _script("penalties", REPLAY, HELD, "{out}/penalties.csv"),
         {"penalties.csv": f"{RESULTS}/penalties.csv"},
-        minutes=1,
+        minutes=0.1,
     ),
     *(
-        _bench(contest, path.stem, 25 if contest == "cuts" else 0.3)
+        _bench(contest, path.stem, 7 if contest == "cuts" else 0.2)
         for contest in ("promises", "cuts")
         for path in sorted((ROOT / "benchmark/results" / contest).glob("*.json"))
     ),
@@ -226,7 +226,7 @@ def run(experiment: Experiment, out: Path) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("names", nargs="*", metavar="name", help="only these experiments")
-    parser.add_argument("--quick", action="store_true", help="those of up to two minutes")
+    parser.add_argument("--quick", action="store_true", help="those of up to a minute")
     parser.add_argument(
         "--list", action="store_true", help="say what there is and how long it takes"
     )
@@ -237,7 +237,7 @@ def main() -> int:
     chosen = [
         e
         for e in EXPERIMENTS
-        if (not args.names or e.name in args.names) and (not args.quick or e.minutes <= 2)
+        if (not args.names or e.name in args.names) and (not args.quick or e.minutes <= 1)
     ]
     if args.list:
         for e in chosen:
