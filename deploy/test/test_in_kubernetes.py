@@ -48,10 +48,14 @@ def tunnel(target: str) -> Iterator[str]:
         port = probe.getsockname()[1]
     process = subprocess.Popen(["kubectl", "-n", "ebb", "port-forward", target, f"{port}:http"])
     try:
-        for _ in range(100):
+        # It took more than ten seconds on a busy machine once.
+        for _ in range(600):
             with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", port)):
                 break
+            assert process.poll() is None, "kubectl gave up on the way into the cluster"
             time.sleep(0.1)
+        else:
+            raise TimeoutError(f"no way to {target} after a minute")
         yield f"http://127.0.0.1:{port}"
     finally:
         process.terminate()
