@@ -27,6 +27,7 @@ from ebb._engine import (
     TrainingSeen,
 )
 from ebb.bench.protocol import PRIORITIES, Json, serve
+from ebb.bench.rivals import RIVALS
 from ebb.forecast import DAY, Load
 from ebb.promise import PowerModel, PromiseEngine, Service
 
@@ -93,11 +94,15 @@ def _as_json(orders: SiteOrders, battery: bool) -> Json:
     return out
 
 
-def _ebb(plan_ahead: bool) -> Callable[[Json], Step]:
+def _ebb(
+    plan_ahead: bool, agreed: tuple[float, float, float] = (1, 1, 1)
+) -> Callable[[Json], Step]:
     def make(message: Json) -> Step:
         site = site_of(message)
         config = SiteControllerConfig()
         config.plan_ahead = plan_ahead
+        limits = config.serving.limits
+        limits.urgent_agreed, limits.standard_agreed, limits.flexible_agreed = agreed
         controller = SiteController(config, site)
         settings = Settings()
         target: float | None = None
@@ -130,6 +135,10 @@ def _ebb(plan_ahead: bool) -> Callable[[Json], Step]:
         return step
 
     return make
+
+
+def _rival(make: Callable[[SiteConfig], Step]) -> Callable[[Json], Step]:
+    return lambda message: make(site_of(message))
 
 
 def nothing(_: Json) -> Step:
@@ -204,9 +213,11 @@ PROMISES: dict[str, Callable[[Json], Step]] = {
 }
 ENTRIES: dict[str, Callable[[Json], Step]] = {
     "planner": _ebb(plan_ahead=True),
+    "agreed": _ebb(plan_ahead=True, agreed=(1.1, 1.4, 4.0)),
     "simple": _ebb(plan_ahead=False),
     "everything": everything,
     "nothing": nothing,
+    **{name: _rival(make) for name, make in RIVALS.items()},
 }
 
 if __name__ == "__main__":

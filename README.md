@@ -132,6 +132,12 @@ line.
 **Think you can do better?** [Ebb Bench](docs/benchmark.md) is an open test for controllers like this one: 54
 emergencies, the same for everyone, and a protocol of a few lines of JSON that any language can speak.
 
+**How does it compare?** We [rebuilt three published controllers](docs/rivals.md) from their papers, by
+Microsoft, by Emerald AI and by the authors of PowerSlider, and ran them through the same 54 emergencies. They
+beat Ebb's planner on small cuts, so Ebb learned from them. If users agree to slightly slower answers during an
+event, it now scores 78 of 100, and the best of the rivals 56. These are our versions of their ideas and not
+their programs, and all of it is simulated.
+
 **How close is the simulation?** Its power model was fitted to one set of published measurements of a
 real server with four H100 GPUs, then tested on 57 runs that it had not seen. The average error was
 4.6% and the worst was 8.6%. [The details](docs/assumptions.md#speed-and-power-of-a-server) also list

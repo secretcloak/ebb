@@ -12,6 +12,7 @@ from ebb._engine import Replay
 from ebb.bench import promises, run
 from ebb.bench.entries import ENTRIES, PROMISES, site_of
 from ebb.bench.protocol import EntryError, Function, Json, Orders, Program, describe
+from ebb.bench.rivals import RIVALS
 from ebb.bench.scenarios import SITES, Scenario, scenarios
 
 ROOT = Path(__file__).parents[1]
@@ -71,10 +72,15 @@ def test_a_site_without_a_battery() -> None:
 
 
 def test_ebb_keeps_a_limit_and_doing_nothing_does_not(replay: Replay) -> None:
-    ebb, nothing = (
+    ebb, agreed, nothing = (
         run.play(replay, BATTERY, lambda first, n=name: Function(ENTRIES[n], first))
-        for name in ("planner", "nothing")
+        for name in ("planner", "agreed", "nothing")
     )
+    # If users agreed to somewhat slower answers, much less has to wait.
+    assert agreed.kept
+    assert agreed.postponed_gpu_hours < 0.7 * ebb.postponed_gpu_hours
+    assert 1.02 < agreed.urgent_slowdown < 1.15
+    assert 1.1 < agreed.standard_slowdown < 1.5
     assert ebb.kept
     assert ebb.problem is None
     assert 30 < ebb.score < 100
@@ -159,5 +165,14 @@ def test_ebb_promises_what_past_errors_allow(replay: Replay) -> None:
 
 
 def test_the_published_tables_match_the_results() -> None:
-    page = ROOT / "docs/benchmark.md"
-    assert table.fill(page.read_text()) == page.read_text()
+    for path, tables in table.PAGES.items():
+        assert table.fill(path.read_text(), tables) == path.read_text()
+
+
+@pytest.mark.parametrize("name", sorted(RIVALS))
+def test_a_rival_keeps_a_small_cut(replay: Replay, name: str) -> None:
+    event = Scenario("trains", 0.15, 9)
+    outcome = run.play(replay, event, lambda first: Function(ENTRIES[name], first))
+    assert outcome.problem is None
+    assert outcome.kept
+    assert outcome.score > 30

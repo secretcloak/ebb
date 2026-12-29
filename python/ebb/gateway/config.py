@@ -126,6 +126,25 @@ class BatterySettings:
 
 
 @dataclass(frozen=True)
+class AgreedSlowdown:
+    """How many times longer answers may take during an event, because users agreed to it."""
+
+    urgent: float = 1.0
+    standard: float = 1.0
+    flexible: float = 1.0
+
+    def __post_init__(self) -> None:
+        for field in fields(self):
+            value = getattr(self, field.name)
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not 1 <= value <= 10
+            ):
+                raise ValueError(f"agreed_slowdown.{field.name} has to be a number from 1 to 10")
+
+
+@dataclass(frozen=True)
 class Config:
     servers: tuple[ServerConfig, ...] = ()
     clients: tuple[Client, ...] = ()  # If there are none, anyone may send requests.
@@ -140,6 +159,7 @@ class Config:
     battery: BatterySettings | None = None
     battery_key: str | None = None  # The controls of the battery identify themselves with it.
     plan_ahead: bool = True  # Where there is more than AI servers. Otherwise it changes nothing.
+    agreed_slowdown: AgreedSlowdown = AgreedSlowdown()
     default_priority: Priority = Priority.URGENT
     grid: GridConfig | None = None
     cluster: ClusterConfig | None = None  # Look for servers in Kubernetes.
@@ -200,6 +220,7 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
             "battery",
             "battery_key_env",
             "plan_ahead",
+            "agreed_slowdown",
             "default_priority",
             "openadr",
             "kubernetes",
@@ -252,6 +273,8 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
     if (entry := table.get("battery")) is not None:
         _known(entry, {field.name for field in fields(BatterySettings)}, "battery")
         battery = BatterySettings(**entry)
+    agreed = table.get("agreed_slowdown", {})
+    _known(agreed, {field.name for field in fields(AgreedSlowdown)}, "agreed_slowdown")
     cluster = None
     if (entry := table.get("kubernetes")) is not None:
         names = {"servers", "namespace", "server_port", "agents", "agent_port", "agent_namespace"}
@@ -271,6 +294,7 @@ def parse(text: str, environment: Mapping[str, str] = os.environ) -> Config:
         battery=battery,
         battery_key=secret(table["battery_key_env"]) if "battery_key_env" in table else None,
         plan_ahead=_yes_or_no(table, "plan_ahead", True),
+        agreed_slowdown=AgreedSlowdown(**agreed),
         default_priority=parse_priority(table.get("default_priority", "urgent")),
         grid=grid,
         cluster=cluster,

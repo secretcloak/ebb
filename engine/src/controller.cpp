@@ -71,7 +71,7 @@ double Controller::target_for(double effort, int asleep, double traffic) const {
 }
 
 double Controller::flexible_gpus(double traffic) const {
-  return gpus_ * planner_.at_effort(scaled(demand_, traffic), 0, 0).flexible_servers;
+  return gpus_ * planner_.flexible_servers(scaled(demand_, traffic));
 }
 
 double Controller::waiting_gpus() const {
@@ -136,6 +136,7 @@ Settings Controller::use(const Observation& seen, const Plan& plan) {
   settings.urgent_servers = plan.urgent_servers;
   settings.standard_servers = plan.standard_servers;
   settings.flexible_servers = plan.flexible_servers;
+  settings.urgent_clock = plan.urgent_clock;
   settings.standard_clock = plan.standard_clock;
   settings.flexible_clock = plan.flexible_clock;
   settings.draining_clock = kDrainingClock;
@@ -179,6 +180,7 @@ void Controller::each_number(Self& self, Visit visit) {
   visit(self.plan_.urgent_servers);
   visit(self.plan_.standard_servers);
   visit(self.plan_.flexible_servers);
+  visit(self.plan_.urgent_clock);
   visit(self.plan_.standard_clock);
   visit(self.plan_.flexible_clock);
   visit(self.plan_.flexible_per_second);

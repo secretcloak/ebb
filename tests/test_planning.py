@@ -7,7 +7,7 @@ import pytest
 from ebb._engine import BatteryConfig, BuildingConfig, Phase, Replay, TrainingJobConfig
 from ebb.events import EventResult, run_event
 from ebb.forecast import work_ahead
-from ebb.gateway.config import BatterySettings, parse
+from ebb.gateway.config import AgreedSlowdown, BatterySettings, parse
 from gateway_rig import rig, until
 
 REPLAY = Path(__file__).parents[1] / "data/replays/azure-2024.ebbr"
@@ -68,9 +68,22 @@ def test_the_gateway_plans_where_there_is_more_than_servers() -> None:
     assert not asyncio.run(main(False))
 
 
+SERVERS = "".join(f"[[servers]]\nurl = 'http://10.0.0.{i}:8000'\n" for i in (1, 2))
+
+
 def test_the_settings_say_whether_to_plan() -> None:
-    servers = "".join(f"[[servers]]\nurl = 'http://10.0.0.{i}:8000'\n" for i in (1, 2))
+    servers = SERVERS
     assert parse(servers).plan_ahead
     assert not parse(f"plan_ahead = false\n{servers}").plan_ahead
     with pytest.raises(ValueError, match="true or false"):
         parse(f"plan_ahead = 'no'\n{servers}")
+
+
+def test_the_settings_say_what_users_agreed_to() -> None:
+    assert parse(SERVERS).agreed_slowdown == AgreedSlowdown(1, 1, 1)
+    told = parse(f"{SERVERS}[agreed_slowdown]\nurgent = 1.1\nstandard = 1.4\nflexible = 4\n")
+    assert told.agreed_slowdown == AgreedSlowdown(1.1, 1.4, 4)
+    with pytest.raises(ValueError, match="number from 1 to 10"):
+        parse(f"{SERVERS}[agreed_slowdown]\nurgent = 0.9\n")
+    with pytest.raises(ValueError, match="quick"):
+        parse(f"{SERVERS}[agreed_slowdown]\nquick = 2\n")

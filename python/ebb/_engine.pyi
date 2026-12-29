@@ -256,6 +256,8 @@ class Plan:
     @property
     def flexible_servers(self) -> int: ...
     @property
+    def urgent_clock(self) -> float: ...
+    @property
     def standard_clock(self) -> float: ...
     @property
     def flexible_clock(self) -> float: ...
@@ -277,6 +279,9 @@ class PlanLimits:
     most_reading_share: float
     most_running: float
     standard_from: float
+    urgent_agreed: float
+    standard_agreed: float
+    flexible_agreed: float
     def __init__(self) -> None: ...
 
 class Planner:
