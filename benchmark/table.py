@@ -32,7 +32,7 @@ def cuts(results: Results) -> Iterator[str]:
         yield (
             f"| {r['entry']} | {r['score']:.1f} | {r['kept']} of {r['events']} "
             f"| {r['worst_urgent_slowdown']:.2f} x | {r['worst_rebound']:.2f} x "
-            f"| {r['postponed_gpu_hours']:,.0f} GPU-hours |"
+            f"| {int(r['postponed_gpu_hours'] + 0.5):,} GPU-hours |"
         )
 
 

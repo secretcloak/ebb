@@ -1,0 +1,84 @@
+# Sources of the paper, in the format of Hayagriva.
+powerslider:
+  type: article
+  title: "PowerSlider: Exploiting Phase Asymmetry for LLM Serving under Demand Response"
+  author: ["Li, Yueying", "Chen, Jiayang", "Chen, Yuanfan", "Han, Leo", "Qiu, Haoran", "Choukse, Esha", "Fonseca, Rodrigo", "Gupta, Udit"]
+  date: 2026
+  serial-number: { arxiv: "2608.21719" }
+  url: https://arxiv.org/abs/2608.21719
+  parent: { type: repository, title: arXiv }
+emerald:
+  type: article
+  title: "Turning AI Data Centers into Grid-Interactive Assets: Results from a Field Demonstration in Phoenix, Arizona"
+  author: ["Colangelo, Philip", "Coskun, Ayse K.", "Megrue, Jack", "Roberts, Ciaran", "Sengupta, Shayan", "Sivaram, Varun", "Tiao, Ethan", "Vijaykar, Aroon", "Williams, Chris", "Wilson, Daniel C.", "MacFarland, Zack", "Dreiling, Daniel", "Morey, Nathan", "Ratnayake, Anuja", "Vairamohan, Baskar"]
+  date: 2025
+  serial-number: { arxiv: "2507.00909" }
+  url: https://arxiv.org/abs/2507.00909
+  parent: { type: repository, title: arXiv }
+polca:
+  type: article
+  title: "POLCA: Power Oversubscription in LLM Cloud Providers"
+  author: ["Patel, Pratyush", "Choukse, Esha", "Zhang, Chaojie", "Goiri, Íñigo", "Warrier, Brijesh", "Mahalingam, Nithish", "Bianchini, Ricardo"]
+  date: 2023
+  serial-number: { arxiv: "2308.12908" }
+  url: https://arxiv.org/abs/2308.12908
+  parent: { type: repository, title: arXiv }
+dynamollm:
+  type: article
+  title: "DynamoLLM: Designing LLM Inference Clusters for Performance and Energy Efficiency"
+  author: ["Stojkovic, Jovan", "Zhang, Chaojie", "Goiri, Íñigo", "Torrellas, Josep", "Choukse, Esha"]
+  date: 2024
+  serial-number: { arxiv: "2408.00741" }
+  url: https://arxiv.org/abs/2408.00741
+  parent: { type: repository, title: arXiv }
+measured:
+  type: article
+  title: "Measurement of Generative AI Workload Power Profiles for Whole-Facility Data Center Infrastructure Planning"
+  author: ["Vercellino, Roberto", "Willard, Jared", "Campos, Gustavo", "da Silva Pereira, Weslley", "Hull, Olivia", "Selensky, Matthew", "Mueller, Juliane"]
+  date: 2026
+  serial-number: { arxiv: "2604.07345" }
+  url: https://arxiv.org/abs/2604.07345
+  parent: { type: repository, title: arXiv }
+conformal:
+  type: article
+  title: "Distribution-Free Predictive Inference for Regression"
+  author: ["Lei, Jing", "G'Sell, Max", "Rinaldo, Alessandro", "Tibshirani, Ryan J.", "Wasserman, Larry"]
+  date: 2018
+  page-range: 1094-1111
+  parent: { type: periodical, title: "Journal of the American Statistical Association", volume: 113, issue: 523 }
+bulletproofs:
+  type: article
+  title: "Bulletproofs: Short Proofs for Confidential Transactions and More"
+  author: ["Bünz, Benedikt", "Bootle, Jonathan", "Boneh, Dan", "Poelstra, Andrew", "Wuille, Pieter", "Maxwell, Greg"]
+  date: 2018
+  parent: { type: proceedings, title: "39th IEEE Symposium on Security and Privacy" }
+  url: https://eprint.iacr.org/2017/1066
+rfc6962:
+  type: report
+  title: "Certificate Transparency"
+  author: ["Laurie, Ben", "Langley, Adam", "Kasper, Emilia"]
+  date: 2013
+  serial-number: "RFC 6962"
+  url: https://www.rfc-editor.org/rfc/rfc6962
+pedersen:
+  type: article
+  title: "Non-Interactive and Information-Theoretic Secure Verifiable Secret Sharing"
+  author: ["Pedersen, Torben Pryds"]
+  date: 1992
+  serial-number: { doi: "10.1007/3-540-46766-1_9" }
+  parent: { type: proceedings, title: "Advances in Cryptology, CRYPTO '91" }
+network:
+  type: article
+  title: "Grid Structural Characteristics as Validation Criteria for Synthetic Networks"
+  author: ["Birchfield, Adam B.", "Xu, Ti", "Gegner, Kathleen M.", "Shetye, Komal S.", "Overbye, Thomas J."]
+  date: 2017
+  serial-number: { doi: "10.1109/TPWRS.2016.2616385" }
+  parent: { type: periodical, title: "IEEE Transactions on Power Systems" }
+ppo:
+  type: article
+  title: "Proximal Policy Optimization Algorithms"
+  author: ["Schulman, John", "Wolski, Filip", "Dhariwal, Prafulla", "Radford, Alec", "Klimov, Oleg"]
+  date: 2017
+  serial-number: { arxiv: "1707.06347" }
+  url: https://arxiv.org/abs/1707.06347
+  parent: { type: repository, title: arXiv }

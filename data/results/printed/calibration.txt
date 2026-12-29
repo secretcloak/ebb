@@ -1,0 +1,15 @@
+                                                       n      mean     worst
+power, offline (fitted)                               40      0.8%      2.5%
+time, offline (fitted)                                40      3.1%      9.9%
+power, online (not fitted)                            57      4.6%      8.6%
+latency, online (some fitted)                        114     10.0%     22.8%
+throughput, online (some fitted)                     114      6.0%     14.1%
+
+Answer tokens per second in TensorRT-LLM (different software, not fitted)
+prompt, answer tokens         measured  simulated   error
+128, 2,048                      11,465     13,008   13.5%
+500, 2,000                       9,904     10,884    9.9%
+1,000, 1,000                     7,436      8,069    8.5%
+2,048, 128                       1,213      1,132   -6.7%
+5,000, 500                       1,553      1,615    4.0%
+20,000, 2,000                      904      1,211   34.0%

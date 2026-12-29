@@ -138,6 +138,10 @@ beat Ebb's planner on small cuts, so Ebb learned from them. If users agree to sl
 event, it now scores 78 of 100, and the best of the rivals 56. These are our versions of their ideas and not
 their programs, and all of it is simulated.
 
+**Do you want to check all this?** [The paper](docs/paper/ebb.pdf) tells the whole story in a few pages. Every number in it
+comes from a file in this repository, and `python experiments/reproduce.py` makes those files again and compares them, to the
+last digit. With `--quick` it takes a few minutes.
+
 **How close is the simulation?** Its power model was fitted to one set of published measurements of a
 real server with four H100 GPUs, then tested on 57 runs that it had not seen. The average error was
 4.6% and the worst was 8.6%. [The details](docs/assumptions.md#speed-and-power-of-a-server) also list

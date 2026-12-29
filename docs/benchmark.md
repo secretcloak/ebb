@@ -19,9 +19,9 @@ Everything here is a simulation. [The assumptions](assumptions.md) say how close
 | PowerSlider style | 55.6 | 51 of 54 | 1.13 x | 1.00 x | 23,165 GPU-hours |
 | Ebb, simple controller | 51.8 | 54 of 54 | 1.04 x | 1.00 x | 23,064 GPU-hours |
 | Emerald AI style | 48.7 | 45 of 54 | 1.02 x | 1.00 x | 20,441 GPU-hours |
-| Same cap for everyone | 47.2 | 38 of 54 | 3.35 x | 1.00 x | 14,998 GPU-hours |
+| Same cap for everyone | 47.2 | 38 of 54 | 3.35 x | 1.00 x | 14,999 GPU-hours |
 | POLCA style | 23.9 | 33 of 54 | 3.48 x | 1.00 x | 17,078 GPU-hours |
-| Stop everything that can wait | 0.0 | 26 of 54 | 0.96 x | 1.28 x | 38,644 GPU-hours |
+| Stop everything that can wait | 0.0 | 26 of 54 | 0.96 x | 1.28 x | 38,645 GPU-hours |
 | Do nothing | 0.0 | 0 of 54 | 1.00 x | 1.00 x | 0 GPU-hours |
 <!-- end of cuts -->
 

@@ -1,0 +1,17 @@
+Peak load contribution: 610 kW, from 4 weekdays
+
+74 events, 160.1 kW really given up on average
+
+| Method | Average credit | Average error | Range of errors |
+| --- | ---: | ---: | ---: |
+| PJM's rule | 172.0 kW | 20.9% | -44% to +35% |
+| The monitor's | 160.9 kW | 2.3% | -7% to +9% |
+
+| Eastern time | Events | Really given up | PJM's rule | The monitor's |
+| --- | ---: | ---: | ---: | ---: |
+| 00:00 to 06:00 | 20 | 207 kW | 250 kW | 207 kW |
+| 06:00 to 12:00 | 22 | 144 kW | 153 kW | 147 kW |
+| 12:00 to 18:00 | 20 | 118 kW | 91 kW | 118 kW |
+| 18:00 to 24:00 | 12 | 180 kW | 213 kW | 181 kW |
+
+Baseline against the twin: 0.6% on average
