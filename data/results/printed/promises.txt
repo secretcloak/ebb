@@ -1,0 +1,17 @@
+| Window | Promises | Kept | Kept without the margin | Average cut | Share of perfect |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 min | 74 | 72 (97.3%) | 89% | 169 kW (29%) | 86% |
+| 60 min | 73 | 71 (97.3%) | 90% | 157 kW (27%) | 83% |
+| 120 min | 71 | 67 (94.4%) | 90% | 151 kW (26%) | 84% |
+| 240 min | 67 | 65 (97.0%) | 82% | 134 kW (23%) | 82% |
+
+Size against safety, over the same promises of 30 and 60 minutes:
+
+| Asked for | Kept | Average cut | Share of perfect |
+| ---: | ---: | ---: | ---: |
+| 50% | 43% | 199 kW | 103% |
+| 60% | 52% | 194 kW | 100% |
+| 70% | 63% | 189 kW | 97% |
+| 80% | 76% | 184 kW | 95% |
+| 90% | 86% | 177 kW | 91% |
+| 95% | 97% | 163 kW | 84% |

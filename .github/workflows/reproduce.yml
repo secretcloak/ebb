@@ -1,0 +1,44 @@
+# Makes every published result again, on machines that have never seen it, and compares all of it.
+name: Reproduce
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/reproduce.yml, experiments/reproduce.py]
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: list
+        run: >
+          echo "names=$(python3 experiments/reproduce.py --list | awk '{print $1}' | jq -Rnc '[inputs]')"
+          >> "$GITHUB_OUTPUT"
+
+  experiment:
+    needs: list
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.list.outputs.names) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -e '.[experiments,network]'
+      - run: python experiments/reproduce.py ${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ${{ matrix.name }}
+          path: build/reproduced

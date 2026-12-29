@@ -143,6 +143,18 @@ jobs:
         run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pytest
 
+  paper:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install typst==0.15.2
+      - run: python docs/paper/build.py
+      - name: The paper has the numbers of the published results
+        run: git diff --exit-code --stat docs/paper/ebb.pdf
+
   checker:
     runs-on: ubuntu-24.04
     steps:
