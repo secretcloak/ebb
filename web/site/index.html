@@ -14,7 +14,7 @@
 <body>
 <header class="top">
   <p class="name">Ebb</p>
-  <nav><a href="https://github.com/secretcloak/ebb">Source code</a></nav>
+  <nav><a href="docs/">How it works</a> <a href="https://github.com/secretcloak/ebb">Source code</a></nav>
 </header>
 
 <main>
@@ -148,13 +148,13 @@
     <p>A GPU server draws about 2,000 watts as soon as it answers one request, and only a little more for a hundred. So Ebb does not slow every server. It makes flexible requests wait, packs the rest onto fewer servers, and puts the empty ones to sleep. Urgent requests are touched last, and never slowed by more than about 20%.</p>
     <p>The grey line is the same data center with the same requests, but without Ebb. Both are simulated side by side in this page.</p>
     <h2>Why power lines matter</h2>
-    <p>Grid operators keep room on every line for the moment when another one fails. A data center that can let go of a fifth of its power within a minute needs less of that room, so the same lines can feed a larger one. A line can carry a quarter more than its limit for a few minutes, which is far longer than Ebb takes. The <a href="https://github.com/secretcloak/ebb/blob/main/docs/hosting.md">details</a> say how this was measured for every place on the map.</p>
+    <p>Grid operators keep room on every line for the moment when another one fails. A data center that can let go of a fifth of its power within a minute needs less of that room, so the same lines can feed a larger one. A line can carry a quarter more than its limit for a few minutes, which is far longer than Ebb takes. The <a href="docs/hosting.html">details</a> say how this was measured for every place on the map.</p>
     <h2>How it proves it</h2>
-    <p>The grid operator signs its call, the call names the promise, and the promise names the meter. So the operator's public key is all you need to trust. The <a href="https://github.com/secretcloak/ebb/blob/main/docs/evidence.md">checker</a> is a separate program that shares no code with Ebb, except for the arithmetic of the secret readings. In this page the keys are made fresh for every emergency, and one page plays all three parts.</p>
+    <p>The grid operator signs its call, the call names the promise, and the promise names the meter. So the operator's public key is all you need to trust. The <a href="docs/evidence.html">checker</a> is a separate program that shares no code with Ebb, except for the arithmetic of the secret readings. In this page the keys are made fresh for every emergency, and one page plays all three parts.</p>
     <h2>What is real here</h2>
     <p>The requests follow 44 million that Microsoft Azure recorded in May 2024, with the volume multiplied by ten. The power model comes within 9% of published measurements of a real server with four H100 GPUs. The controller is the same C++ code that runs in Ebb.</p>
     <p>The power network is <a href="https://electricgrids.engr.tamu.edu/electric-grid-test-cases/activsg200/">ACTIVSg200</a>, made by researchers at Texas A&amp;M and Illinois to behave like the one in central Illinois. No line in it exists, because the real ones are not public. This page solves the full equations for every picture of the map.</p>
-    <p>The data center itself is simulated, and no public record says which requests could have waited, so those shares are assumed. <a href="https://github.com/secretcloak/ebb/blob/main/docs/assumptions.md">Everything measured and everything assumed</a> is listed in the repository.</p>
+    <p>The data center itself is simulated, and no public record says which requests could have waited, so those shares are assumed. <a href="docs/assumptions.html">Everything measured and everything assumed</a> is listed in the repository.</p>
   </section>
 </main>
 <noscript><p class="verdict">This page runs the simulation in your browser, so it needs JavaScript.</p></noscript>

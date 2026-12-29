@@ -47,6 +47,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
 :focus-visible { outline: 3px solid var(--pen); outline-offset: 3px; }
 
 .top { display: flex; justify-content: space-between; align-items: baseline; padding-block: 1.1rem; }
+.top nav { display: flex; gap: 1.4rem; }
 .name { font-weight: 700; font-size: 1.3rem; }
 .intro { display: grid; gap: 0.6rem; padding-block: 0.6rem 1.4rem; }
 .intro p { color: var(--soft); max-width: 44em; }
